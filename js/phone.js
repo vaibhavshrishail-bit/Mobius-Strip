@@ -1,13 +1,13 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, stopColor, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX } from './data.js?v=046161ce';
-import * as E from './engine.js?v=046161ce';
-import { fxTime } from './host.js?v=046161ce';
-import { icon, money, esc, die, lumen } from './icons.js?v=046161ce';
-import { stopArt } from './art.js?v=046161ce';
-import { howStrip } from './howto.js?v=046161ce';
-import { eventCard, cardHtml } from './cards.js?v=046161ce';
-import { storyHtml, wireStory } from './story.js?v=046161ce';
+import { STOPS, RULES, REALMS, REALM_STOPS, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, stopColor, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX } from './data.js?v=5b175c62';
+import * as E from './engine.js?v=5b175c62';
+import { fxTime } from './host.js?v=5b175c62';
+import { icon, money, esc, die, lumen } from './icons.js?v=5b175c62';
+import { stopArt } from './art.js?v=5b175c62';
+import { howStrip } from './howto.js?v=5b175c62';
+import { eventCard, cardHtml } from './cards.js?v=5b175c62';
+import { storyHtml, wireStory } from './story.js?v=5b175c62';
 
 // Small choices a player makes for their own phone, kept on the phone.
 const ONE_SHOT = ['roll', 'buy', 'decline', 'endTurn', 'bid', 'pass', 'start', 'again', 'join', 'gate', 'stay', 'bail', 'lantern', 'trade', 'tradeAccept', 'tradeDecline', 'raise', 'bankrupt', 'claim', 'leave'];
@@ -105,7 +105,8 @@ export class Phone {
       this.lastSent = { key, at: now };
     }
     const res = await this.io.send(intent, as);
-    if (res && !res.ok && res.err) this.toast(res.err);
+    // A turn that ended by itself just as its player tapped End is not an error worth showing.
+    if (res && !res.ok && res.err && intent.k !== 'endTurn') this.toast(res.err);
     return res;
   }
 
@@ -422,7 +423,9 @@ export class Phone {
     if (s.paused) out.push(`<div class="card paused"><h2>Paused</h2><p class="muted">${s.pausedBy && E.getP(s, s.pausedBy) ? esc(E.getP(s, s.pausedBy).name) + ' paused the game.' : 'The game is paused at the big screen.'} Clocks are stopped.</p><button class="btn big" data-act="pause" data-on="0">Resume the game</button></div>`);
     else if (!moving) { const mineNow = this.myCard(me); if (mineNow) out.push(mineNow); }
 
-    if (E.hasDebt(s, me.id)) {
+    if (s.paused) {
+      // Nothing can be decided while the game is paused, so the phone offers only Resume.
+    } else if (E.hasDebt(s, me.id)) {
       const owe = E.totalDebt(s, me.id), can = E.liquidationValue(s, me.id), d = s.debts.find(x => x.from === me.id);
       out.push(`<div class="card debt"><small class="eyebrow">Debt</small><h2>You owe ${owe}</h2><p>To ${esc(d.to === 'bank' ? 'the bank' : E.getP(s, d.to).name)}. You hold ${me.cash} and could raise ${can} in all.</p>
         ${can >= owe ? `<button class="btn primary big" data-act="raise">Raise the funds for me</button><p class="hint">This mortgages and sells the least valuable things first. To choose yourself, use Holdings.</p>` : `<p class="hint">Even selling everything will not cover this. A trade could still save you.</p><button class="btn danger big" data-act="bankrupt">${s.length === 'saga' ? 'Admit ruin and end the game' : 'Hand over your stops and start again'}</button><p class="hint">${s.length === 'saga' ? 'In a Saga the first house to be ruined ends the game, and the richest house wins.' : `The bank buys back your stops to pay what it can. You stay at the table with a grant of ${RULES.grant}.`}</p>`}<p class="hint due" hidden></p></div>`);

@@ -211,7 +211,9 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 .stop.below { background: var(--night-card); color: #f4eede; }
 .stop .pic { height: 70px; flex: none; border-bottom: 2.5px solid #1d2038; }
 .stop.below .pic { border-bottom: 0; border-top: 2.5px solid #1d2038; }
-.stop .name { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; padding: 2px 4px 0; font: 700 18.5px/1.02 var(--ui); text-wrap: balance; word-break: break-word; overflow-wrap: anywhere; }
+.stop .name { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; padding: 2px 3px 0; font: 700 18.5px/1.02 var(--ui); min-width: 0; }
+.stop .name .nm { display: block; max-width: 100%; text-wrap: balance; }
+.stop .name i { font-style: normal; display: inline-block; white-space: nowrap; }
 .stop .foot { height: 40px; flex: none; margin: 0 4px 5px; display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 5px; font: 700 21px/1 var(--ui); }
 .stop.below .foot { margin: 0 4px 5px; }
 .stop .foot .price { display: inline-flex; align-items: center; gap: 4px; }

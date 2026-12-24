@@ -1,15 +1,15 @@
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor } from './data.js?v=046161ce';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth } from './engine.js?v=046161ce';
-import { Board, W, H, miniBoard } from './board.js?v=046161ce';
-import { fxTime } from './host.js?v=046161ce';
-import { eventCard, cardHtml } from './cards.js?v=046161ce';
-import { howStrip } from './howto.js?v=046161ce';
-import { Sound, stingOf } from './sound.js?v=046161ce';
-import { storyHtml, wireStory } from './story.js?v=046161ce';
-import { icon, money, esc, die, lumen } from './icons.js?v=046161ce';
+import { STOPS, N, HALF_N, RULES, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor } from './data.js?v=5b175c62';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth } from './engine.js?v=5b175c62';
+import { Board, W, H, miniBoard } from './board.js?v=5b175c62';
+import { fxTime } from './host.js?v=5b175c62';
+import { eventCard, cardHtml } from './cards.js?v=5b175c62';
+import { howStrip } from './howto.js?v=5b175c62';
+import { Sound, stingOf } from './sound.js?v=5b175c62';
+import { storyHtml, wireStory } from './story.js?v=5b175c62';
+import { icon, money, esc, die, lumen } from './icons.js?v=5b175c62';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -77,7 +77,7 @@ export class TV {
     const b = e.target.closest('[data-act],[data-tool]'); if (!b) return;
     if (b.dataset.tool === 'full') { const el = document.documentElement; try { (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen()).catch(() => {}); } catch (err) { /* not allowed here */ } return; }
     if (b.dataset.tool === 'rules') return this.showRules();
-    if (b.dataset.tool === 'text') { const on = this.stage.classList.toggle('bigtext'); b.classList.toggle('on', on); try { localStorage.setItem('gc-bigtext', on ? 'on' : 'off'); } catch (err) { /* no storage */ } return; }
+    if (b.dataset.tool === 'text') { const on = this.stage.classList.toggle('bigtext'); b.classList.toggle('on', on); this.board.fitNames(); try { localStorage.setItem('gc-bigtext', on ? 'on' : 'off'); } catch (err) { /* no storage */ } return; }
     if (b.dataset.tool === 'rulestext') { const el = this.root.querySelector('.rulesheet'); el.classList.toggle('text'); b.textContent = el.classList.contains('text') ? 'Back to the pictures' : 'The full rules in words'; return; }
     if (b.dataset.tool === 'seat') { if (this.opts.seat) this.opts.seat(); return; }
     if (b.dataset.tool === 'sound') { if (this.soundOff()) { this.muted = false; this.audio(); setTimeout(() => this.beep('turn'), 120); } else this.muted = true; this.soundIcon(); return; }

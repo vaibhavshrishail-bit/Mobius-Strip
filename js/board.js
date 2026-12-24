@@ -3,10 +3,10 @@
 // At the right-hand end the strip makes its half twist: a token riding the top goes off the edge and
 // comes back in on the left along the underside, and the other way round.
 // An SVG holds the two skies and the strip, so it stays sharp at any size. Tiles and tokens are DOM.
-import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, stopColor, stopGlyph } from './data.js?v=046161ce';
-import { rentFor } from './engine.js?v=046161ce';
-import { icon, lumen, esc } from './icons.js?v=046161ce';
-import { stopArt } from './art.js?v=046161ce';
+import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, stopColor, stopGlyph } from './data.js?v=5b175c62';
+import { rentFor } from './engine.js?v=5b175c62';
+import { icon, lumen, esc } from './icons.js?v=5b175c62';
+import { stopArt } from './art.js?v=5b175c62';
 
 export const W = 1920, H = 1080;
 const X0 = 34, PITCH = 98, TILE_W = 92;       // eighteen columns, one per pair of twins
@@ -135,11 +135,30 @@ export class Board {
       const c = cellOf(s.id), el = document.createElement('div');
       el.className = `stop ${sideOf(s.id)} t-${s.type}${s.realm ? ' r-' + s.realm : ''}`; el.dataset.id = s.id;
       el.style.cssText = `left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px;--c:${stopColor(s)}`;
-      const band = `<div class="band">${icon(stopGlyph(s), 20)}<span class="built"></span></div>`, art = `<div class="pic">${stopArt(s.id, 'poster')}</div>`, text = `<b class="name">${esc(s.name)}</b><div class="foot"></div>`;
+      const band = `<div class="band">${icon(stopGlyph(s), 20)}<span class="built"></span></div>`, art = `<div class="pic">${stopArt(s.id, 'poster')}</div>`, text = `<b class="name"><span class="nm">${s.name.split(' ').map(w => `<i>${esc(w)}</i>`).join(' ')}</span></b><div class="foot"></div>`;
       el.innerHTML = c.below ? band + text + art : art + text + band;
       layer.appendChild(el); this.stopEls.push(el);
     });
     this.tokens = document.createElement('div'); this.tokens.className = 'tokens'; root.appendChild(this.tokens);
+    this.fitNames();
+    // Fit again whenever a font arrives (the large-text face is only fetched when that switch is first used).
+    try { if (document.fonts) { document.fonts.ready.then(() => this.fitNames()); document.fonts.addEventListener('loadingdone', () => this.fitNames()); } } catch (e) { /* older browsers: the first fit stands */ }
+  }
+
+  // Letters come out a little wider or narrower from one device to the next. A word of a stop's name never
+  // breaks in two: if the widest word would not fit its tile on this screen, that one name is set smaller.
+  fitNames() {
+    for (const el of this.stopEls) {
+      const name = el.querySelector('.name'); if (!name) continue;
+      name.style.fontSize = '';
+      const cs = getComputedStyle(name), room = name.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), words = name.querySelectorAll('i');
+      let size = parseFloat(cs.fontSize);
+      for (let pass = 0; pass < 4 && room > 0; pass++) {
+        let widest = 0; words.forEach((w) => { widest = Math.max(widest, w.offsetWidth); });
+        if (widest <= room - 1) break;
+        size = Math.max(10, size * (room - 1.5) / widest); name.style.fontSize = size.toFixed(2) + 'px';
+      }
+    }
   }
 
   // Who holds what, what it costs to land there, and what has been built.
