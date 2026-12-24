@@ -76,9 +76,9 @@ export const REALMS = {
     blurb: 'Wind carves ripples in the dunes. Spice glitters in the sun.',
   },
   sky: {
-    name: 'Mount Olympus', side: 'above', glyph: 'sandal', build: 100,
-    color: '#2257AD', text: '#FFFFFF', panel: '#E8F0FF', shadow: '#193669', accent: '#E4BB52',
-    blurb: 'A sacred road climbs from Delphi to the gods’ summit.',
+    name: 'The Wizarding World', side: 'above', glyph: 'wand', build: 100,
+    color: '#294791', text: '#FFFFFF', panel: '#EBEFFF', shadow: '#151E45', accent: '#FFD17B',
+    blurb: 'Follow the lanterns from Diagon Alley to the towers of Hogwarts.',
   },
   forge: {
     name: 'Mars', side: 'below', glyph: 'drill', build: 120,
@@ -130,9 +130,9 @@ export const STOPS = [
   hold('glass', 'Arrakeen Gardens', 170, 'Palms grow behind sealed glass as a sandstorm lashes the city.'),
   { type: 'fate', name: 'Fate', note: 'Draw a Fate card.' },
   gate('Summer Waygate', 'High arch in the long light. The Winter Waygate stands directly beneath it.'),
-  hold('sky', 'Hermes’ Outpost', 190, 'Winged couriers carry messages from a cliff above the clouds.'),
-  hold('sky', 'Oracle of Delphi', 200, 'Pilgrims climb the steps of Apollo’s sanctuary to hear the oracle.'),
-  hold('sky', 'Throne of Zeus', 220, 'Lightning arcs above a golden throne. The Twist opens beneath the clouds.'),
+  hold('sky', 'Diagon Alley', 190, 'A gap opens in the brick wall. Beyond it, crooked shopfronts spill golden light onto the cobbles.'),
+  hold('sky', 'Hogsmeade', 200, 'Snow settles on the steep roofs of the village. The windows of the Three Broomsticks are still lit.'),
+  hold('sky', 'Hogwarts', 220, 'Candlelight from the Great Hall shimmers on the Black Lake. Beyond the castle, the road takes the Twist.'),
   // ---- the Below ----
   { type: 'exchange', name: 'Night Market', note: 'The trading floor under Firstlight. The auction bell rings for a random unclaimed stop.' },
   hold('forge', 'Lykos', 240, 'A Helldiver cuts through the rock beneath Darrow’s mining colony.'),
@@ -249,7 +249,7 @@ const toHome = `Advance to ${HOME} and collect the Firstlight Stipend.`, toFog =
 export const CARDS = {
   fate: [
     { tag: 'courier drone home', fx: { k: 'goto', pos: 0 }, does: toHome, above: 'Trumpets on the high road! The city calls its own.', below: 'Recall notice 7-C. You are wanted upstairs.' },
-    { tag: STOPS[16].name, fx: { k: 'goto', pos: 16 }, does: `Advance to ${STOPS[16].name}.`, above: 'The oracle has an answer for you.', below: 'Your appointment at Delphi is earlier than predicted.' },
+    { tag: STOPS[16].name, fx: { k: 'goto', pos: 16 }, does: `Advance to ${STOPS[16].name}.`, above: 'Your friends have saved you a seat at the Three Broomsticks.', below: 'A snowy lane leads straight to Honeydukes.' },
     { tag: STOPS[31].name, fx: { k: 'goto', pos: 31 }, does: `Advance to ${STOPS[31].name}.`, above: 'A summons arrives from the Iron Hills.', below: 'Follow the ringing of the hammers.' },
     { tag: 'Night Market', fx: { k: 'goto', pos: 18 }, does: `Advance to ${STOPS[18].name}.`, above: 'Hark! The auction bell rings across two worlds.', below: 'The bell again. Somebody is always selling something.' },
     { tag: 'next Waygate', fx: { k: 'nearest', type: 'gate' }, does: 'Move forward to the next Waygate.', above: 'An arch of light opens on the road ahead.', below: 'The next gate is open. For once.' },
