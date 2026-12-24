@@ -1,9 +1,9 @@
 // The host screen owns the game. It applies intents from phones, runs rival houses and
 // auction clocks, and sends the latest state back out.
-import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=683a047a';
-import { botIntent, stewardIntent } from './bot.js?v=683a047a';
-import { store, claudeDb } from './net.js?v=683a047a';
-import { moveMs, RULES, speedX } from './data.js?v=683a047a';
+import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=046161ce';
+import { botIntent, stewardIntent } from './bot.js?v=046161ce';
+import { store, claudeDb } from './net.js?v=046161ce';
+import { moveMs, RULES, speedX } from './data.js?v=046161ce';
 
 // How long each event plays on the big screen at Normal speed. Rivals wait for these before acting,
 // and phones use them to know when the big screen has caught up.
@@ -79,9 +79,11 @@ export class Host {
 
   changed() {
     let add = 0;
-    const x = speedX(this.state);
-    for (const f of this.state.fx) if (f.n > this.lastFx) { add += fxTime(f, x); this.lastFx = f.n; }
+    const x = speedX(this.state); let lot = false;
+    for (const f of this.state.fx) if (f.n > this.lastFx) { add += fxTime(f, x); this.lastFx = f.n; if (f.k === 'auction') lot = true; }
     if (add) this.busyUntil = Math.max(this.busyUntil, Date.now()) + add;
+    // An auction's clock starts once the big screen has shown the lot, not while it is still playing the move that led there.
+    if (lot && this.state.auction && !this.state.auction.high) this.state.auction.ends = Math.max(Date.now(), this.busyUntil) + (this.peopleBidding() ? RULES.auctionOpenMs : 3500 * x);
     if (this.state.resumedGap) { const gap = this.state.resumedGap; delete this.state.resumedGap; if (this.busyUntil > Date.now() - gap) this.busyUntil += gap; this.nextBot += gap; }
     this.setDue();
     this.persist(); this.broadcast(); this.onChange(this.state);
@@ -98,6 +100,8 @@ export class Host {
     const secs = !key || !pace.secs ? 0 : who.every(id => this.away[id] >= 2) ? Math.min(pace.secs, 15) : pace.secs;
     s.due = secs ? Math.max(Date.now(), this.busyUntil) + secs * 1000 : 0;
   }
+  // Is anyone who could still bid a person? When only rival houses are left in an auction it is hurried along.
+  peopleBidding() { const s = this.state; return !!s.auction && waitingOn(s).some(id => { const p = getP(s, id); return p && !p.bot; }); }
   broadcast() { this.link.send('down', { t: 'state', s: publicState(this.state) }); }
   beat() { this.link.send('down', { t: 'beat', v: this.state.v }); this.persist(true); }
 
@@ -127,13 +131,15 @@ export class Host {
       return;
     }
     if (now < this.nextBot) return;
-    const bidding = !!s.auction;
-    if (now < this.busyUntil + (bidding ? 0 : 450 * x)) return;
+    const bidding = !!s.auction, people = bidding && this.peopleBidding();
+    if (now < this.busyUntil + (bidding ? 0 : 250 * x)) return;
     for (const p of s.players) {
       if (!p.bot || p.out) continue;
       const it = botIntent(s, p.id); if (!it) continue;
-      this.nextBot = now + (bidding ? 900 + Math.random() * 1100 : (700 + Math.random() * 600) * x);
+      this.nextBot = now + (bidding ? (people ? 900 + Math.random() * 1100 : (500 + Math.random() * 400) * x) : (350 + Math.random() * 350) * x);
       const res = applyIntent(s, p.id, it, now);
+      // With no person left to bid, the hammer falls soon after the last rival bid.
+      if (res.ok && s.auction && !this.peopleBidding()) s.auction.ends = Math.min(s.auction.ends, now + 3000 * x);
       if (res.ok) this.changed();
       return;
     }

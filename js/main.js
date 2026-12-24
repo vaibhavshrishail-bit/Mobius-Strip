@@ -1,13 +1,13 @@
 // Entry point: the start screen, and the three ways to sit at a table.
-import { Host, savedTable } from './host.js?v=683a047a';
-import { TV } from './tv.js?v=683a047a';
-import { Phone, rulesHtml } from './phone.js?v=683a047a';
-import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=683a047a';
-import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=683a047a';
-import { waitingOn, getP } from './engine.js?v=683a047a';
-import { miniBoard } from './board.js?v=683a047a';
-import { howStrip } from './howto.js?v=683a047a';
-import { icon, esc } from './icons.js?v=683a047a';
+import { Host, savedTable } from './host.js?v=046161ce';
+import { TV } from './tv.js?v=046161ce';
+import { Phone, rulesHtml } from './phone.js?v=046161ce';
+import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=046161ce';
+import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=046161ce';
+import { waitingOn, getP } from './engine.js?v=046161ce';
+import { miniBoard } from './board.js?v=046161ce';
+import { howStrip } from './howto.js?v=046161ce';
+import { icon, esc } from './icons.js?v=046161ce';
 
 const app = document.getElementById('app');
 const CFG = window.GC_CONFIG || {};
@@ -50,11 +50,17 @@ function home(note) {
   inp.addEventListener('input', () => { inp.value = inp.value.toUpperCase().replace(/[^A-Z]/g, ''); });
   app.querySelector('#join-form').addEventListener('submit', (e) => { e.preventDefault(); const code = inp.value.trim().toUpperCase(); if (code.length !== 4) { inp.focus(); return; } startPhone(code); });
   app.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
-    const go = b.dataset.go;
+    const go = b.dataset.go; wakeAudio();
     if (go === 'host') startHost();
     else if (go === 'local') startLocal();
     else if (go === 'resume') (mode === 'local' ? startLocal(saved) : startHost(saved));
   }));
+}
+
+// Browsers only let sound start inside a tap or click, so the button that opens a table also opens the sound.
+let sharedAc = null;
+function wakeAudio() {
+  try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; if (!sharedAc || sharedAc.state === 'closed') sharedAc = new AC(); if (sharedAc.state !== 'running' && sharedAc.resume) { const r = sharedAc.resume(); if (r && r.catch) r.catch(() => {}); } } catch (e) { /* no audio here */ }
 }
 
 function shell(cls, html) { app.className = 'app ' + cls; app.innerHTML = html; }
@@ -78,7 +84,7 @@ async function startHost(resume) {
     seatPad.setState(JSON.parse(JSON.stringify(host.state))); padPinned = true; showPad(true);
   };
   drawer.querySelector('.padclose').addEventListener('click', () => { padPinned = false; showPad(false); });
-  const tv = new TV(root, { act: (it) => host.act('#host', it), joinUrl, local: false, linkKind: link.kind, inClaude: inClaude(), online: () => link.online(), seat: openSeat });
+  const tv = new TV(root, { ac: sharedAc, act: (it) => host.act('#host', it), joinUrl, local: false, linkKind: link.kind, linkLost: !!link.lost, inClaude: inClaude(), online: () => link.online(), seat: openSeat });
   host = new Host({ code, link, state: resume || null, onChange: (s) => {
     tv.setState(s);
     if (!seatPad) return;
@@ -104,7 +110,8 @@ async function startHost(resume) {
   back.addEventListener('click', () => { if (back.dataset.sure) home(); else { back.dataset.sure = '1'; back.textContent = 'Close table?'; setTimeout(() => { delete back.dataset.sure; back.textContent = '×'; }, 3000); } });
   root.querySelector('.tv-tools').appendChild(back);
   let wasOnline = link.online();
-  const watch = setInterval(() => { const on = link.online(); if (on !== wasOnline) { wasOnline = on; if (on) host.broadcast(); if (host.state.phase === 'lobby') tv.render(); } }, 1500);
+  let warned = false;
+  const watch = setInterval(() => { const on = link.online(), late = !on && !warned && Date.now() - tv.madeAt >= 5000; if (late) warned = true; if (on) warned = false; if (on !== wasOnline || late) { if (on && !wasOnline) host.broadcast(); wasOnline = on; if (host.state.phase === 'lobby') tv.render(); } }, 1500);
   const sleep = stayAwake();
   const seatTool = document.createElement('button'); seatTool.className = 'tool'; seatTool.title = 'My seat on this screen'; seatTool.textContent = 'Seat';
   seatTool.addEventListener('click', () => { if (drawer.hidden) openSeat(); else { padPinned = false; showPad(false); } });
@@ -120,7 +127,7 @@ async function startLocal(resume) {
   shell('at-local', `<div class="split"><div class="tvwrap"><div class="tv" id="tv"></div><button class="tool zoomer" id="zoomer">Follow</button></div><div class="padwrap" id="pad"></div></div>`);
   const link = new LocalBus(), root = document.getElementById('tv');
   let host = null, phone = null;
-  const tv = new TV(root, { act: (it) => host.act('#host', it), joinUrl, local: true, linkKind: 'local' });
+  const tv = new TV(root, { ac: sharedAc, act: (it) => host.act('#host', it), joinUrl, local: true, linkKind: 'local' });
   let wasPlaying = false;
   host = new Host({ code, link, state: resume || null, onChange: (s) => {
     tv.setState(s); phone && phone.setState(JSON.parse(JSON.stringify(s)));
@@ -189,7 +196,7 @@ async function startPhone(code) {
   hello();
   const started = Date.now(), off = app.querySelector('.offline');
   const timer = setInterval(() => {
-    if (!state) { hello(); if (Date.now() - started > 11000 && !app.querySelector('.nofind')) { const p = document.createElement('p'); p.className = 'nofind'; p.textContent = `No table ${code} has answered yet. Check the code on the big screen${link.kind === 'tabs' ? '. In this preview, phones can only reach a table open in another tab of the same browser' : ''}.`; (app.querySelector('.center-msg') || app).appendChild(p); } return; }
+    if (!state) { hello(); if (Date.now() - started > 11000 && !app.querySelector('.nofind')) { const p = document.createElement('p'); p.className = 'nofind'; p.textContent = link.lost ? 'This browser could not open the live link to the table. Update it, or try another browser on this phone.' : `No table ${code} has answered yet. Check the code on the big screen${link.kind === 'tabs' ? '. In this preview, phones can only reach a table open in another tab of the same browser' : ''}.`; (app.querySelector('.center-msg') || app).appendChild(p); } return; }
     if (off) off.hidden = Date.now() - lastHeard < 9000;
     if (Date.now() - lastHeard > 5000) hello();
   }, 1500);
@@ -220,3 +227,4 @@ if (hot && hot.snapshot) hot.snapshot(() => (session ? { role: session.role, cod
 if (hot && hot.ready) hot.ready((d) => route(d || {})); else route((hot && hot.data) || {});
 claudeRoom();
 window.GC = { RULES, get session() { return session; } };
+window.GC_STARTED = true;

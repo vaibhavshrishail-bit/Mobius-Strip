@@ -1,6 +1,6 @@
 // Rival houses: a simple, readable AI that plays by the same intents as people.
-import { STOPS, RULES, REALMS, OWNABLE, GATES, WORKS, REALM_STOPS, twinOf } from './data.js?v=683a047a';
-import { getP, hasDebt, totalDebt, liquidationValue, stopsOf, whyNotBuild, whyNotUnmortgage, unmortgageCost, buildCost, tradeProblem } from './engine.js?v=683a047a';
+import { STOPS, RULES, REALMS, OWNABLE, GATES, WORKS, REALM_STOPS, twinOf } from './data.js?v=046161ce';
+import { getP, hasDebt, totalDebt, liquidationValue, stopsOf, whyNotBuild, whyNotUnmortgage, unmortgageCost, buildCost, tradeProblem } from './engine.js?v=046161ce';
 
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; }
 
@@ -100,8 +100,10 @@ export function botIntent(state, pid) {
     const cap = Math.min(p.cash - reserve(state, pid) * 0.5, stopValue(state, pid, a.stop) * mood);
     const next = a.high ? a.bid + RULES.bidStep : RULES.minBid;
     if (next > cap) return { k: 'pass' };
-    const open = !a.high ? Math.max(next, Math.floor(cap * 0.4 / 10) * 10) : next;
-    return { k: 'bid', amt: Math.min(open, Math.floor(cap)) >= next ? Math.min(open, Math.floor(cap)) : next };
+    // Open at two fifths of what the stop is worth to this house, then raise by a third of the room left,
+    // so a contest between rivals is settled in a handful of bids instead of creeping up ten at a time.
+    const want = !a.high ? Math.max(next, Math.floor(cap * 0.4 / 10) * 10) : a.bid + Math.max(RULES.bidStep, Math.floor((cap - a.bid) * 0.34 / 10) * 10);
+    return { k: 'bid', amt: Math.min(want, Math.floor(cap)) >= next ? Math.min(want, Math.floor(cap)) : next };
   }
   if (t.p !== pid) return null;
 

@@ -2,10 +2,10 @@
 // phones show the ones that concern their own house. Each card is the poster of the stop involved, a
 // label, a title and one or two plain lines. Everything a card says comes from the event itself, so a
 // card played back a few seconds late still tells the truth about that moment.
-import { STOPS, RULES, CARDS, SIDES, cardVoice, sideOf, twinOf, stopKind, stopColor, MISTS_POS } from './data.js?v=683a047a';
-import { stopArt } from './art.js?v=683a047a';
-import { howPic } from './howto.js?v=683a047a';
-import { icon, esc, lumen } from './icons.js?v=683a047a';
+import { STOPS, RULES, CARDS, SIDES, cardVoice, sideOf, twinOf, stopKind, stopColor, MISTS_POS } from './data.js?v=046161ce';
+import { stopArt } from './art.js?v=046161ce';
+import { howPic } from './howto.js?v=046161ce';
+import { icon, esc, lumen } from './icons.js?v=046161ce';
 
 const DECK_STOP = { favor: { above: 3, below: 20 }, fate: { above: 13, below: 25 } };
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);

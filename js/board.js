@@ -3,10 +3,10 @@
 // At the right-hand end the strip makes its half twist: a token riding the top goes off the edge and
 // comes back in on the left along the underside, and the other way round.
 // An SVG holds the two skies and the strip, so it stays sharp at any size. Tiles and tokens are DOM.
-import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, stopColor, stopGlyph } from './data.js?v=683a047a';
-import { rentFor } from './engine.js?v=683a047a';
-import { icon, lumen, esc } from './icons.js?v=683a047a';
-import { stopArt } from './art.js?v=683a047a';
+import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, stopColor, stopGlyph } from './data.js?v=046161ce';
+import { rentFor } from './engine.js?v=046161ce';
+import { icon, lumen, esc } from './icons.js?v=046161ce';
+import { stopArt } from './art.js?v=046161ce';
 
 export const W = 1920, H = 1080;
 const X0 = 34, PITCH = 98, TILE_W = 92;       // eighteen columns, one per pair of twins
@@ -151,7 +151,7 @@ export class Board {
       if (owner) {
         const toll = o.m ? '' : s.type === 'works' ? `${rentFor(state, s.id, 1)}× roll` : String(rentFor(state, s.id));
         pips = o.m ? '' : o.lv >= 5 ? `<span class="pips citadel">${icon('tower', 18)}</span>` : o.lv > 0 ? `<span class="pips">${'<i></i>'.repeat(o.lv)}</span>` : '';
-        html = `<span class="holder">${icon(owner.sigil, 18)}</span>${o.m ? '<em>mortgaged</em>' : `<span class="toll ${toll.length > 3 ? 'long' : ''}"><small>toll</small>${toll}</span>`}`;
+        html = `<span class="holder">${icon(owner.sigil, 18)}</span>${o.m ? '<em>no toll</em>' : `<span class="toll ${s.type === 'works' ? 'words' : toll.length > 3 ? 'long' : ''}">${s.type === 'works' ? '' : '<small>toll</small>'}${toll}</span>`}`;
       } else html = s.price ? `<span class="price">${lumen(14)}${s.price}</span>` : s.rate ? `<span class="plain">pay ${Math.round(s.rate * 100)}% of worth</span>` : `<span class="plain">${FOOT[s.type] || ''}</span>`;
       const key = (owner ? owner.color : '') + html + pips;
       if (el.dataset.key === key) return; el.dataset.key = key;
@@ -176,7 +176,7 @@ export class Board {
   // Tokens stand in their stop's cell of the road: one in the middle, more in tidy rows.
   layout() {
     const groups = {};
-    for (const [id, pos] of Object.entries(this.shown)) if (id !== this.moving && !this.gone.has(id)) (groups[pos] ||= []).push(id);
+    for (const [id, pos] of Object.entries(this.shown)) if (id !== this.moving && !this.gone.has(id)) (groups[pos] || (groups[pos] = [])).push(id);
     for (const [pos, ids] of Object.entries(groups)) {
       const p = stopPoint(Number(pos)), n = Math.min(ids.length, 8), spots = SPOTS[n - 1];
       ids.forEach((id, i) => {
@@ -202,7 +202,7 @@ export class Board {
     if (!el.animate || !total) return wait(ms);
     const anim = el.animate(pts.map((p, i) => ({ left: p.x + 'px', top: p.y + 'px', offset: d[i] / total })), { duration: ms, easing: 'linear' });
     anim.id = 'travel';
-    return Promise.race([anim.finished.catch(() => {}), wait(ms + 120)]);
+    return anim.finished ? Promise.race([anim.finished.catch(() => {}), wait(ms + 120)]) : wait(ms);
   }
   // A ring on the road where a token has just come to rest.
   ripple(pid) {

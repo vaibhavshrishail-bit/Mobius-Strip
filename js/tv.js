@@ -1,14 +1,15 @@
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor } from './data.js?v=683a047a';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth } from './engine.js?v=683a047a';
-import { Board, W, H, miniBoard } from './board.js?v=683a047a';
-import { fxTime } from './host.js?v=683a047a';
-import { eventCard, cardHtml } from './cards.js?v=683a047a';
-import { howStrip } from './howto.js?v=683a047a';
-import { stopArt } from './art.js?v=683a047a';
-import { icon, money, esc, die, lumen } from './icons.js?v=683a047a';
+import { STOPS, N, HALF_N, RULES, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor } from './data.js?v=046161ce';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth } from './engine.js?v=046161ce';
+import { Board, W, H, miniBoard } from './board.js?v=046161ce';
+import { fxTime } from './host.js?v=046161ce';
+import { eventCard, cardHtml } from './cards.js?v=046161ce';
+import { howStrip } from './howto.js?v=046161ce';
+import { Sound, stingOf } from './sound.js?v=046161ce';
+import { storyHtml, wireStory } from './story.js?v=046161ce';
+import { icon, money, esc, die, lumen } from './icons.js?v=046161ce';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -16,7 +17,7 @@ const h = (html) => { const t = document.createElement('template'); t.innerHTML 
 export class TV {
   // opts: { act(intent) -> result, joinUrl(code) -> string|null, local: bool, linkKind: string }
   constructor(root, opts) {
-    this.root = root; this.opts = opts; this.state = null; this.queue = []; this.running = false; this.lastFx = 0; this.first = true; this.muted = false; this.card = null;
+    this.root = root; this.opts = opts; this.state = null; this.queue = []; this.running = false; this.lastFx = 0; this.first = true; this.muted = false; this.card = null; this.madeAt = Date.now();
     root.innerHTML = `<div class="stage" id="stage">
       <div class="board"></div>
       <div class="hud">
@@ -32,12 +33,15 @@ export class TV {
       <div class="ending" hidden></div>
       <div class="rulesheet" hidden></div>
       <div class="tv-tools">
+        <button class="tool" data-tool="text" title="Larger text">Aa</button>
         <button class="tool" data-tool="rules" title="Rules">${icon('book', 20)}</button>
         <button class="tool" data-tool="sound" title="Sound">${icon('sound', 22)}</button>
         <button class="tool" data-tool="full" title="Full screen">${icon('expand', 22)}</button>
       </div>
     </div>`;
     this.stage = root.querySelector('.stage');
+    try { if (localStorage.getItem('gc-bigtext') === 'on') this.stage.classList.add('bigtext'); } catch (e) { /* no storage */ }
+    root.querySelector('[data-tool="text"]').classList.toggle('on', this.stage.classList.contains('bigtext'));
     this.board = new Board(root.querySelector('.board'));
     this.$houses = root.querySelector('.purses'); this.$now = root.querySelector('.now'); this.$spot = root.querySelector('.spot'); this.$desk = root.querySelector('.desk');
     this.$lobby = root.querySelector('.lobby'); this.$ending = root.querySelector('.ending'); this.$float = root.querySelector('.floaters'); this.$opening = root.querySelector('.opening');
@@ -58,19 +62,25 @@ export class TV {
       else if (['1', '2', '3'].includes(e.key)) this.opts.act({ k: 'speed', v: ['slow', 'normal', 'fast'][Number(e.key) - 1] });
     };
     document.addEventListener('keydown', this.onKey);
+    // Sound only starts inside a tap, click or key press, so any of them on this device wakes it (the sound button decides for itself).
+    this.onTap = (e) => { if (!(e.target && e.target.closest && e.target.closest('[data-tool="sound"]'))) this.audio(); };
+    document.addEventListener('pointerdown', this.onTap, true); document.addEventListener('keydown', this.onTap, true);
+    if (opts.ac) this.audio();
+    this.soundIcon();
     this.raf = () => { this.tickClock(); this.rafId = requestAnimationFrame(this.raf); }; this.rafId = requestAnimationFrame(this.raf);
   }
 
-  destroy() { cancelAnimationFrame(this.rafId); this.ro.disconnect(); document.removeEventListener('keydown', this.onKey); }
+  destroy() { cancelAnimationFrame(this.rafId); this.ro.disconnect(); document.removeEventListener('keydown', this.onKey); document.removeEventListener('pointerdown', this.onTap, true); document.removeEventListener('keydown', this.onTap, true); if (this.ac) this.ac.onstatechange = null; }
 
   click(e) {
     if (e.target.closest('.opening')) { this.skip && this.skip(); return; }
     const b = e.target.closest('[data-act],[data-tool]'); if (!b) return;
     if (b.dataset.tool === 'full') { const el = document.documentElement; try { (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen()).catch(() => {}); } catch (err) { /* not allowed here */ } return; }
     if (b.dataset.tool === 'rules') return this.showRules();
+    if (b.dataset.tool === 'text') { const on = this.stage.classList.toggle('bigtext'); b.classList.toggle('on', on); try { localStorage.setItem('gc-bigtext', on ? 'on' : 'off'); } catch (err) { /* no storage */ } return; }
     if (b.dataset.tool === 'rulestext') { const el = this.root.querySelector('.rulesheet'); el.classList.toggle('text'); b.textContent = el.classList.contains('text') ? 'Back to the pictures' : 'The full rules in words'; return; }
     if (b.dataset.tool === 'seat') { if (this.opts.seat) this.opts.seat(); return; }
-    if (b.dataset.tool === 'sound') { this.muted = !this.muted; b.innerHTML = icon(this.muted ? 'mute' : 'sound', 22); if (!this.muted) this.beep('turn'); return; }
+    if (b.dataset.tool === 'sound') { if (this.soundOff()) { this.muted = false; this.audio(); setTimeout(() => this.beep('turn'), 120); } else this.muted = true; this.soundIcon(); return; }
     const a = b.dataset.act; let it = null;
     if (a === 'length') it = { k: 'length', v: b.dataset.v };
     else if (a === 'pace') it = { k: 'pace', v: b.dataset.v };
@@ -83,19 +93,19 @@ export class TV {
     if (it) { this.audio(); const res = this.opts.act(it); if (res && !res.ok) this.toast(res.err); }
   }
 
-  // ---------- sound: a few soft synth cues, unlocked by the host's first click ----------
-  audio() { if (this.ac) return this.ac; try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ac = new AC(); } catch (e) { /* no audio */ } return this.ac; }
-  beep(kind) {
-    const ac = this.ac; if (!ac || this.muted || ac.state !== 'running') return;
-    const notes = { dice: [[220, 0, 0.05], [260, 0.07, 0.05], [200, 0.14, 0.05], [300, 0.22, 0.06]], coin: [[880, 0, 0.09], [1320, 0.08, 0.14]], card: [[392, 0, 0.5], [494, 0.06, 0.5], [587, 0.12, 0.6]], turn: [[523, 0, 0.12], [784, 0.1, 0.2]], bad: [[196, 0, 0.25], [147, 0.15, 0.35]], win: [[523, 0, 0.2], [659, 0.15, 0.2], [784, 0.3, 0.2], [1047, 0.45, 0.6]] }[kind] || [];
-    const t0 = ac.currentTime;
-    for (const [f, at, len] of notes) {
-      const o = ac.createOscillator(), g = ac.createGain();
-      o.type = kind === 'dice' ? 'square' : 'sine'; o.frequency.value = f;
-      g.gain.setValueAtTime(0, t0 + at); g.gain.linearRampToValueAtTime(kind === 'dice' ? 0.04 : 0.08, t0 + at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + len);
-      o.connect(g).connect(ac.destination); o.start(t0 + at); o.stop(t0 + at + len + 0.02);
+  // ---------- sound: synthesised in sound.js, unlocked by the host's first click ----------
+  audio() {
+    if (!this.ac) {
+      try { const AC = window.AudioContext || window.webkitAudioContext, ac = this.opts.ac || (AC ? new AC() : null); if (ac) { this.ac = ac; this.sound = new Sound(ac); ac.onstatechange = () => this.soundIcon(); } } catch (e) { /* no audio */ }
     }
+    // Browsers put sound to sleep until a tap or click, and phones do it again after a call or a trip to another app.
+    if (this.ac && this.ac.state !== 'running' && this.ac.resume) { try { const r = this.ac.resume(); if (r && r.then) r.then(() => this.soundIcon(), () => {}); } catch (e) { /* stays quiet */ } }
+    return this.ac;
   }
+  soundOff() { return this.muted || !this.ac || this.ac.state !== 'running'; }
+  soundIcon() { const b = this.root.querySelector('[data-tool="sound"]'); if (!b) return; const off = this.soundOff(); b.innerHTML = icon(off ? 'mute' : 'sound', 22); b.title = off ? 'Sound is off. Click to turn it on.' : 'Sound is on. Click to turn it off.'; b.setAttribute('aria-label', b.title); }
+  beep(name, delay = 0) { const ac = this.ac; if (!ac || !this.sound || this.muted || ac.state !== 'running') return; try { this.sound.play(name, delay); } catch (e) { /* keep the show going */ } }
+  sting(stop) { const n = stingOf(stop); if (n) this.beep(n); }
 
   // How to play on the big screen: the eight pictures first, the full rules in words behind them.
   showRules() {
@@ -173,24 +183,29 @@ export class TV {
         const n = Math.abs(f.steps), dir = Math.sign(f.steps), wrap = (v) => ((v % N) + N) % N;
         for (let i = 1; i <= n; i++) {
           const a = wrap(f.from + dir * (i - 1)), b = wrap(f.from + dir * i), kind = hopKind(a, b), ms = hopMs(kind, n) * x;
-          if (kind === 'twist') { this.show(eventCard(s, { k: 'twist', p: f.p, down: b >= HALF_N }, this.ctx())); if (el) { el.style.setProperty('--flip', ms + 'ms'); el.classList.add('flip'); } }
+          if (kind === 'twist') { this.show(eventCard(s, { k: 'twist', p: f.p, down: b >= HALF_N }, this.ctx())); this.beep(b >= HALF_N ? 'twistdown' : 'twistup'); if (el) { el.style.setProperty('--flip', ms + 'ms'); el.classList.add('flip'); } }
           await this.board.travel(f.p, a, b, ms);
           if (el) el.classList.remove('flip');
           if (this.board.moving !== f.p) return; // the table caught up while this token was on the road
         }
-        this.board.setShown(f.p, f.to); this.board.focus(f.to); setTimeout(() => this.board.ripple(f.p), 120); return wait(350 * x);
+        this.board.setShown(f.p, f.to); this.board.focus(f.to); setTimeout(() => this.board.ripple(f.p), 120); if (STOPS[f.to].type !== 'start') this.sting(f.to); return wait(350 * x);
       }
-      case 'card': this.renderNow(); this.beep('card'); return wait(t);
+      case 'card': this.renderNow(); this.beep('card'); this.beep(f.deck, 0.3); return wait(t);
       case 'end': this.render(); this.beep('win'); return;
-      case 'cash': this.coins('bank', f.p, f.amt); this.float(f.p, f.amt); this.beep('coin'); this.renderHouses(); return t ? wait(t) : undefined;
+      case 'cash': this.coins('bank', f.p, f.amt); this.float(f.p, f.amt); this.beep(f.why === 'stipend' ? 'home' : 'coin'); this.renderHouses(); return t ? wait(t) : undefined;
       case 'pay': this.coins(f.from, f.to, f.amt); this.float(f.from, -f.amt); if (f.to !== 'bank') this.float(f.to, f.amt); this.renderHouses(); return;
-      case 'toll': case 'levy': this.board.pulse(f.stop, 'pulse'); this.renderNow(); this.beep('bad'); return wait(t);
-      case 'buy': case 'sold': this.board.update(s); this.board.pulse(f.stop, 'claim'); this.board.lot(-1); this.beep('coin'); this.renderNow(); return wait(t);
+      case 'toll': case 'levy': this.board.pulse(f.stop, 'pulse'); this.renderNow(); this.beep(f.k, 0.55); return wait(t);
+      case 'buy': case 'sold': this.board.update(s); this.board.pulse(f.stop, 'claim'); this.board.lot(-1); this.beep(f.k === 'buy' ? 'claim' : 'sold'); this.renderNow(); return wait(t);
       case 'nosale': this.board.lot(-1); return wait(t);
-      case 'auction': this.render(); this.beep('card'); return wait(t);
-      case 'bid': this.renderSpot(); this.beep('coin'); return;
-      case 'build': this.board.update(s); this.board.pulse(f.stop, 'claim'); this.beep('coin'); return wait(t);
+      case 'auction': this.render(); if (f.from !== 'exchange') this.beep('bell'); return wait(t);
+      case 'bid': this.renderSpot(); this.beep('bid'); return;
+      case 'build': this.board.update(s); this.board.pulse(f.stop, 'claim'); this.beep(f.down ? 'coin' : 'build'); return wait(t);
       case 'bankrupt': this.render(); this.beep('bad'); return wait(t);
+      case 'mists': this.renderNow(); this.beep('mists'); return wait(t);
+      case 'free': this.renderNow(); this.beep('favor'); return wait(t);
+      case 'gate': this.renderNow(); this.beep('gate'); return wait(t);
+      case 'debt': this.renderNow(); this.beep('bad'); return wait(t);
+      case 'trade': this.renderNow(); this.beep('claim'); return wait(t);
       default: this.renderNow(); return t ? wait(t) : undefined;
     }
   }
@@ -338,7 +353,7 @@ export class TV {
       : url ? 'Scan with your phone camera to take a seat.'
       : 'Open this page on your phone, choose Join a table, and enter the code.';
     const live = this.opts.online ? this.opts.online() : true;
-    const linkNote = this.opts.local ? '' : this.opts.linkKind === 'live' ? (live ? 'Anyone can join from their own phone. No account needed.' : 'Connecting the live link. Phones can join once it is up.') : this.opts.linkKind === 'room' ? 'Phones signed in to this Claude account can join from anywhere.' : this.opts.linkKind === 'tabs' ? (this.opts.inClaude ? 'The live link did not connect, so phones cannot reach this table yet. Close the table and host again.' : 'Preview link: other tabs in this browser can join.') : '';
+    const linkNote = this.opts.local ? '' : this.opts.linkKind === 'live' ? (live ? 'Anyone can join from their own phone. No account needed.' : Date.now() - this.madeAt < 5000 ? 'Connecting the live link. Phones can join once it is up.' : 'The live link is not answering, so phones cannot join yet. Check this screen’s internet connection. If it stays down, close this table and choose “Play on one screen”.') : this.opts.linkKind === 'room' ? 'Phones signed in to this Claude account can join from anywhere.' : this.opts.linkLost ? 'This browser could not open the live link, so phones cannot join a table hosted here. Host on a laptop or a phone instead, and show that screen on the TV.' : this.opts.linkKind === 'tabs' ? (this.opts.inClaude ? 'The live link did not connect, so phones cannot reach this table yet. Close the table and host again.' : 'Preview link: other tabs in this browser can join.') : '';
     const html = `
       <header><div><h1>${esc(GAME_NAME)}</h1><p>${esc(TAGLINE)}</p></div>${miniBoard()}</header>
       <div class="lobby-grid">
@@ -358,12 +373,13 @@ export class TV {
   }
 
   renderEnding() {
-    const s = this.state, w = getP(s, s.standings[0].id), held = stopsOf(s, w.id).sort((a, b) => STOPS[b].price - STOPS[a].price); this.lobbyHtml = '';
+    const s = this.state, w = getP(s, s.standings[0].id); this.lobbyHtml = '';
     const why = s.endWhy === 'last' ? 'Last house standing' : s.endWhy === 'ruin' ? 'Richest house as the first house falls' : 'Richest house on the Strip';
     const awards = (s.awards || []).map((a) => { const p = getP(s, a.id), d = AWARDS[a.k]; return p && d ? `<div class="award"><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 22)}</span><div><b>${esc(d.name)}</b><small>${esc(p.name)} ${esc(d.line(a.n))}</small></div></div>` : ''; }).join('');
-    this.$ending.innerHTML = `<div class="crown"><span class="tok huge" style="--pc:${w.color}">${icon(w.sigil, 64)}</span><small>${why}</small><h1>${esc(w.name)}</h1>${awards ? `<div class="awards">${awards}</div>` : ''}${held.length ? `<div class="held">${held.slice(0, 7).map(id => `<div>${stopArt(id, 'poster')}</div>`).join('')}</div>` : ''}</div>
-      <ol class="standings">${s.standings.map((r, i) => { const p = getP(s, r.id); return `<li class="${r.out ? 'out' : ''}"><i>${i + 1}</i><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 22)}</span><b>${esc(p.name)}</b><span>${r.out ? 'folded' : money(r.worth)}</span></li>`; }).join('')}</ol>
-      <button class="btn primary" data-act="again">Set up a new game</button>`;
+    const html = `<div class="crown"><div class="champ"><span class="tok huge" style="--pc:${w.color}">${icon(w.sigil, 56)}</span><div><small>${why}</small><h1>${esc(w.name)}</h1></div></div>${storyHtml(s)}</div>
+      <div class="finish"><ol class="standings">${s.standings.map((r, i) => { const p = getP(s, r.id); return `<li class="${r.out ? 'out' : ''}"><i>${i + 1}</i><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 22)}</span><b>${esc(p.name)}</b><span>${r.out ? 'folded' : money(r.worth)}</span></li>`; }).join('')}</ol>
+      ${awards ? `<div class="awards">${awards}</div>` : ''}<button class="btn primary" data-act="again">Set up a new game</button></div>`;
+    if (this.endHtml === html) return; this.endHtml = html; this.$ending.innerHTML = html; wireStory(this.$ending, s);
   }
 }
 

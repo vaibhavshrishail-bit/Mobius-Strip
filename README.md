@@ -13,7 +13,10 @@ roll, claim, bid, build, mortgage and trade.
 - A card for everything that happens: the big screen shows it in a spotlight above the board, and the phones of the houses involved show it too
 - Rolling, buying, bidding, building and trading happen on the phones
 - Slow, Normal and Fast playback, and a pause any player can use
-- How to play in eight pictures, with the full rules in words one tap behind
+- How to play in eight pictures, with the full rules in words one tap behind, and tips on each phone the first time a player rolls, is offered a stop, bids or can build
+- A sound of its own for every realm, made in the browser with no audio files
+- When the game ends, a chart of every house's worth round by round with the turning points marked
+- Shake a phone to roll (off until a player turns it on), and a large-text switch on the big screen
 - Live auctions on every phone when a stop is declined
 - Rules that keep the table close: hold a stop and you pay half toll on its twin; the two levies take a share of what a house is worth; smaller houses collect a bigger stipend
 - Nobody is knocked out. A house that cannot pay hands its stops back to the bank, starts again with a grant and plays on
@@ -38,6 +41,8 @@ Plain HTML, CSS and JavaScript modules. No build step.
 | `js/art.js` | The poster drawn for each stop |
 | `js/cards.js` | The card shown for each event |
 | `js/howto.js` | How to play, in pictures |
+| `js/sound.js` | Every sound, synthesised |
+| `js/story.js` | The end-of-game chart |
 | `js/phone.js` | The controller |
 | `js/config.js` | Site settings |
 
@@ -48,4 +53,4 @@ Nothing is stored in a database.
 
 `js/qrcode.js` is Kazuhiko Arase's QR Code Generator (MIT). `js/supabase.js` is the Supabase
 JavaScript client (MIT).
-The typefaces in `fonts/` are Rokkitt and Sofia Sans Condensed, both under the SIL Open Font License.
+The typefaces in `fonts/` are Rokkitt, Sofia Sans Condensed and Sofia Sans Extra Condensed, all under the SIL Open Font License; the licence texts sit beside them.

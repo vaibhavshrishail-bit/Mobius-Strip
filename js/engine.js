@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText } from './data.js?v=683a047a';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText } from './data.js?v=046161ce';
 export { roundsFor };
 
 let NOW = 0;
@@ -28,18 +28,19 @@ export function createGame(code, seed) {
     v: 1, code, phase: 'lobby', length: 'standard', pace: 'steady', maxRounds: 0, round: 0, captain: null,
     players: [], owned: {}, turn: null, auction: null, trades: [], debts: [],
     decks: { fate: [], favor: [] }, log: [], fx: [], seq: 0, tradeSeq: 0,
-    acks: {}, seed, bank: 0, standings: null, endWhy: null, awards: null, due: 0, speed: 'normal', paused: false, pausedAt: 0,
+    acks: {}, seed, bank: 0, standings: null, endWhy: null, awards: null, due: 0, speed: 'normal', paused: false, pausedAt: 0, story: null,
   };
 }
 
 // What travels to phones: everything except the hidden decks and the seed.
 export function publicState(state) {
-  const { decks, seed, ...rest } = state;
-  return { ...rest, log: state.log.slice(-14), fx: state.fx.slice(-16) };
+  const { decks, seed, story, ...rest } = state;
+  // The round-by-round story only travels once the game is over, when phones draw it.
+  return { ...rest, log: state.log.slice(-14), fx: state.fx.slice(-16), story: state.phase === 'ended' ? story : null };
 }
 
 export const getP = (state, id) => state.players.find(p => p.id === id);
-const nameOf = (state, id) => (id === 'bank' ? 'the bank' : (getP(state, id)?.name || 'someone'));
+const nameOf = (state, id) => (id === 'bank' ? 'the bank' : ((getP(state, id) || {}).name || 'someone'));
 const alive = (state) => state.players.filter(p => !p.out);
 
 function say(state, text, kind = 'info', p = null) {
@@ -179,6 +180,20 @@ export function waitingOn(state) {
   return [state.turn.p];
 }
 
+// ---------- the story of the game ----------
+// What every house was worth at the end of each round, in seat order, and a few turning points.
+// The ending screens draw a chart from this.
+function snapshot(state, r) {
+  const st = state.story; if (!st) return;
+  const w = state.players.map(p => netWorth(state, p.id));
+  if (st.hist.length && st.hist[st.hist.length - 1].r === r) st.hist[st.hist.length - 1].w = w; else st.hist.push({ r, w });
+}
+function noteRealm(state, pid) {
+  const st = state.story; if (!st || st.realm) return;
+  const realm = Object.keys(REALM_STOPS).find(k => ownsRealm(state, pid, k));
+  if (realm) st.realm = { r: state.round, p: pid, realm };
+}
+
 // ---------- money ----------
 function gain(state, p, amt, why, more) {
   if (amt <= 0) return;
@@ -269,6 +284,7 @@ function nextTurn(state) {
     if (!ps[idx].out) break;
   }
   if (wrapped) {
+    snapshot(state, state.round);
     state.round++;
     if (state.maxRounds && state.round > state.maxRounds) { state.round = state.maxRounds; return endGame(state, 'rounds'); }
     if (state.maxRounds && state.round === state.maxRounds) say(state, 'Final round.', 'warn');
@@ -283,6 +299,13 @@ function endGame(state, why) {
     .map(p => ({ id: p.id, out: !!p.out, outAt: p.outAt || 0, worth: p.out ? 0 : netWorth(state, p.id) }))
     .sort((a, b) => (a.out - b.out) || (a.out ? b.outAt - a.outAt : b.worth - a.worth));
   const w = getP(state, state.standings[0].id);
+  if (state.story) {
+    snapshot(state, state.round);
+    // The round after which the winner led to the end.
+    const h = state.story.hist, wi = state.players.findIndex(p => p.id === w.id); let i = h.length - 1;
+    while (i > 0 && h[i - 1].w[wi] >= Math.max(...h[i - 1].w)) i--;
+    state.story.lead = i > 1 && i < h.length ? { r: h[i].r, p: w.id } : null;
+  }
   state.awards = [];
   for (const k of Object.keys(AWARDS)) {
     let best = null;
@@ -309,6 +332,7 @@ function land(state, p, depth = 0) {
       const owner = getP(state, o.o), half = shielded(state, p.id, s.id), full = rentFor(state, s.id, diceSum(t)), rent = tollFor(state, p.id, s.id, diceSum(t));
       say(state, `${p.name} lands on ${s.name} (${tollWhy(state, s.id, diceSum(t))}): toll ${full}${half ? `, halved to ${rent} for holding its twin, ${STOPS[twinOf(s.id)].name}` : ''}, paid to ${owner.name}.`, 'toll', p.id);
       if (p.st) p.st.paid += rent; if (owner.st) owner.st.tolls += rent;
+      if (state.story && rent > ((state.story.toll || {}).amt || 0)) state.story.toll = { r: state.round, p: p.id, to: o.o, stop: s.id, amt: rent };
       fx(state, { k: 'toll', p: p.id, to: o.o, stop: s.id, amt: rent, full, half, why: tollWhy(state, s.id, diceSum(t)) });
       charge(state, p, o.o, rent, 'toll');
       break;
@@ -450,6 +474,8 @@ function finishAuction(state) {
     transfer(state, p, 'bank', a.bid, 'auction');
     state.owned[s.id] = { o: p.id, lv: 0, m: false };
     if (p.st) p.st.top = Math.max(p.st.top, a.bid);
+    if (state.story && a.bid > ((state.story.bid || {}).amt || 0)) state.story.bid = { r: state.round, p: p.id, stop: s.id, amt: a.bid };
+    noteRealm(state, p.id);
     say(state, `${p.name} wins ${s.name} at auction for ${a.bid}.`, 'good', p.id);
     fx(state, { k: 'sold', p: p.id, stop: s.id, amt: a.bid });
   } else {
@@ -496,6 +522,7 @@ function doTrade(state, tr) {
   for (const id of tr.give.stops) state.owned[id].o = B.id;
   for (const id of tr.want.stops) state.owned[id].o = A.id;
   say(state, `${A.name} and ${B.name} strike a trade.`, 'good');
+  noteRealm(state, A.id); noteRealm(state, B.id);
   fx(state, { k: 'trade', a: A.id, b: B.id });
 }
 
@@ -538,6 +565,7 @@ function doBankrupt(state, p) {
   state.bank += p.cash; p.cash = 0; p.inMists = false; p.mistTurns = 0; p.falls = (p.falls || 0) + 1;
   state.debts = state.debts.filter(d => d.from !== p.id);
   state.trades = state.trades.filter(t => t.from !== p.id && t.to !== p.id);
+  if (state.story) state.story.ruins.push({ r: state.round, p: p.id });
   fx(state, { k: 'bankrupt', p: p.id, saga: state.length === 'saga' });
   if (state.length === 'saga') {
     say(state, `${p.name} is ruined, and the Saga ends with it.`, 'warn', p.id);
@@ -595,6 +623,7 @@ function startGame(state) {
     for (const pid of ids) { dealt[pid] = best.hand[pid]; for (const id of best.hand[pid]) state.owned[id] = { o: pid, lv: 0, m: false }; }
     say(state, `Each house opens with ${(L.cash || RULES.startCash).toLocaleString('en-US')} and ${L.deal} stops: one cheap, one middling, one dear.`, 'info');
   } else say(state, `Each house opens with ${RULES.startCash.toLocaleString('en-US')}. Coming home to ${STOPS[0].name} pays ${RULES.stipend}.`, 'info');
+  state.story = { hist: [], toll: null, bid: null, realm: null, ruins: [], lead: null }; snapshot(state, 0);
   fx(state, { k: 'open', cash: L.cash || RULES.startCash, dealt });
   state.phase = 'playing';
   say(state, `The Strip opens. ${state.players[0].name} takes the first turn.`, 'good');
@@ -671,6 +700,7 @@ function playIntent(state, pid, it) {
       if (p.cash < s.price) return err('Not enough lumens. Mortgage something or send it to auction.');
       transfer(state, p, 'bank', s.price, 'buy');
       state.owned[s.id] = { o: pid, lv: 0, m: false }; t.offer = null;
+      noteRealm(state, pid);
       say(state, `${p.name} claims ${s.name} for ${s.price}.`, 'good', pid);
       fx(state, { k: 'buy', p: pid, stop: s.id, amt: s.price });
       proceed(state); return ok();
@@ -780,7 +810,7 @@ function endedIntent(state, pid, it) {
   if (it.k !== 'again') return err('The game is over.');
   if (pid !== state.captain && pid !== '#host') return err('Only the table captain can set up a new game.');
   state.phase = 'lobby'; state.turn = null; state.owned = {}; state.round = 0; state.standings = null; state.endWhy = null;
-  state.log = []; state.fx = []; state.debts = []; state.trades = []; state.auction = null; state.bank = 0; state.awards = null; state.due = 0; state.paused = false; state.pausedAt = 0;
+  state.log = []; state.fx = []; state.debts = []; state.trades = []; state.auction = null; state.bank = 0; state.awards = null; state.due = 0; state.paused = false; state.pausedAt = 0; state.story = null;
   for (const p of state.players) Object.assign(p, { cash: 0, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, outAt: 0, falls: 0, st: null });
   return ok();
 }

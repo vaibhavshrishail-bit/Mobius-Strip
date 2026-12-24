@@ -1,12 +1,25 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, stopColor, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX } from './data.js?v=683a047a';
-import * as E from './engine.js?v=683a047a';
-import { fxTime } from './host.js?v=683a047a';
-import { icon, money, esc, die, lumen } from './icons.js?v=683a047a';
-import { stopArt } from './art.js?v=683a047a';
-import { howStrip } from './howto.js?v=683a047a';
-import { eventCard, cardHtml } from './cards.js?v=683a047a';
+import { STOPS, RULES, REALMS, REALM_STOPS, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, stopColor, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX } from './data.js?v=046161ce';
+import * as E from './engine.js?v=046161ce';
+import { fxTime } from './host.js?v=046161ce';
+import { icon, money, esc, die, lumen } from './icons.js?v=046161ce';
+import { stopArt } from './art.js?v=046161ce';
+import { howStrip } from './howto.js?v=046161ce';
+import { eventCard, cardHtml } from './cards.js?v=046161ce';
+import { storyHtml, wireStory } from './story.js?v=046161ce';
+
+// Small choices a player makes for their own phone, kept on the phone.
+const ONE_SHOT = ['roll', 'buy', 'decline', 'endTurn', 'bid', 'pass', 'start', 'again', 'join', 'gate', 'stay', 'bail', 'lantern', 'trade', 'tradeAccept', 'tradeDecline', 'raise', 'bankrupt', 'claim', 'leave'];
+const pref = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } };
+// What a new player is told the first time each thing comes up. Shown once per house per game, and never with Tips off.
+const COACH = {
+  roll: 'Tap to roll. Your token moves that many stops along the strip on the big screen, always left to right.',
+  buy: 'Claim it and every house that lands here pays you a toll. Send it to auction and every phone bids, yours included.',
+  auction: 'The highest bid when the bar empties wins the stop. Pass if it is too rich for you.',
+  build: 'You hold a whole realm, so its tolls are doubled. Open Holdings to build: every outpost raises the toll again.',
+};
 
 const TABS = [['play', 'Play', 'dice'], ['deeds', 'Holdings', 'deed'], ['trade', 'Trade', 'swap'], ['table', 'Table', 'table'], ['rules', 'Rules', 'book']];
 
@@ -21,7 +34,7 @@ export class Phone {
   // io: { local, code, me() -> pid|null, send(intent, asPid?) -> Promise<{ok, err}>, leave(), status() }
   constructor(root, io) {
     this.root = root; this.io = io; this.state = null; this.tab = 'play'; this.as = null; this.sheet = null;
-    this.draft = null; this.lastFx = 0; this.busyUntil = 0; this.form = { name: '', sigil: null, color: null }; this.screen = ''; this.editing = false;
+    this.draft = null; this.lastFx = 0; this.busyUntil = 0; this.form = { name: '', sigil: null, color: null }; this.screen = ''; this.editing = false; this.coached = new Set(); this.motionOn = false;
     root.innerHTML = `<div class="pad"><div class="pad-body"></div><nav class="tabs" hidden></nav><div class="sheet" hidden></div><div class="toasts"></div></div>`;
     this.$body = root.querySelector('.pad-body'); this.$tabs = root.querySelector('.tabs'); this.$sheet = root.querySelector('.sheet'); this.$toasts = root.querySelector('.toasts');
     root.addEventListener('click', (e) => this.click(e));
@@ -30,7 +43,46 @@ export class Phone {
     this.clock = setInterval(() => this.tick(), 200);
     this.render();
   }
-  destroy() { clearInterval(this.clock); clearTimeout(this.wake); }
+  destroy() { clearInterval(this.clock); clearTimeout(this.wake); if (this.onMotion) window.removeEventListener('devicemotion', this.onMotion); }
+
+  // ---------- tips for new players ----------
+  tipsOn() { return pref('gc-tips') !== 'off'; }
+  coach(me, kind) {
+    if (!me || !this.tipsOn() || this.coached.has(me.id + ':' + kind)) return '';
+    return `<div class="coach"><span>${esc(COACH[kind])}</span><button type="button" data-act="coachOk" data-kind="${kind}" data-as="${esc(me.id)}">Got it</button></div>`;
+  }
+  learned(pid, kind) { if (pid) this.coached.add(pid + ':' + kind); }
+
+  // ---------- shake to roll ----------
+  // Off until the player turns it on. Phones only report motion to a page after a tap, and an iPhone asks
+  // its owner first, so the switch does the asking and any later tap re-arms it after a reload.
+  shakeOn() { return pref('gc-shake') === 'on'; }
+  async enableMotion(fromSwitch) {
+    if (this.motionOn) return true;
+    const DM = window.DeviceMotionEvent;
+    if (!DM) { if (fromSwitch) this.toast('This device does not report motion to web pages. Tapping still rolls.'); return false; }
+    try {
+      if (typeof DM.requestPermission === 'function') { const r = await DM.requestPermission(); if (r !== 'granted') { if (fromSwitch) this.toast('Motion access was not allowed, so a shake will not roll. Tapping still does.'); return false; } }
+    } catch (e) { return false; }
+    this.onMotion = (e) => this.motion(e); window.addEventListener('devicemotion', this.onMotion); this.motionOn = true; return true;
+  }
+  // Two sharp jolts within a moment of each other count as a shake; one bump of the table does not.
+  motion(e) {
+    const a = e.acceleration, g = e.accelerationIncludingGravity; let force;
+    if (a && a.x != null) force = Math.hypot(a.x || 0, a.y || 0, a.z || 0);
+    else if (g && g.x != null) force = Math.abs(Math.hypot(g.x || 0, g.y || 0, g.z || 0) - 9.81);
+    else return;
+    if (force < 13) return;
+    const now = Date.now(), since = now - (this.lastJolt || 0); this.lastJolt = now;
+    if (since > 60 && since < 700) this.shaken();
+  }
+  shaken() {
+    const now = Date.now(), s = this.state, me = this.actor();
+    if (!this.shakeOn() || now - (this.lastShake || 0) < 1800 || !s || !me) return;
+    if (s.phase !== 'playing' || s.paused || s.auction || !s.turn || s.turn.p !== me.id || s.turn.stage !== 'roll' || E.hasDebt(s, me.id) || now < this.busyUntil) return;
+    this.lastShake = now; try { if (navigator.vibrate) navigator.vibrate(40); } catch (e) { /* ignore */ }
+    this.learned(me.id, 'roll'); this.send({ k: 'roll' }, me.id);
+  }
 
   // A short buzz and chime when it is your move. Silent where the phone does not allow it.
   cue() {
@@ -46,6 +98,12 @@ export class Phone {
     this.$toasts.appendChild(el); setTimeout(() => el.remove(), 3200);
   }
   async send(intent, as) {
+    // A double tap must not act twice: the same one-shot move sent again within a second is dropped quietly.
+    if (ONE_SHOT.includes(intent.k)) {
+      const key = JSON.stringify(intent) + '|' + (as || ''), now = Date.now();
+      if (this.lastSent && this.lastSent.key === key && now - this.lastSent.at < 1000) return { ok: false, dup: true };
+      this.lastSent = { key, at: now };
+    }
     const res = await this.io.send(intent, as);
     if (res && !res.ok && res.err) this.toast(res.err);
     return res;
@@ -126,10 +184,15 @@ export class Phone {
 
   click(e) {
     if (!this.ac && !this.io.local) { try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ac = new AC(); } catch (err) { /* no audio */ } }
+    if (this.shakeOn() && !this.motionOn) this.enableMotion(false);
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     const a = b.dataset.act, d = b.dataset, me = this.actor(), s = this.state;
     const mine = me ? me.id : undefined;
+    const lesson = { roll: 'roll', buy: 'buy', decline: 'buy', bid: 'auction', pass: 'auction', build: 'build' }[a]; if (lesson) this.learned(d.as || mine, lesson);
     switch (a) {
+      case 'coachOk': this.learned(d.as || mine, d.kind); return this.render();
+      case 'tips': setPref('gc-tips', d.v === 'off' ? 'off' : 'on'); return this.render();
+      case 'shake': setPref('gc-shake', d.v === 'on' ? 'on' : 'off'); if (d.v === 'on') this.enableMotion(true).then((ok) => { if (!ok) { setPref('gc-shake', 'off'); this.render(); } }); return this.render();
       case 'tab': this.tab = d.tab; this.sheet = null; return this.render();
       case 'as': this.as = d.id; this.draft = null; return this.render();
       case 'sigil': this.form.sigil = d.sigil; this.form.name = (this.root.querySelector('#house-name') || {}).value || this.form.name; this.screen = ''; return this.render();
@@ -152,7 +215,11 @@ export class Phone {
         return this.send({ k: a }, d.as || mine);
       case 'speed': return this.send({ k: 'speed', v: d.v }, this.capId());
       case 'pause': return this.send({ k: 'pause', on: d.on === '1' }, mine || this.capId());
-      case 'bankrupt': if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again to confirm'; return; } return this.send({ k: 'bankrupt' }, mine);
+      case 'bankrupt':
+        // Two separate taps, so a double tap cannot give a house away by accident.
+        if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.dataset.at = String(Date.now()); b.textContent = 'Tap again to confirm'; return; }
+        if (Date.now() - Number(b.dataset.at || 0) < 700) return;
+        return this.send({ k: 'bankrupt' }, mine);
       case 'bid': return this.send({ k: 'bid', amt: Number(d.amt) }, d.as || mine);
       case 'gate': return this.send({ k: 'gate', to: Number(d.to) }, mine);
       case 'build': case 'sell': case 'mortgage': case 'unmortgage': return this.send({ k: a, stop: Number(d.stop) }, mine);
@@ -178,16 +245,17 @@ export class Phone {
     this.root.dataset.phase = s.phase;
     this.root.querySelector('.pad').classList.toggle('night', !!me && s.phase === 'playing' && sideOf(me.pos) === 'below');
     if (s.phase === 'lobby') {
-      this.$tabs.hidden = true;
+      this.$tabs.hidden = true; this.coached.clear();
       const taken = s.players.map(p => p.sigil + p.color).join(',') + ':' + this.form.sigil + this.form.color;
       if (!this.io.local && !me) return this.once('join:' + taken, () => this.viewJoin());
       if (!this.io.local && this.editing) return this.once('edit:' + taken, () => this.viewEdit(me));
       if (this.io.local) return this.once('lobbyL:' + s.v + ':' + this.form.sigil + this.form.color, () => this.viewLobby(me));
       this.screen = ''; return this.put(this.viewLobby(me));
     }
+    // The ending is drawn once per result, so the chart's readout is not wiped by a repeated update.
+    if (s.phase === 'ended') { this.$tabs.hidden = true; const key = 'end:' + s.v; if (this.screen !== key) { this.put(this.viewEnded()); this.screen = key; wireStory(this.$body, s); } return; }
     this.screen = '';
     if (!me && s.phase === 'playing') { this.$tabs.hidden = true; return this.put(this.viewSpectator()); }
-    if (s.phase === 'ended') { this.$tabs.hidden = true; return this.put(this.viewEnded()); }
     this.$tabs.hidden = false;
     const offers = s.trades.filter(t => t.to === me.id).length, owe = E.hasDebt(s, me.id);
     this.$tabs.innerHTML = TABS.map(([k, label, ic]) => `<button class="${this.tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${icon(ic, 22)}<span>${label}</span>${(k === 'trade' && offers) || (k === 'deeds' && owe) ? '<i class="dot"></i>' : ''}</button>`).join('');
@@ -226,7 +294,10 @@ export class Phone {
     return `<div class="brand"><small>Table ${esc(this.state.code)}</small><h1>Your house</h1></div>${this.joinForm('Save', me.id)}<button class="btn link" data-act="editDone">Cancel</button>`;
   }
   viewRules() {
-    return `<p class="tableline">${esc(tableLine(this.state))}</p>${rulesFolded()}`;
+    const sw = (act, on) => `<button class="seg ${on ? 'on' : ''}" data-act="${act}" data-v="on">On</button><button class="seg ${on ? '' : 'on'}" data-act="${act}" data-v="off">Off</button>`;
+    return `<p class="tableline">${esc(tableLine(this.state))}</p>
+      <div class="tablectl prefs"><div class="segs"><span>Tips for new players</span>${sw('tips', this.tipsOn())}</div><div class="segs"><span>Shake to roll</span>${sw('shake', this.shakeOn())}</div><p class="hint">These two are for this phone only. A shake rolls the dice on your turn; tapping always works too.</p></div>
+      ${rulesFolded()}`;
   }
   viewJoin() {
     const s = this.state;
@@ -277,7 +348,8 @@ export class Phone {
     const s = this.state, w = E.getP(s, s.standings[0].id);
     const awards = (s.awards || []).map((a) => { const p = E.getP(s, a.id), d = AWARDS[a.k]; return p && d ? `<li><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 20)}</span><b>${esc(d.name)}</b><small>${esc(p.name)} ${esc(d.line(a.n))}</small></li>` : ''; }).join('');
     return `<div class="brand who"><small>${s.endWhy === 'last' ? 'Last house standing' : s.endWhy === 'ruin' ? 'Richest house as the first house falls' : 'Richest house on the Strip'}</small><h1>${esc(w.name)}</h1></div>
-      ${awards ? `<h3>Awards</h3><ul class="seatlist wide awardlist">${awards}</ul><h3>Standings</h3>` : ''}
+      ${storyHtml(s, true)}
+      ${awards ? `<h3>Awards</h3><ul class="seatlist wide awardlist">${awards}</ul>` : ''}<h3>Standings</h3>
       <ol class="standings">${s.standings.map((r, i) => { const p = E.getP(s, r.id); return `<li class="${r.out ? 'out' : ''}"><i>${i + 1}</i><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 20)}</span><b>${esc(p.name)}</b><span>${r.out ? 'folded' : money(r.worth)}</span></li>`; }).join('')}</ol>
       ${this.isCaptain() ? '<button class="btn primary big" data-act="again">Set up a new game</button>' : '<p class="hint">The captain can set up a new game.</p>'}
       <button class="btn link" data-act="leave">Leave the table</button>`;
@@ -307,15 +379,15 @@ export class Phone {
       else if (o && o.o === meNow.id) land = o.m ? 'Yours, and mortgaged: it charges no toll.' : `Yours. Others pay ${st.type === 'works' ? E.rentFor(s, id, 1) + ' x their roll' : E.rentFor(s, id)} (${E.tollWhy(s, id)}).`;
       else if (o && o.m) land = 'Mortgaged, so landing here costs nothing.';
       else if (o) { const half = E.shielded(s, meNow.id, id), full = st.type === 'works' ? null : E.rentFor(s, id); land = st.type === 'works' ? `Land here and you pay ${E.rentFor(s, id, 1)} x your roll${half ? ', halved because you hold its twin' : ''}.` : `Land here and you pay ${half ? `${Math.ceil(full * RULES.shield)} (${full} halved, because you hold its twin)` : `${full} (${E.tollWhy(s, id)})`}.`; }
-      if (land) rows = `<p class="landline">${esc(land)}</p>` + extra + rows;
-    } else rows = extra + rows;
+      if (land && !extra) rows = `<p class="landline">${esc(land)}</p>` + rows;
+    }
     const tw = twinOf(id), twin = STOPS[tw], where = sideOf(tw) === 'above' ? 'above' : 'beneath';
     if (st.price && twin.price) {
       const me = this.actor(), mine = me && s.owned[tw] && s.owned[tw].o === me.id && !s.owned[tw].m, theirs = me && o && o.o === me.id;
       rows += `<p class="fine twin">${icon('swap', 15)}<span>Twin: <b>${esc(twin.name)}</b>, directly ${where}. ${mine && !theirs ? 'You hold it, so you pay half toll here.' : theirs ? `Holding this stop, you pay half toll at ${esc(twin.name)}.` : 'Whoever holds the twin pays half toll here.'}</span></p>`;
     }
     return `<div class="stopcard" style="--c:${stopColor(st)}"><div class="banner ${sideOf(id)}">${stopArt(id, 'poster')}</div><div class="top"><span class="glyph">${icon(stopGlyph(st), 26)}</span><div><span class="chip">${esc(stopKind(st))}</span><span class="side ${sideOf(id)}">${icon(SIDES[sideOf(id)].glyph, 14)}${SIDES[sideOf(id)].name}</span><b>${esc(st.name)}</b></div>${st.price ? `<span class="price">${money(st.price)}</span>` : ''}</div>
-      <p class="note">${esc(st.note || '')}</p>${owner ? `<p class="owner"><span class="tok sm" style="--pc:${owner.color}">${icon(owner.sigil, 14)}</span>Held by ${esc(owner.name)}${o.m ? ', mortgaged' : ''}</p>` : ''}${rows}</div>`;
+      ${extra}<p class="note">${esc(st.note || '')}</p>${owner ? `<p class="owner"><span class="tok sm" style="--pc:${owner.color}">${icon(owner.sigil, 14)}</span>Held by ${esc(owner.name)}${o.m ? ', mortgaged' : ''}</p>` : ''}${rows}</div>`;
   }
 
   offerCard(tr, me) {
@@ -334,7 +406,7 @@ export class Phone {
       else if (E.hasDebt(s, p.id)) body = '<p class="muted">Settle your debt first.</p>';
       else {
         const opts = [min, min + 40, min + 90].filter((v, i) => i === 0 || v <= p.cash);
-        body = `<div class="bids">${opts.map(v => `<button class="btn ${v === min ? 'primary' : 'ghost'}" data-act="bid" data-amt="${v}" data-as="${esc(p.id)}" ${v > p.cash ? 'disabled' : ''}>Bid ${v}</button>`).join('')}<button class="btn ghost" data-act="pass" data-as="${esc(p.id)}">Pass</button></div>${min > p.cash ? '<p class="muted">You cannot cover the next bid.</p>' : ''}`;
+        body = `${this.coach(p, 'auction')}<div class="bids">${opts.map(v => `<button class="btn ${v === min ? 'primary' : 'ghost'}" data-act="bid" data-amt="${v}" data-as="${esc(p.id)}" ${v > p.cash ? 'disabled' : ''}>Bid ${v}</button>`).join('')}<button class="btn ghost" data-act="pass" data-as="${esc(p.id)}">Pass</button></div>${min > p.cash ? '<p class="muted">You cannot cover the next bid.</p>' : ''}`;
       }
       return `<div class="bidder">${who.length > 1 ? `<h4><span class="tok sm" style="--pc:${p.color}">${icon(p.sigil, 14)}</span>${esc(p.name)} <small>${money(p.cash)}</small></h4>` : ''}${body}</div>`;
     }).join('');
@@ -364,17 +436,17 @@ export class Phone {
         if (me.inMists) out.push(`<div class="card act"><small class="eyebrow">Lost in the Mists</small><h2>Find your way out</h2><p class="muted">Roll doubles to walk free. Try ${me.mistTurns + 1} of 3. After the third you pay a guide and move on.</p>
           <button class="btn primary big" data-act="roll">Roll for doubles</button>
           <div class="row"><button class="btn ghost" data-act="bail" ${me.cash < RULES.bail ? 'disabled' : ''}>Pay a guide ${RULES.bail}</button>${me.lanterns ? '<button class="btn ghost" data-act="lantern">Use a Lantern</button>' : ''}</div><p class="hint due" hidden></p></div>`);
-        else out.push(`<div class="card act"><small class="eyebrow">${t.rolls ? 'Doubles' : 'Your turn'}</small><button class="btn primary roll" data-act="roll">${icon('dice', 34)}<span>${t.rolls ? 'Roll again' : 'Roll the dice'}</span></button><p class="hint">You can build or trade before you roll.</p><p class="hint due" hidden></p></div>`);
+        else { const canBuildNow = E.stopsOf(s, me.id).some(id => !E.whyNotBuild(s, me.id, id)); out.push(`<div class="card act"><small class="eyebrow">${t.rolls ? 'Doubles' : 'Your turn'}</small>${this.coach(me, 'roll')}<button class="btn primary roll" data-act="roll">${icon('dice', 34)}<span>${t.rolls ? 'Roll again' : 'Roll the dice'}</span></button><p class="hint">${this.shakeOn() ? 'Shake your phone to roll, or tap. ' : ''}You can build or trade before you roll.</p>${canBuildNow ? this.coach(me, 'build') + '<button class="btn ghost big" data-act="tab" data-tab="deeds">Build first</button>' : ''}<p class="hint due" hidden></p></div>`); }
       } else if (t.stage === 'buy') {
         const st = STOPS[t.offer], short = me.cash < st.price;
-        out.push(this.stopCard(st.id, `<div class="row"><button class="btn primary" data-act="buy" ${short ? 'disabled' : ''}>Claim for ${st.price}</button><button class="btn ghost" data-act="decline">Send to auction</button></div>${short ? '<p class="hint">You are short. Mortgage something in Holdings, or let it go to auction.</p>' : ''}<p class="hint due" hidden></p>`));
+        out.push(this.stopCard(st.id, `${this.coach(me, 'buy')}<div class="row"><button class="btn primary" data-act="buy" ${short ? 'disabled' : ''}>Claim for ${st.price}</button><button class="btn ghost" data-act="decline">Send to auction</button></div>${short ? '<p class="hint">You are short. Mortgage something in Holdings, or let it go to auction.</p>' : ''}<p class="hint due" hidden></p>`));
       } else if (t.stage === 'gate') {
         const gates = GATES.filter(g => g !== me.pos && s.owned[g] && s.owned[g].o === me.id);
         out.push(`<div class="card act"><small class="eyebrow">Your Waygate</small><h2>Step through?</h2><p class="muted">Step straight through to another Waygate you hold. No stipend for the shortcut.</p>${gates.map(g => `<button class="btn ghost big" data-act="gate" data-to="${g}">${icon('gate', 20)} ${esc(STOPS[g].name)}<small>in the ${SIDES[sideOf(g)].short}</small></button>`).join('')}<button class="btn primary big" data-act="stay">Stay here</button><p class="hint due" hidden></p></div>`);
       } else if (t.stage === 'done') {
         const canBuild = E.stopsOf(s, me.id).some(id => !E.whyNotBuild(s, me.id, id));
         const idle = !E.canImprove(s, me.id) && !s.trades.some(x => x.to === me.id); // the host ends this turn by itself
-        out.push(`<div class="card act"><small class="eyebrow">Your turn</small>${idle ? '<p class="muted">Nothing left to decide, so your turn ends by itself.</p><button class="btn ghost" data-act="endTurn">End it now</button>' : `<button class="btn primary big" data-act="endTurn">End your turn</button>${canBuild ? '<button class="btn ghost big" data-act="tab" data-tab="deeds">Build first</button>' : ''}<p class="hint due" hidden></p>`}</div>`);
+        out.push(`<div class="card act"><small class="eyebrow">Your turn</small>${idle ? '<p class="muted">Nothing left to decide, so your turn ends by itself.</p><button class="btn ghost" data-act="endTurn">End it now</button>' : `${canBuild ? this.coach(me, 'build') : ''}<button class="btn primary big" data-act="endTurn">End your turn</button>${canBuild ? '<button class="btn ghost big" data-act="tab" data-tab="deeds">Build first</button>' : ''}<p class="hint due" hidden></p>`}</div>`);
       } else if (t.stage === 'debt') {
         out.push(`<div class="card wait"><p>Waiting for ${esc(s.debts.map(x => E.getP(s, x.from).name).join(', '))} to raise funds.</p></div>`);
       }
@@ -431,7 +503,7 @@ export class Phone {
 
   viewTable(me) {
     const s = this.state, here = {};
-    for (const p of s.players) if (!p.out) (here[p.pos] ||= []).push(p);
+    for (const p of s.players) if (!p.out) (here[p.pos] || (here[p.pos] = [])).push(p);
     const houses = s.players.map(p => `<li class="${p.out ? 'out' : ''}"><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 20)}</span><b>${esc(p.name)}</b><small>${p.out ? 'folded' : `${E.stopsOf(s, p.id).length} stops · worth ${E.netWorth(s, p.id)}`}${p.bot && !p.out ? ' · rival' : ''}</small><span>${p.out ? '' : money(p.cash)}</span>${this.isCaptain() && !p.out && !String(p.id).startsWith('bot-') && p.id !== me.id ? `<button class="btn sm ghost" data-act="auto" data-id="${esc(p.id)}" data-on="${p.bot ? '0' : '1'}">${p.bot ? 'Hand back' : 'Autopilot'}</button>` : ''}</li>`).join('');
     const cell = (st) => { const o = s.owned[st.id], owner = o ? E.getP(s, o.o) : null; return `<button class="pstop ${sideOf(st.id)} ${st.id === me.pos ? 'me' : ''}" data-act="stop" data-stop="${st.id}" style="--c:${stopColor(st)}"><i class="bandmark">${icon(stopGlyph(st), 14)}</i><b>${esc(st.name)}</b><span class="own">${(here[st.id] || []).map(p => `<span class="tok sm" style="--pc:${p.color}">${icon(p.sigil, 12)}</span>`).join('')}${owner ? `<span class="tok sm sq" style="--pc:${owner.color}">${icon(owner.sigil, 12)}</span>` : ''}</span></button>`; };
     const road = `<h4 class="lane above">${icon(SIDES.above.glyph, 18)}${SIDES.above.name}</h4><h4 class="lane below">${icon(SIDES.below.glyph, 18)}${SIDES.below.name}</h4>` + STOPS.slice(0, HALF_N).map(st => cell(st) + cell(STOPS[twinOf(st.id)])).join('');

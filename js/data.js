@@ -162,7 +162,7 @@ export const OWNABLE = STOPS.filter(s => s.price).map(s => s.id);
 export const GATES = STOPS.filter(s => s.type === 'gate').map(s => s.id);
 export const WORKS = STOPS.filter(s => s.type === 'works').map(s => s.id);
 export const REALM_STOPS = {};
-for (const s of STOPS) if (s.type === 'hold') (REALM_STOPS[s.realm] ||= []).push(s.id);
+for (const s of STOPS) if (s.type === 'hold') (REALM_STOPS[s.realm] || (REALM_STOPS[s.realm] = [])).push(s.id);
 
 export function stopColor(s) {
   if (s.type === 'hold') return REALMS[s.realm].color;
@@ -180,8 +180,13 @@ export function stopKind(s) {
 // House sigils and colours. Each player picks one of each; no two houses share either.
 export const SIGILS = ['crescent', 'star', 'tower', 'key', 'crown', 'hourglass', 'compass', 'gem', 'flame', 'leaf', 'shield', 'spark', 'peak', 'drop', 'sunburst', 'arrow'];
 export const SIGIL_NAMES = { crescent: 'Crescent', star: 'Star', tower: 'Tower', key: 'Key', crown: 'Crown', hourglass: 'Hourglass', compass: 'Compass', gem: 'Gem', flame: 'Flame', leaf: 'Leaf', shield: 'Shield', spark: 'Spark', peak: 'Peak', drop: 'Drop', sunburst: 'Sunburst', arrow: 'Arrow' };
-export const PLAYER_COLORS = ['#ff6b6b', '#4dd6ff', '#ffd24d', '#b693ff', '#5ff2a0', '#ff9bd2', '#ff9f43', '#e8ecf1', '#6f8cff', '#c5e84a'];
-export const COLOR_NAMES = ['Red', 'Sky', 'Gold', 'Violet', 'Mint', 'Rose', 'Orange', 'Pearl', 'Blue', 'Lime'];
+export const PLAYER_COLORS = ['#ff6b6b', '#4dd6ff', '#ffd24d', '#b693ff', '#5ff2a0', '#ff9bd2', '#ff9f43', '#35cfc0', '#6f8cff', '#c5e84a'];
+export const COLOR_NAMES = ['Red', 'Sky', 'Gold', 'Violet', 'Mint', 'Rose', 'Orange', 'Teal', 'Blue', 'Lime'];
+// The same ten hues stepped down for thin lines on the end-of-game chart, whose surface is CHART_SURFACE.
+// These steps were chosen with a palette validator: every one sits in the lightness band for a dark
+// surface, clears 3:1 against it, and neighbours in this order stay apart for colour-blind readers.
+export const CHART_SURFACE = '#1c1f45';
+export const CHART_COLORS = { '#ff6b6b': '#dd4c4f', '#4dd6ff': '#0fa4c9', '#ffd24d': '#bf9703', '#b693ff': '#9571da', '#5ff2a0': '#04b76b', '#ff9bd2': '#cd6ea4', '#ff9f43': '#d07607', '#35cfc0': '#04a497', '#6f8cff': '#5b75e6', '#c5e84a': '#8eab01', '#e8ecf1': '#aab0d6' };
 export const RIVAL_NAMES = ['House Vesper', 'House Orrin', 'House Kessa', 'House Thane', 'House Lioré', 'House Maddox', 'House Yun'];
 
 // Cards. Each has a plain sentence that says exactly what it does, and two voices for the line before it:
@@ -328,6 +333,9 @@ export const RULEBOOK = [
   ] },
   { title: 'The turn timer', lines: [
     'With the timer on, a player who runs out of time has the move made by their steward: it rolls, decides on the stop on offer, or ends the turn. It never trades or builds.',
+  ] },
+  { title: 'When the game ends', lines: [
+    'Every screen shows the story of the game: what each house was worth at the end of every round, with the turning points marked.',
   ] },
   { title: 'Speed and pause', lines: [
     'The big screen plays every move at Slow, Normal or Fast. The captain, or anyone at the big screen, can change it at any time.',

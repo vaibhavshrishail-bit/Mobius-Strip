@@ -121,8 +121,11 @@ export async function openLink(code) {
   if (room) return new RoomLink(room, code);
   const client = await liveClient();
   if (client) { const link = new LiveLink(client, code); await link.ready; return link; }
-  if (typeof BroadcastChannel !== 'undefined') return new TabsLink(code);
-  return new LocalBus();
+  const link = typeof BroadcastChannel !== 'undefined' ? new TabsLink(code) : new LocalBus();
+  // A live link was set up for this site but this browser could not open it (usually a browser too old for it).
+  const cfg = (typeof window !== 'undefined' && window.GC_CONFIG) || {};
+  if (cfg.supabaseUrl && cfg.supabaseKey && !(window.claude && window.claude.use)) link.lost = true;
+  return link;
 }
 
 // Keep this screen awake while a game is on (where the browser allows it). Returns a function that lets it sleep again.
