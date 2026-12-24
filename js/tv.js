@@ -1,6 +1,6 @@
 // The big screen is the board and nothing else: the road, the stops, the tokens, one bar that says
 // whose turn it is and one row of purses. Every decision is made on a phone.
-import { STOPS, N, RULES, GAME_NAME, TAGLINE, stopKind, stopColor, lengthBlurb, hopKind, hopMs } from './data.js';
+import { STOPS, N, RULES, GAME_NAME, TAGLINE, AWARDS, HOWTO, stopKind, stopColor, lengthBlurb, hopKind, hopMs } from './data.js';
 import { getP, stopsOf, totalDebt, waitingOn, stipendNow } from './engine.js';
 import { Board, W, H } from './board.js';
 import { fxTime } from './host.js';
@@ -52,6 +52,7 @@ export class TV {
     if (b.dataset.tool === 'sound') { this.muted = !this.muted; b.innerHTML = icon(this.muted ? 'mute' : 'sound', 22); if (!this.muted) this.beep('turn'); return; }
     const a = b.dataset.act; let it = null;
     if (a === 'length') it = { k: 'length', v: b.dataset.v };
+    else if (a === 'pace') it = { k: 'pace', v: b.dataset.v };
     else if (a === 'addRival') it = { k: 'addRival' };
     else if (a === 'removeRival') it = { k: 'removeRival', id: b.dataset.id };
     else if (a === 'start') it = { k: 'start' };
@@ -219,12 +220,24 @@ export class TV {
 
   tickClock() {
     const s = this.state; if (!s) return;
+    if (s.phase === 'lobby') return this.showTip();
     const idle = this.$main.querySelector('.idle');
-    if (idle) { const sec = Math.floor((Date.now() - (this.changedAt || Date.now())) / 1000); const text = sec >= 30 && !s.auction && !this.running ? `, waiting ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : ''; if (idle.textContent !== text) idle.textContent = text; }
+    if (idle) {
+      const sec = Math.floor((Date.now() - (this.changedAt || Date.now())) / 1000), left = s.due ? Math.ceil((s.due - Date.now()) / 1000) : null;
+      const text = this.running || s.auction ? '' : left != null ? (left <= 20 && left > 0 ? `, ${left} s left` : '') : sec >= 30 ? `, waiting ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : '';
+      if (idle.textContent !== text) idle.textContent = text;
+    }
     if (!s.auction) return;
     const bar = this.$main.querySelector('.clock i'); if (!bar) return;
     const left = Math.max(0, s.auction.ends - Date.now()), full = s.auction.high ? RULES.auctionBidMs : RULES.auctionOpenMs;
     bar.style.width = Math.min(100, left / full * 100) + '%'; bar.parentElement.classList.toggle('late', left < 3000);
+  }
+
+  // The lobby teaches the game while people join: one line at a time, changing every few seconds.
+  showTip(force) {
+    const box = this.$lobby.querySelector('.howto'); if (!box) return;
+    const i = Math.floor(Date.now() / 6500) % HOWTO.length; if (!force && this.tipShown === i) return; this.tipShown = i;
+    box.innerHTML = `<b>How to play</b><div class="tip">${icon(HOWTO[i][0], 34)}<p>${esc(HOWTO[i][1])}</p></div><span class="dots">${HOWTO.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</span>`;
   }
 
   renderLobby() {
@@ -242,16 +255,21 @@ export class TV {
         <div class="seats ${s.players.length > 4 ? 'many' : ''}"><h3>Houses at the table <span>${s.players.length} of ${RULES.maxPlayers}</span></h3><div class="seatgrid">${seats || '<p class="empty">No one seated yet.</p>'}</div></div>
         <div class="setup"><h3>Game length</h3>
           ${Object.entries(L).map(([k, v]) => `<button class="opt ${s.length === k ? 'on' : ''}" data-act="length" data-v="${k}"><b>${v.label}</b><small>${esc(lengthBlurb(k, s.players.length))}</small></button>`).join('')}
+          <div class="pace"><span>Turn timer</span>${Object.entries(RULES.paces).map(([k, v]) => `<button class="seg ${(s.pace || 'steady') === k ? 'on' : ''}" data-act="pace" data-v="${k}">${v.label}</button>`).join('')}</div>
           <div class="row"><button class="btn ghost" data-act="addRival" ${s.players.length >= RULES.maxPlayers ? 'disabled' : ''}>Add a rival house</button>
           <button class="btn primary" data-act="start" ${s.players.length < RULES.minPlayers ? 'disabled' : ''}>Start the game</button></div>
           <small class="${s.players.length < RULES.minPlayers ? 'need' : ''}">${s.players.length < RULES.minPlayers ? `Seat at least three houses to begin: ${RULES.minPlayers - s.players.length} more to go. Rival houses count.` : this.opts.local ? '' : 'The first phone to join is table captain and can also start the game.'}</small>
         </div>
-      </div>`;
+      </div>
+      <div class="howto"></div>`;
+    this.showTip(true);
   }
 
   renderEnding() {
     const s = this.state, w = getP(s, s.standings[0].id);
-    this.$ending.innerHTML = `<div class="crown"><span class="tok xl" style="--pc:${w.color}">${icon(w.sigil, 76)}</span><small>${s.endWhy === 'last' ? 'Last house standing' : 'Richest house on the Strip'}</small><h1>${esc(w.name)}</h1></div>
+    const why = s.endWhy === 'last' ? 'Last house standing' : s.endWhy === 'ruin' ? 'Richest house as the first house falls' : 'Richest house on the Strip';
+    const awards = (s.awards || []).map((a) => { const p = getP(s, a.id), d = AWARDS[a.k]; return p && d ? `<div class="award"><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 22)}</span><div><b>${esc(d.name)}</b><small>${esc(p.name)} ${esc(d.line(a.n))}</small></div></div>` : ''; }).join('');
+    this.$ending.innerHTML = `<div class="crown"><span class="tok xl" style="--pc:${w.color}">${icon(w.sigil, 64)}</span><small>${why}</small><h1>${esc(w.name)}</h1>${awards ? `<div class="awards">${awards}</div>` : ''}</div>
       <ol class="standings">${s.standings.map((r, i) => { const p = getP(s, r.id); return `<li class="${r.out ? 'out' : ''}"><i>${i + 1}</i><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 22)}</span><b>${esc(p.name)}</b><span>${r.out ? 'folded' : money(r.worth)}</span></li>`; }).join('')}</ol>
       <button class="btn primary" data-act="again">Set up a new game</button>`;
   }

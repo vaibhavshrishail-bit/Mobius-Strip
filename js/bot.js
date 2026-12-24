@@ -1,5 +1,5 @@
 // Rival houses: a simple, readable AI that plays by the same intents as people.
-import { STOPS, RULES, REALMS, OWNABLE, GATES, WORKS, REALM_STOPS } from './data.js';
+import { STOPS, RULES, REALMS, OWNABLE, GATES, WORKS, REALM_STOPS, twinOf } from './data.js';
 import { getP, hasDebt, totalDebt, liquidationValue, stopsOf, whyNotBuild, whyNotUnmortgage, unmortgageCost, buildCost, tradeProblem } from './engine.js';
 
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; }
@@ -20,6 +20,9 @@ export function stopValue(state, pid, id, extra = []) {
     }
   } else if (s.type === 'gate') v *= 1 + 0.22 * GATES.filter(mineHas).length;
   else if (s.type === 'works') v *= 0.8 + 0.3 * WORKS.filter(mineHas).length;
+  // A stop is worth a little more when it would shield this house from a rival's twin.
+  const tw = state.owned[twinOf(id)];
+  if (tw && tw.o !== pid && !tw.m) v *= 1.08;
   return v;
 }
 
@@ -125,6 +128,22 @@ export function botIntent(state, pid) {
       return manage(state, p) || { k: 'endTurn' };
     default:
       return null;
+  }
+}
+
+// When a player's clock runs out, their steward makes only the move the table is waiting for.
+// It never trades, never builds, and only admits ruin once the clock has run out twice.
+export function stewardIntent(state, pid, late) {
+  const p = getP(state, pid);
+  if (!p || p.out || state.phase !== 'playing' || state.auction) return null;
+  if (hasDebt(state, pid)) return liquidationValue(state, pid) >= totalDebt(state, pid) ? { k: 'raise' } : (late ? { k: 'bankrupt' } : null);
+  const t = state.turn; if (!t || t.p !== pid) return null;
+  switch (t.stage) {
+    case 'roll': return { k: 'roll' };
+    case 'buy': { const s = STOPS[t.offer], v = stopValue(state, pid, s.id), keep = v >= s.price * 1.25 ? 0 : Math.min(reserve(state, pid), 200); return p.cash - s.price >= keep ? { k: 'buy' } : { k: 'decline' }; }
+    case 'gate': return { k: 'stay' };
+    case 'done': return { k: 'endTurn' };
+    default: return null;
   }
 }
 

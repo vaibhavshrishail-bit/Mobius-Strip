@@ -27,6 +27,15 @@ export const RULES = {
   exchangeBonus: 50,
   fadeFrom: 20,
   fadeStep: 10,
+  // Rules that keep the table close together.
+  shield: 0.5,                       // hold a stop and you pay this share of the toll on its twin
+  underdog: { last: 100, low: 50 },  // extra stipend for the smallest house, and for the rest of the bottom half
+  grant: 300,                        // what a ruined house starts again with
+  paces: {
+    off:    { label: 'No timer', secs: 0 },
+    steady: { label: '60 seconds', secs: 60 },
+    brisk:  { label: '30 seconds', secs: 30 },
+  },
   minPlayers: 3,
   maxPlayers: 8,
   // Round limits for tables of 3, 4, 5, 6, 7 and 8 houses. They shrink as the table grows,
@@ -80,7 +89,7 @@ export const STOPS = [
   hold('wood', 'Val Lirien Glade', 100, 'Sunlit glade of the first singers.'),
   gate('Dawn Waygate', 'Old arch of the gate network. The Dusk Waygate stands directly beneath it.'),
   hold('wood', 'Clairefont Springs', 110, 'Healing springs under silver birch.'),
-  { type: 'levy', name: 'Lantern Tithe', amount: 100, note: 'Pay 100 toward the road lanterns.' },
+  { type: 'levy', name: 'Lantern Tithe', rate: 0.07, min: 50, note: 'Pay 7% of everything your house is worth toward the road lanterns. The richer the house, the more it pays.' },
   hold('wood', 'Aurelin Hall', 130, 'Seat of the elder court.'),
   { type: 'mists', name: 'The Mistmarch', note: 'Just passing, unless the fog has you. The Fogwall lies directly beneath.' },
   hold('glass', 'Solenne Mirrorfield', 150, 'A league of mirrors turning with the sun.'),
@@ -108,13 +117,15 @@ export const STOPS = [
   hold('neon', 'Kagami Spire', 360, 'Mirror-skinned tower of the great houses, hung from the cavern roof.'),
   gate('Midnight Waygate', 'The newest arch, humming with city power. The Noon Waygate stands directly above it.'),
   hold('nadir', 'Keelstone Vault', 400, 'A treasury cut into the keel of the world.'),
-  { type: 'levy', name: 'Nadir Tariff', amount: 150, note: 'Pay 150 to the keepers of the deep road.' },
+  { type: 'levy', name: 'Nadir Tariff', rate: 0.10, min: 50, note: 'Pay 10% of everything your house is worth to the keepers of the deep road. The richer the house, the more it pays.' },
   hold('nadir', 'The Deep Crown', 450, 'The throne room at the bottom of everything. The last stop before the twist home.'),
 ].map((s, i) => ({ id: i, ...s }));
 
 export const N = STOPS.length;
 export const HALF_N = N / 2; // stops per side: the Above is 0..17, the Below 18..35
 export const sideOf = (i) => (i < HALF_N ? 'above' : 'below');
+// Every stop has a twin on the other side of the board, directly above or beneath it.
+export const twinOf = (i) => (i + HALF_N) % N;
 export const SIDES = {
   above: { name: 'The Above', short: 'Above', glyph: 'sun', lap: 'first loop, in daylight' },
   below: { name: 'The Below', short: 'Below', glyph: 'moon', lap: 'second loop, after the twist' },
@@ -213,9 +224,30 @@ export function roundsFor(length, players) {
 // A plain-words description of a game length for the table as it stands now.
 export function lengthBlurb(length, players) {
   const n = Math.max(RULES.minPlayers, Math.min(RULES.maxPlayers, players)), rounds = roundsFor(length, n);
-  if (!rounds) return 'Play until one house is left standing. The stipend fades after round 20, so it always ends.';
+  if (!rounds) return 'No round limit. The first house to be ruined ends the game, and the richest house wins. The stipend fades after round 20.';
   const mins = Math.max(5, Math.round(rounds * n * RULES.secondsPerTurn / 60 / 5) * 5);
   return `${rounds} rounds, about ${mins} minutes with ${n} houses. ${RULES.lengths[length].deal ? 'Each house starts with three holdings. ' : ''}Richest house wins.`;
 }
 
 export const LEVEL_NAMES = ['No buildings', '1 outpost', '2 outposts', '3 outposts', '4 outposts', 'Citadel'];
+
+// End-of-game awards, in the order they are considered. Up to four are given out.
+export const AWARDS = {
+  tolls: { name: 'Toll Baron', line: (n) => `collected ${n.toLocaleString('en-US')} in tolls` },
+  top:   { name: 'Boldest Bid', line: (n) => `paid ${n.toLocaleString('en-US')} for one stop at auction` },
+  mists: { name: 'Friend of the Fog', line: (n) => `lost in the Mists ${n === 1 ? 'once' : n + ' times'}` },
+  built: { name: 'Master Builder', line: (n) => `raised ${n} ${n === 1 ? 'building' : 'buildings'}` },
+  laps:  { name: 'Road Runner', line: (n) => `came home ${n === 1 ? 'once' : n + ' times'}` },
+  paid:  { name: 'Generous Guest', line: (n) => `paid ${n.toLocaleString('en-US')} in tolls` },
+};
+
+// How to play, in seven lines. The big screen loops through them in the lobby; phones list them.
+export const HOWTO = [
+  ['dice', 'Roll on your phone. Your token follows the arrows along the road.'],
+  ['deed', 'Land on a free stop and you may claim it. Pass, and every phone bids for it.'],
+  ['coin', 'Land on a stop another house holds and you pay its toll.'],
+  ['tower', 'Hold every stop in a realm, the ones with the same colour band, to double their tolls and build on them.'],
+  ['swap', 'Every stop has a twin directly above or beneath it. Hold one and you pay half toll on the other.'],
+  ['mobius', 'The twist joins the Above and the Below. Coming back up pays your stipend, and smaller houses collect more.'],
+  ['crown', 'Nobody is knocked out. When the last round ends, the richest house wins.'],
+];

@@ -1,9 +1,9 @@
 // The host screen owns the game. It applies intents from phones, runs rival houses and
 // auction clocks, and sends the latest state back out.
-import { createGame, applyIntent, tick, publicState, getP } from './engine.js';
-import { botIntent } from './bot.js';
+import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js';
+import { botIntent, stewardIntent } from './bot.js';
 import { store, claudeDb } from './net.js';
-import { moveMs } from './data.js';
+import { moveMs, RULES } from './data.js';
 
 // How long each event plays on the big screen. Rivals wait for these before acting.
 export function fxTime(f) {
@@ -30,6 +30,7 @@ export class Host {
     this.onChange = onChange || (() => {});
     this.busyUntil = 0; this.nextBot = 0; this.lastFx = this.state.seq;
     this.savedAt = 0; this.dbAt = 0; this.dbBusy = false;
+    this.waitKey = null; this.late = false; this.away = {};
     link.onMessage((dir, msg) => { if (dir === 'up') this.hear(msg); });
     this.timers = [setInterval(() => this.clock(), 250), setInterval(() => this.beat(), 4000)];
     store.set('gc-last-host', { code, at: Date.now() });
@@ -44,7 +45,7 @@ export class Host {
     this.state.acks[m.c] = m.n;
     const it = m.i || {};
     const res = it.k === 'claim' ? this.claim(m.c, it.id) : applyIntent(this.state, this.state.alias[m.c] || m.c, it, Date.now());
-    if (!res.ok) this.link.send('down', { t: 'nack', c: m.c, n: m.n, err: res.err });
+    if (!res.ok) this.link.send('down', { t: 'nack', c: m.c, n: m.n, err: res.err }); else delete this.away[this.state.alias[m.c] || m.c];
     this.changed();
   }
 
@@ -61,7 +62,7 @@ export class Host {
   // Used by the host screen itself and by pass-and-play controllers.
   act(pid, intent) {
     const res = applyIntent(this.state, pid, intent, Date.now());
-    if (res.ok) this.changed();
+    if (res.ok) { delete this.away[pid]; this.changed(); }
     return res;
   }
 
@@ -69,7 +70,20 @@ export class Host {
     let add = 0;
     for (const f of this.state.fx) if (f.n > this.lastFx) { add += fxTime(f); this.lastFx = f.n; }
     if (add) this.busyUntil = Math.max(this.busyUntil, Date.now()) + add;
+    this.setDue();
     this.persist(); this.broadcast(); this.onChange(this.state);
+  }
+  // The turn clock. Whenever the people being waited on change, a fresh deadline starts once the big
+  // screen has finished showing what just happened. Someone whose steward has already moved for them
+  // twice in a row is treated as away and gets a short clock until they act again.
+  setDue() {
+    const s = this.state, pace = RULES.paces[s.pace] || RULES.paces.steady;
+    const who = s.phase === 'playing' && !s.auction && s.turn ? waitingOn(s).filter(id => { const p = getP(s, id); return p && !p.bot; }) : [];
+    const key = who.length ? [who.join(','), s.turn.p, s.turn.stage, s.turn.rolls, s.round, s.debts.length, pace.secs].join('|') : '';
+    if (key === this.waitKey) return;
+    this.waitKey = key; this.late = false;
+    const secs = !key || !pace.secs ? 0 : who.every(id => this.away[id] >= 2) ? Math.min(pace.secs, 15) : pace.secs;
+    s.due = secs ? Math.max(Date.now(), this.busyUntil) + secs * 1000 : 0;
   }
   broadcast() { this.link.send('down', { t: 'state', s: publicState(this.state) }); }
   beat() { this.link.send('down', { t: 'beat', v: this.state.v }); this.persist(true); }
@@ -77,7 +91,28 @@ export class Host {
   clock() {
     const now = Date.now(), s = this.state;
     if (tick(s, now)) return this.changed();
-    if (s.phase !== 'playing' || now < this.nextBot) return;
+    if (s.phase !== 'playing') return;
+    // A turn with nothing left to decide ends by itself.
+    const t = s.turn;
+    if (t && t.stage === 'done' && !s.auction && !s.debts.length && now > this.busyUntil + 900) {
+      const p = getP(s, t.p);
+      if (p && !p.bot && !canImprove(s, p.id) && !s.trades.some(x => x.to === p.id)) { if (applyIntent(s, p.id, { k: 'endTurn' }, now).ok) this.changed(); return; }
+    }
+    // The clock has run out: each steward makes the one move the table is waiting for.
+    if (s.due && now > s.due && !s.auction) {
+      let moved = false;
+      for (const id of waitingOn(s)) {
+        const p = getP(s, id), it = p && !p.bot ? stewardIntent(s, id, this.late) : null;
+        if (!it) continue;
+        note(s, `Time is up. ${p.name}'s steward makes the move.`, 'info', id);
+        if (applyIntent(s, id, it, now).ok) { this.away[id] = (this.away[id] || 0) + 1; moved = true; }
+      }
+      if (moved) return this.changed();
+      const secs = (RULES.paces[s.pace] || RULES.paces.steady).secs || 60;
+      this.late = true; s.due = now + secs * 1000; this.broadcast();
+      return;
+    }
+    if (now < this.nextBot) return;
     const bidding = !!s.auction;
     if (now < this.busyUntil + (bidding ? 0 : 350)) return;
     for (const p of s.players) {

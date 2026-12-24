@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, roundsFor } from './data.js';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, roundsFor, twinOf } from './data.js';
 export { roundsFor };
 
 let NOW = 0;
@@ -25,10 +25,10 @@ function shuffle(state, arr) {
 export function createGame(code, seed) {
   if (seed === undefined) seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) | 0;
   return {
-    v: 1, code, phase: 'lobby', length: 'standard', maxRounds: 0, round: 0, captain: null,
+    v: 1, code, phase: 'lobby', length: 'standard', pace: 'steady', maxRounds: 0, round: 0, captain: null,
     players: [], owned: {}, turn: null, auction: null, trades: [], debts: [],
     decks: { fate: [], favor: [] }, log: [], fx: [], seq: 0, tradeSeq: 0,
-    acks: {}, seed, bank: 0, standings: null, endWhy: null,
+    acks: {}, seed, bank: 0, standings: null, endWhy: null, awards: null, due: 0,
   };
 }
 
@@ -98,6 +98,20 @@ export function liquidationValue(state, pid) {
     if (s.type === 'hold') w += o.lv * sellValue(s);
   }
   return w;
+}
+
+// ---------- rules that keep the table close ----------
+// The twin shield: hold a stop, unmortgaged, and you pay half toll on the stop directly above or beneath it.
+export function shielded(state, pid, id) { const o = state.owned[twinOf(id)]; return !!(o && o.o === pid && !o.m); }
+export function tollFor(state, pid, id, roll) { const full = rentFor(state, id, roll); return shielded(state, pid, id) ? Math.ceil(full * RULES.shield) : full; }
+// A levy takes a share of everything the house is worth, so the richest house pays the most.
+export function levyFor(state, pid, id) { const s = STOPS[id]; return Math.max(s.min, Math.round(netWorth(state, pid) * s.rate / 5) * 5); }
+// Extra stipend for the houses at the bottom of the table. Ranked by how many houses are worth strictly more.
+export function underdogBonus(state, pid) {
+  const live = state.players.filter(q => !q.out), mine = netWorth(state, pid);
+  const richer = live.filter(q => q.id !== pid && netWorth(state, q.id) > mine).length;
+  if (live.length < 3 || richer < Math.ceil(live.length / 2)) return 0;
+  return richer === live.length - 1 ? RULES.underdog.last : RULES.underdog.low;
 }
 
 // Timing: when may this player improve, and when may they liquidate?
@@ -201,9 +215,12 @@ function advance(state, p, steps) {
   fx(state, { k: 'move', p: p.id, from, to: p.pos, steps });
   if (from < HALF_N && from + steps >= HALF_N && !lap) say(state, `${p.name} takes the twist down into the Below.`, 'info', p.id);
   if (lap) {
-    const amt = stipendNow(state);
-    if (amt > 0) { gain(state, p, amt, 'stipend'); say(state, `${p.name} takes the twist back up to the Above and collects ${amt}.`, 'good', p.id); }
-    else say(state, `${p.name} takes the twist back up to the Above. The stipend has run dry.`, 'info', p.id);
+    const base = stipendNow(state), bonus = underdogBonus(state, p.id), extra = Math.round(bonus * base / RULES.stipend / 5) * 5;
+    if (p.st) p.st.laps++;
+    if (base > 0) {
+      gain(state, p, base + extra, 'stipend');
+      say(state, `${p.name} takes the twist back up to the Above and collects ${base}${extra ? `, plus ${extra} as ${bonus === RULES.underdog.last ? 'the smallest house' : 'one of the smaller houses'}` : ''}.`, 'good', p.id);
+    } else say(state, `${p.name} takes the twist back up to the Above. The stipend has run dry.`, 'info', p.id);
   }
 }
 function gotoForward(state, p, pos) { advance(state, p, ((pos - p.pos + N) % N) || N); }
@@ -212,6 +229,7 @@ function jump(state, p, pos) {
   fx(state, { k: 'move', p: p.id, from, to: pos, jump: true });
 }
 function toMists(state, p) {
+  if (p.st) p.st.mists++;
   jump(state, p, MISTS_POS);
   p.inMists = true; p.mistTurns = 0;
   if (state.turn && state.turn.p === p.id) { state.turn.again = false; state.turn.doubles = 0; }
@@ -257,7 +275,13 @@ function endGame(state, why) {
     .map(p => ({ id: p.id, out: !!p.out, outAt: p.outAt || 0, worth: p.out ? 0 : netWorth(state, p.id) }))
     .sort((a, b) => (a.out - b.out) || (a.out ? b.outAt - a.outAt : b.worth - a.worth));
   const w = getP(state, state.standings[0].id);
-  say(state, why === 'last' ? `${w.name} is the last house standing.` : `The final round is over. ${w.name} holds the richest house on the Strip.`, 'good', w.id);
+  state.awards = [];
+  for (const k of Object.keys(AWARDS)) {
+    let best = null;
+    for (const q of state.players) { const n = (q.st && q.st[k]) || 0; if (n > 0 && (!best || n > best.n)) best = { k, id: q.id, n }; }
+    if (best && state.awards.length < 4) state.awards.push(best);
+  }
+  say(state, why === 'last' ? `${w.name} is the last house standing.` : why === 'ruin' ? `${w.name} holds the richest house on the Strip as the first house falls.` : `The final round is over. ${w.name} holds the richest house on the Strip.`, 'good', w.id);
   fx(state, { k: 'end', p: w.id });
 }
 
@@ -273,16 +297,19 @@ function land(state, p, depth = 0) {
         break;
       }
       if (o.m) { say(state, `${s.name} is mortgaged. ${p.name} passes free.`, 'info', p.id); break; }
-      const rent = rentFor(state, s.id, diceSum(t));
-      say(state, `${p.name} lands on ${s.name} and owes ${getP(state, o.o).name} a toll of ${rent}.`, 'toll', p.id);
+      const owner = getP(state, o.o), half = shielded(state, p.id, s.id), rent = tollFor(state, p.id, s.id, diceSum(t));
+      say(state, half ? `${p.name} lands on ${s.name}. Holding its twin, ${STOPS[twinOf(s.id)].name}, halves the toll: ${rent} to ${owner.name}.` : `${p.name} lands on ${s.name} and owes ${owner.name} a toll of ${rent}.`, 'toll', p.id);
+      if (p.st) p.st.paid += rent; if (owner.st) owner.st.tolls += rent;
       fx(state, { k: 'toll', p: p.id, to: o.o, stop: s.id, amt: rent });
       charge(state, p, o.o, rent, 'toll');
       break;
     }
-    case 'levy':
-      say(state, `${p.name} pays the ${s.name}: ${s.amount}.`, 'toll', p.id);
-      charge(state, p, 'bank', s.amount, 'levy');
+    case 'levy': {
+      const amt = levyFor(state, p.id, s.id);
+      say(state, `${p.name} pays the ${s.name}: ${amt}, a share of what the house is worth.`, 'toll', p.id);
+      charge(state, p, 'bank', amt, 'levy');
       break;
+    }
     case 'fate': case 'favor':
       return drawCard(state, p, s.type, depth);
     case 'fogwall':
@@ -405,6 +432,7 @@ function finishAuction(state) {
   if (p && !p.out && p.cash >= a.bid) {
     transfer(state, p, 'bank', a.bid, 'auction');
     state.owned[s.id] = { o: p.id, lv: 0, m: false };
+    if (p.st) p.st.top = Math.max(p.st.top, a.bid);
     say(state, `${p.name} wins ${s.name} at auction for ${a.bid}.`, 'good', p.id);
     fx(state, { k: 'sold', p: p.id, stop: s.id, amt: a.bid });
   } else {
@@ -473,32 +501,35 @@ function autoRaise(state, p, need) {
     break;
   }
 }
+// A house that cannot pay is ruined, not removed from the table. The bank buys back its buildings and
+// its holdings at mortgage value, its creditors are paid what that raises, and the stops go back on
+// the market for anyone to claim. In a Saga that ends the game. In a game with a round limit the
+// house starts again with a grant and plays on.
 function doBankrupt(state, p) {
-  const mine = state.debts.filter(d => d.from === p.id);
-  const creditor = mine.length ? mine[0].to : 'bank';
   for (const id of stopsOf(state, p.id)) {
     const o = state.owned[id], s = STOPS[id];
-    if (o.lv > 0) { const back = o.lv * sellValue(s); p.cash += back; state.bank -= back; o.lv = 0; }
+    const back = (o.lv > 0 ? o.lv * sellValue(s) : 0) + (o.m ? 0 : mortgageValue(s));
+    p.cash += back; state.bank -= back; delete state.owned[id];
   }
-  const q = creditor === 'bank' ? null : getP(state, creditor);
-  if (q && !q.out) {
-    q.cash += p.cash; q.lanterns += p.lanterns;
-    for (const id of stopsOf(state, p.id)) state.owned[id].o = q.id;
-    say(state, `${p.name} folds. Everything they held passes to ${q.name}.`, 'warn', p.id);
-  } else {
-    state.bank += p.cash;
-    for (const id of stopsOf(state, p.id)) delete state.owned[id];
-    say(state, `${p.name} folds. Their holdings return to the bank.`, 'warn', p.id);
+  for (const d of state.debts.filter(x => x.from === p.id)) {
+    const pay = Math.min(p.cash, d.amt); if (pay <= 0) continue;
+    const q = d.to === 'bank' ? null : getP(state, d.to);
+    p.cash -= pay; if (q && !q.out) q.cash += pay; else state.bank += pay;
+    fx(state, { k: 'pay', from: p.id, to: q && !q.out ? q.id : 'bank', amt: pay, why: 'ruin' });
   }
-  p.cash = 0; p.lanterns = 0; p.out = true; p.outAt = state.seq; p.inMists = false;
+  state.bank += p.cash; p.cash = 0; p.inMists = false; p.mistTurns = 0; p.falls = (p.falls || 0) + 1;
   state.debts = state.debts.filter(d => d.from !== p.id);
-  for (const d of state.debts) if (d.to === p.id) d.to = 'bank';
   state.trades = state.trades.filter(t => t.from !== p.id && t.to !== p.id);
   fx(state, { k: 'bankrupt', p: p.id });
-  if (alive(state).length <= 1) return endGame(state, 'last');
-  if (state.turn.p === p.id) state.turn.offer = null;
+  if (state.length === 'saga') {
+    say(state, `${p.name} is ruined, and the Saga ends with it.`, 'warn', p.id);
+    return endGame(state, 'ruin');
+  }
+  say(state, `${p.name} is ruined. Its stops go back on the market, and the house starts again with a grant of ${RULES.grant}.`, 'warn', p.id);
+  gain(state, p, RULES.grant, 'grant');
+  // A ruined house finishes its turn where it stands. A stop still on offer stays on offer: the grant may cover it.
+  if (state.turn.p === p.id) { state.turn.again = false; if (state.turn.stage === 'gate') state.turn.stage = 'done'; }
   settle(state);
-  if (state.phase === 'playing' && !state.debts.length && state.turn.p === p.id) nextTurn(state);
 }
 
 // ---------- lobby ----------
@@ -518,9 +549,9 @@ function startGame(state) {
   shuffle(state, state.players);
   const L = RULES.lengths[state.length];
   state.maxRounds = roundsFor(state.length, state.players.length); state.round = 1;
-  state.owned = {}; state.debts = []; state.trades = []; state.auction = null; state.bank = 0; state.standings = null; state.endWhy = null;
+  state.owned = {}; state.debts = []; state.trades = []; state.auction = null; state.bank = 0; state.standings = null; state.endWhy = null; state.awards = null; state.due = 0;
   state.log = []; state.fx = [];
-  for (const p of state.players) Object.assign(p, { cash: RULES.startCash, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, outAt: 0 });
+  for (const p of state.players) Object.assign(p, { cash: RULES.startCash, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, outAt: 0, falls: 0, st: { tolls: 0, paid: 0, top: 0, mists: 0, laps: 0, built: 0 } });
   state.decks.fate = shuffle(state, CARDS.fate.map((_, i) => i));
   state.decks.favor = shuffle(state, CARDS.favor.map((_, i) => i));
   if (L.deal) {
@@ -554,6 +585,7 @@ function lobbyIntent(state, pid, it) {
       return ok();
     }
     case 'length': if (!isCap) return err('Only the table captain can change this.'); if (!RULES.lengths[it.v]) return err('Unknown length.'); state.length = it.v; return ok();
+    case 'pace': if (!isCap) return err('Only the table captain can change this.'); if (!RULES.paces[it.v]) return err('Unknown pace.'); state.pace = it.v; return ok();
     case 'addRival': {
       if (!isCap) return err('Only the table captain can add rivals.');
       const taken = new Set(state.players.map(p => p.name));
@@ -647,7 +679,7 @@ function playIntent(state, pid, it) {
     case 'build': {
       if (!mayBuild(state, pid)) return err('You can build on your own turn, before rolling or after moving.');
       const id = Number(it.stop), why = whyNotBuild(state, pid, id); if (why) return err(why);
-      const s = STOPS[id]; transfer(state, p, 'bank', buildCost(s), 'build'); state.owned[id].lv++;
+      const s = STOPS[id]; transfer(state, p, 'bank', buildCost(s), 'build'); state.owned[id].lv++; if (p.st) p.st.built++;
       say(state, `${p.name} raises ${state.owned[id].lv >= 5 ? 'a citadel' : 'an outpost'} at ${s.name}.`, 'good', pid);
       fx(state, { k: 'build', p: pid, stop: id, lv: state.owned[id].lv }); return ok();
     }
@@ -676,7 +708,7 @@ function playIntent(state, pid, it) {
       if (!hasDebt(state, pid)) return err('You owe nothing.');
       autoRaise(state, p, totalDebt(state, pid)); settle(state); return ok();
     case 'bankrupt':
-      if (!hasDebt(state, pid)) return err('You can only fold when you owe more than you can pay.');
+      if (!hasDebt(state, pid)) return err('A house is only ruined when it owes more than it can pay.');
       if (liquidationValue(state, pid) >= totalDebt(state, pid)) return err('You can still cover this. Raise funds first.');
       doBankrupt(state, p); return ok();
     case 'trade': {
@@ -711,10 +743,15 @@ function endedIntent(state, pid, it) {
   if (it.k !== 'again') return err('The game is over.');
   if (pid !== state.captain && pid !== '#host') return err('Only the table captain can set up a new game.');
   state.phase = 'lobby'; state.turn = null; state.owned = {}; state.round = 0; state.standings = null; state.endWhy = null;
-  state.log = []; state.fx = []; state.debts = []; state.trades = []; state.auction = null; state.bank = 0;
-  for (const p of state.players) Object.assign(p, { cash: 0, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, outAt: 0 });
+  state.log = []; state.fx = []; state.debts = []; state.trades = []; state.auction = null; state.bank = 0; state.awards = null; state.due = 0;
+  for (const p of state.players) Object.assign(p, { cash: 0, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, outAt: 0, falls: 0, st: null });
   return ok();
 }
+
+// Is there anything this house could still build or redeem on its turn? If not, the turn can end itself.
+export function canImprove(state, pid) { return stopsOf(state, pid).some(id => !whyNotBuild(state, pid, id) || !whyNotUnmortgage(state, pid, id)); }
+// A line for the chronicle from outside the rules, such as the host's turn clock.
+export function note(state, text, kind = 'info', pid = null) { say(state, text, kind, pid); state.v++; }
 
 // The one entry point. pid is a seated player id, or '#host' for the host screen itself.
 export function applyIntent(state, pid, intent, now = Date.now()) {

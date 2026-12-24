@@ -48,7 +48,10 @@ function home(note) {
         <li>Hold every stop in a realm to double its toll, then raise outposts and a citadel to multiply it.</li>
         <li>Waygates pay more the more of them you hold, and let you step from one of yours to another.</li>
         <li>The Fogwall in the Below sends you straight up into the Mistmarch. Roll doubles, pay a guide, or raise a Lantern to get out.</li>
-        <li>Sprint and Standard games end after a set number of rounds, and the richest house wins. A Saga runs until one house is left.</li>
+        <li>Three rules keep the table close. Hold a stop and you pay half toll on its twin. The two levies take a share of what a house is worth, so the richest pays most. And the smaller houses collect a bigger stipend.</li>
+        <li>Nobody is knocked out. A house that cannot pay hands its stops back to the bank, starts again with a grant, and plays on.</li>
+        <li>Sprint and Standard games end after a set number of rounds, and the richest house wins. A Saga has no round limit: it ends the moment any house is ruined.</li>
+        <li>A turn with nothing left to decide ends by itself. With the turn timer on, a player who takes too long has the move made for them.</li>
       </ul></details>
   </main>`;
   drawWire(app.querySelector('.wire'));

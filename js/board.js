@@ -5,6 +5,7 @@
 import { STOPS, N, HALF_N, RULES, SIDES, sideOf, stopColor, stopGlyph, stopKind } from './data.js';
 import { rentFor } from './engine.js';
 import { icon, lumen, esc } from './icons.js';
+import { stopArt } from './art.js';
 
 export const W = 1920, H = 1080;
 const MID_X = W / 2, MID_Y = H / 2;
@@ -218,7 +219,7 @@ export class Board {
       const c = cellOf(s.id), el = document.createElement('div');
       el.className = `stop ${sideOf(s.id)} t-${s.type}`; el.dataset.id = s.id;
       el.style.cssText = `left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px;--c:${stopColor(s)}`;
-      el.innerHTML = `<div class="band">${icon(stopGlyph(s), 19)}<span>${esc(stopKind(s))}</span></div><b class="name">${esc(s.name)}</b><div class="foot"></div>`;
+      el.innerHTML = `<div class="band">${icon(stopGlyph(s), 19)}<span>${esc(stopKind(s))}</span></div>${stopArt(s.id)}<b class="name">${esc(s.name)}</b><div class="foot"></div>`;
       layer.appendChild(el); this.stopEls.push(el);
     });
     this.tokens = document.createElement('div'); this.tokens.className = 'tokens'; root.appendChild(this.tokens);
@@ -234,7 +235,7 @@ export class Board {
         const toll = o.m ? '' : s.type === 'works' ? `${rentFor(state, s.id, 1)}× roll` : String(rentFor(state, s.id));
         const built = o.m ? '' : o.lv >= 5 ? `<span class="pips citadel">${icon('tower', 17)}</span>` : o.lv > 0 ? `<span class="pips">${'<i></i>'.repeat(o.lv)}</span>` : '';
         html = `<span class="holder">${icon(owner.sigil, 17)}</span>${built}${o.m ? '<em>mortgaged</em>' : `<span class="toll">toll ${toll}</span>`}`;
-      } else html = s.price ? `<span class="price">${lumen(13)}${s.price}</span>` : s.amount ? `pay ${s.amount}` : (FOOT[s.type] || '');
+      } else html = s.price ? `<span class="price">${lumen(13)}${s.price}</span>` : s.rate ? `pay ${Math.round(s.rate * 100)}% of worth` : (FOOT[s.type] || '');
       const key = (owner ? owner.color : '') + html;
       if (el.dataset.key === key) return; el.dataset.key = key;
       el.classList.toggle('owned', !!owner); el.classList.toggle('mortgaged', !!(owner && o.m));
