@@ -1,11 +1,13 @@
 // Entry point: the start screen, and the three ways to sit at a table.
-import { Host, savedTable } from './host.js';
-import { TV } from './tv.js';
-import { Phone } from './phone.js';
-import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js';
-import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js';
-import { drawWire } from './board.js';
-import { icon, esc } from './icons.js';
+import { Host, savedTable } from './host.js?v=683a047a';
+import { TV } from './tv.js?v=683a047a';
+import { Phone, rulesHtml } from './phone.js?v=683a047a';
+import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=683a047a';
+import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=683a047a';
+import { waitingOn, getP } from './engine.js?v=683a047a';
+import { miniBoard } from './board.js?v=683a047a';
+import { howStrip } from './howto.js?v=683a047a';
+import { icon, esc } from './icons.js?v=683a047a';
 
 const app = document.getElementById('app');
 const CFG = window.GC_CONFIG || {};
@@ -25,10 +27,10 @@ function home(note) {
   const saved = savedTable(), mode = saved ? store.get('gc-mode-' + saved.code) : null;
   app.className = 'app at-home';
   app.innerHTML = `<main class="home">
-    <header class="masthead"><small>A trading game for the big screen · ${esc(TABLE_SIZE)}</small>
-      <canvas class="wire" width="1240" height="620" aria-hidden="true"></canvas>
+    <header class="masthead"><small>A trading game for the big screen, ${esc(TABLE_SIZE.toLowerCase())}</small>
       <h1>${esc(GAME_NAME)}</h1>
-      <p>${esc(TAGLINE)} Thirty-six stops on a single road: eighteen in the daylight of the Above, eighteen in the dark of the Below, and one twist that carries you between them. Claim the stops, build on them, and collect tolls from every house that passes.</p></header>
+      ${miniBoard()}
+      <p>${esc(TAGLINE)} Eighteen stops in the daylight of the Above, their eighteen twins in the dark of the Below directly beneath, and one twist that carries you from one side to the other. Claim the stops, build on them, and collect tolls from every house that passes.</p></header>
     <div class="choices">
       <button class="choice" data-go="host">${icon('table', 34)}<span><b>Host on this screen</b><small>This screen becomes the board, so put it where everyone can see it. Each phone joins with a code and becomes that player's controller.</small></span></button>
       <form class="choice joinbox" id="join-form">${icon('gate', 34)}<span><b>Join with this phone</b><small>Enter the four-letter code from the big screen.</small>
@@ -38,23 +40,12 @@ function home(note) {
     </div>
     ${note ? `<p class="note">${esc(note)}</p>` : ''}
     <claude-share></claude-share>
-    <details class="rules"><summary>How it plays</summary>
-      <ul>
-        <li>Three to eight houses can play. Rival houses run by the game can fill empty seats, so one or two people can still make a table.</li>
-        <li>The big screen shows the board and nothing else. Rolling, buying, bidding, building and trading all happen on your phone.</li>
-        <li>The road is a figure of eight. The top loop is the Above, the bottom loop is the Below, and the twist in the middle carries you from one to the other. Arrows on the road show the way.</li>
-        <li>Four realms lie in the Above and four in the Below. Every stop wears its realm's colour, symbol and name, and each stop in the Above has a twin directly beneath it.</li>
-        <li>Roll, move, and claim any unclaimed stop you land on. Pass on it and it goes to a live auction on every phone.</li>
-        <li>Hold every stop in a realm to double its toll, then raise outposts and a citadel to multiply it.</li>
-        <li>Waygates pay more the more of them you hold, and let you step from one of yours to another.</li>
-        <li>The Fogwall in the Below sends you straight up into the Mistmarch. Roll doubles, pay a guide, or raise a Lantern to get out.</li>
-        <li>Three rules keep the table close. Hold a stop and you pay half toll on its twin. The two levies take a share of what a house is worth, so the richest pays most. And the smaller houses collect a bigger stipend.</li>
-        <li>Nobody is knocked out. A house that cannot pay hands its stops back to the bank, starts again with a grant, and plays on.</li>
-        <li>Sprint and Standard games end after a set number of rounds, and the richest house wins. A Saga has no round limit: it ends the moment any house is ruined.</li>
-        <li>A turn with nothing left to decide ends by itself. With the turn timer on, a player who takes too long has the move made for them.</li>
-      </ul></details>
+    <h3>How to play</h3>
+    ${howStrip()}
+    <details class="rules"><summary>The full rules in words</summary>
+      <p>The big screen shows the board. Rolling, buying, bidding, building and trading all happen on your phone. Three to eight houses can play, and houses run by the game can fill empty seats.</p>
+      <div class="rulebook">${rulesHtml()}</div></details>
   </main>`;
-  drawWire(app.querySelector('.wire'));
   const inp = app.querySelector('#table-code');
   inp.addEventListener('input', () => { inp.value = inp.value.toUpperCase().replace(/[^A-Z]/g, ''); });
   app.querySelector('#join-form').addEventListener('submit', (e) => { e.preventDefault(); const code = inp.value.trim().toUpperCase(); if (code.length !== 4) { inp.focus(); return; } startPhone(code); });
@@ -72,12 +63,41 @@ function shell(cls, html) { app.className = 'app ' + cls; app.innerHTML = html; 
 async function startHost(resume) {
   endSession();
   const code = resume ? resume.code : makeCode();
-  shell('at-tv', `<div class="tv" id="tv"><div class="center-msg"><div class="spinner"></div><h2>Opening table ${esc(code)}</h2></div></div>`);
+  shell('at-tv', `<div class="tv" id="tv"><div class="center-msg"><div class="spinner"></div><h2>Opening table ${esc(code)}</h2></div></div><aside class="hostpad" id="hostpad" hidden><button class="padclose" title="Hide">×</button><div class="padwrap" id="hostpadwrap"></div></aside>`);
   const link = await openLink(code);
   const root = document.getElementById('tv'); root.innerHTML = '';
-  let host = null;
-  const tv = new TV(root, { act: (it) => host.act('#host', it), joinUrl, local: false, linkKind: link.kind, inClaude: inClaude(), online: () => link.online() });
-  host = new Host({ code, link, state: resume || null, onChange: (s) => tv.setState(s) });
+  let host = null, seatPad = null, padPinned = false, padTimer = null, localSeated = 0;
+  // The device that shows the board can seat a house too (handy when a phone hosts over AirPlay).
+  // Its controller is a drawer that opens whenever that house has a decision to make.
+  const drawer = document.getElementById('hostpad');
+  const localWaited = (s) => s.phase === 'playing' && waitingOn(s).some(id => String(id).startsWith('local-') && getP(s, id) && !getP(s, id).bot);
+  const showPad = (on) => { const was = drawer.hidden; drawer.hidden = !on; if (on && was) { const body = drawer.querySelector('.pad-body'); if (body) body.scrollTop = 0; } };
+  const openSeat = () => {
+    if (host.state.phase !== 'lobby' && !host.state.players.some(p => String(p.id).startsWith('local-'))) return tv.toast('Seats on this screen are taken before the game starts.');
+    if (!seatPad) seatPad = new Phone(document.getElementById('hostpadwrap'), { local: true, code, me: () => null, leave: () => { padPinned = false; showPad(false); }, send: async (intent, as) => host.act(as || '#host', intent) });
+    seatPad.setState(JSON.parse(JSON.stringify(host.state))); padPinned = true; showPad(true);
+  };
+  drawer.querySelector('.padclose').addEventListener('click', () => { padPinned = false; showPad(false); });
+  const tv = new TV(root, { act: (it) => host.act('#host', it), joinUrl, local: false, linkKind: link.kind, inClaude: inClaude(), online: () => link.online(), seat: openSeat });
+  host = new Host({ code, link, state: resume || null, onChange: (s) => {
+    tv.setState(s);
+    if (!seatPad) return;
+    seatPad.setState(JSON.parse(JSON.stringify(s)));
+    // In the lobby the drawer gets out of the way as soon as a house has been seated from it.
+    const seated = s.players.filter(p => String(p.id).startsWith('local-')).length;
+    if (s.phase === 'lobby' && seated > localSeated) { padPinned = false; showPad(false); }
+    localSeated = seated;
+    if (s.phase !== 'playing') return;
+    clearTimeout(padTimer);
+    // The drawer waits for the big screen to finish showing what just happened, then opens for the house that must act.
+    const check = () => {
+      const now = host.state;
+      if (localWaited(now)) { if (Date.now() < host.busyUntil || now.paused) { padTimer = setTimeout(check, 250); return; } padPinned = false; showPad(true); }
+      else if (!padPinned) showPad(false);
+    };
+    if (localWaited(s)) check(); else if (!padPinned) padTimer = setTimeout(check, 1400);
+  } });
+  if (resume && resume.players.some(p => String(p.id).startsWith('local-'))) { seatPad = new Phone(document.getElementById('hostpadwrap'), { local: true, code, me: () => null, leave: () => { padPinned = false; showPad(false); }, send: async (intent, as) => host.act(as || '#host', intent) }); seatPad.setState(JSON.parse(JSON.stringify(host.state))); }
   store.set('gc-mode-' + code, 'host');
   tv.setState(host.state);
   const back = document.createElement('button'); back.className = 'tool leave-tv'; back.title = 'Close this table'; back.textContent = '×';
@@ -86,7 +106,10 @@ async function startHost(resume) {
   let wasOnline = link.online();
   const watch = setInterval(() => { const on = link.online(); if (on !== wasOnline) { wasOnline = on; if (on) host.broadcast(); if (host.state.phase === 'lobby') tv.render(); } }, 1500);
   const sleep = stayAwake();
-  session = { role: 'host', code, host, tv, stop() { sleep(); clearInterval(watch); host.stop(); tv.destroy(); link.close(); } };
+  const seatTool = document.createElement('button'); seatTool.className = 'tool'; seatTool.title = 'My seat on this screen'; seatTool.textContent = 'Seat';
+  seatTool.addEventListener('click', () => { if (drawer.hidden) openSeat(); else { padPinned = false; showPad(false); } });
+  root.querySelector('.tv-tools').insertBefore(seatTool, root.querySelector('.tv-tools').firstChild);
+  session = { role: 'host', code, host, tv, stop() { sleep(); clearInterval(watch); clearTimeout(padTimer); host.stop(); tv.destroy(); if (seatPad) seatPad.destroy(); link.close(); } };
   setHash('');
 }
 

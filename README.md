@@ -8,17 +8,20 @@ Open the site on a TV or laptop and choose **Host on this screen**. Each player 
 (or opens the site and enters the four-letter table code) and their phone becomes their controller:
 roll, claim, bid, build, mortgage and trade.
 
-- The board is one road in a figure of eight: 18 stops in the daylight of the Above, 18 in the dark of the Below, joined by a single twist
-- Eight realms, four on each side. Every stop carries its realm's colour, symbol and name
-- The big screen shows the board only. Rolling, buying, bidding, building and trading happen on the phones
+- The board is one strip of road. Eighteen stops stand on top of it in the daylight of the Above; their eighteen twins hang directly beneath in the dark of the Below. Play always runs left to right, and at the right-hand end the strip makes a half twist and brings you back in on the left, on the other side
+- Eight realms, four on each side. Every stop has its own poster in its realm's colours
+- A card for everything that happens: the big screen shows it in a spotlight above the board, and the phones of the houses involved show it too
+- Rolling, buying, bidding, building and trading happen on the phones
+- Slow, Normal and Fast playback, and a pause any player can use
+- How to play in eight pictures, with the full rules in words one tap behind
 - Live auctions on every phone when a stop is declined
 - Rules that keep the table close: hold a stop and you pay half toll on its twin; the two levies take a share of what a house is worth; smaller houses collect a bigger stipend
 - Nobody is knocked out. A house that cannot pay hands its stops back to the bank, starts again with a grant and plays on
 - A turn with nothing left to decide ends by itself, and an optional turn timer has a steward make the move for anyone who takes too long
-- A drawn landmark on every stop, a looping how-to-play in the lobby, and awards after the final round
 - Three to eight houses at a table. Rival AI houses can fill empty seats, so one or two people can still play
-- A one-screen mode for passing a single device around
+- A one-screen mode for passing a single device around, and a seat on the host screen for anyone showing the board from their own phone
 - Sprint and Standard games end after a set number of rounds, which shrinks as the table grows. A Saga has no round limit and ends the moment any house is ruined
+- Every house starts with 1,500 lumens (1,000 and three dealt stops in a Sprint), and the opening screen shows exactly what each house has
 
 ## How it is built
 
@@ -31,8 +34,10 @@ Plain HTML, CSS and JavaScript modules. No build step.
 | `js/bot.js` | Rival houses |
 | `js/host.js` | The host screen's game loop |
 | `js/net.js` | The links between host and phones |
-| `js/board.js`, `js/tv.js` | The big screen: the road, the tiles, the tokens and the two status bars |
-| `js/art.js` | The landmark drawn on each stop |
+| `js/board.js`, `js/tv.js` | The big screen: the strip, the tiles, the tokens, the spotlight and the purses |
+| `js/art.js` | The poster drawn for each stop |
+| `js/cards.js` | The card shown for each event |
+| `js/howto.js` | How to play, in pictures |
 | `js/phone.js` | The controller |
 | `js/config.js` | Site settings |
 
@@ -43,3 +48,4 @@ Nothing is stored in a database.
 
 `js/qrcode.js` is Kazuhiko Arase's QR Code Generator (MIT). `js/supabase.js` is the Supabase
 JavaScript client (MIT).
+The typefaces in `fonts/` are Rokkitt and Sofia Sans Condensed, both under the SIL Open Font License.

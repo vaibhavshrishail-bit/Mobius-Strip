@@ -1,10 +1,14 @@
-// The big screen is the board and nothing else: the road, the stops, the tokens, one bar that says
-// whose turn it is and one row of purses. Every decision is made on a phone.
-import { STOPS, N, RULES, GAME_NAME, TAGLINE, AWARDS, HOWTO, stopKind, stopColor, lengthBlurb, hopKind, hopMs } from './data.js';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow } from './engine.js';
-import { Board, W, H } from './board.js';
-import { fxTime } from './host.js';
-import { icon, money, esc, die } from './icons.js';
+// The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
+// Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
+// table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
+import { STOPS, N, HALF_N, RULES, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor } from './data.js?v=683a047a';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth } from './engine.js?v=683a047a';
+import { Board, W, H, miniBoard } from './board.js?v=683a047a';
+import { fxTime } from './host.js?v=683a047a';
+import { eventCard, cardHtml } from './cards.js?v=683a047a';
+import { howStrip } from './howto.js?v=683a047a';
+import { stopArt } from './art.js?v=683a047a';
+import { icon, money, esc, die, lumen } from './icons.js?v=683a047a';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -12,25 +16,31 @@ const h = (html) => { const t = document.createElement('template'); t.innerHTML 
 export class TV {
   // opts: { act(intent) -> result, joinUrl(code) -> string|null, local: bool, linkKind: string }
   constructor(root, opts) {
-    this.root = root; this.opts = opts; this.state = null; this.queue = []; this.running = false; this.lastFx = 0; this.first = true; this.muted = false;
+    this.root = root; this.opts = opts; this.state = null; this.queue = []; this.running = false; this.lastFx = 0; this.first = true; this.muted = false; this.card = null;
     root.innerHTML = `<div class="stage" id="stage">
       <div class="board"></div>
       <div class="hud">
-        <section class="bar turnbar"></section>
-        <section class="bar purses"></section>
+        <section class="now turnbar"></section>
+        <section class="spot"></section>
+        <section class="desk"></section>
+        <section class="purses"></section>
       </div>
       <div class="floaters"></div>
+      <div class="pausedflag" hidden><b>Paused</b><span>Press space, or tap Resume on a phone.</span></div>
+      <div class="opening" hidden></div>
       <div class="lobby" hidden></div>
       <div class="ending" hidden></div>
+      <div class="rulesheet" hidden></div>
       <div class="tv-tools">
+        <button class="tool" data-tool="rules" title="Rules">${icon('book', 20)}</button>
         <button class="tool" data-tool="sound" title="Sound">${icon('sound', 22)}</button>
         <button class="tool" data-tool="full" title="Full screen">${icon('expand', 22)}</button>
       </div>
     </div>`;
     this.stage = root.querySelector('.stage');
     this.board = new Board(root.querySelector('.board'));
-    this.$houses = root.querySelector('.purses'); this.$main = root.querySelector('.turnbar');
-    this.$lobby = root.querySelector('.lobby'); this.$ending = root.querySelector('.ending'); this.$float = root.querySelector('.floaters');
+    this.$houses = root.querySelector('.purses'); this.$now = root.querySelector('.now'); this.$spot = root.querySelector('.spot'); this.$desk = root.querySelector('.desk');
+    this.$lobby = root.querySelector('.lobby'); this.$ending = root.querySelector('.ending'); this.$float = root.querySelector('.floaters'); this.$opening = root.querySelector('.opening');
     this.fit = () => {
       const zoom = root.classList.contains('zoom');
       const s = zoom ? 0.56 : Math.min(root.clientWidth / W, root.clientHeight / H) || 0.2;
@@ -41,18 +51,31 @@ export class TV {
     };
     this.ro = new ResizeObserver(this.fit); this.ro.observe(root); this.fit();
     root.addEventListener('click', (e) => this.click(e));
+    // On the host screen the keyboard runs the show: space pauses, 1 2 3 set the speed.
+    this.onKey = (e) => {
+      const s = this.state; if (!s || e.target.closest('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.code === 'Space' && s.phase === 'playing') { e.preventDefault(); this.opts.act({ k: 'pause', on: !s.paused }); }
+      else if (['1', '2', '3'].includes(e.key)) this.opts.act({ k: 'speed', v: ['slow', 'normal', 'fast'][Number(e.key) - 1] });
+    };
+    document.addEventListener('keydown', this.onKey);
     this.raf = () => { this.tickClock(); this.rafId = requestAnimationFrame(this.raf); }; this.rafId = requestAnimationFrame(this.raf);
   }
 
-  destroy() { cancelAnimationFrame(this.rafId); this.ro.disconnect(); }
+  destroy() { cancelAnimationFrame(this.rafId); this.ro.disconnect(); document.removeEventListener('keydown', this.onKey); }
 
   click(e) {
+    if (e.target.closest('.opening')) { this.skip && this.skip(); return; }
     const b = e.target.closest('[data-act],[data-tool]'); if (!b) return;
     if (b.dataset.tool === 'full') { const el = document.documentElement; try { (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen()).catch(() => {}); } catch (err) { /* not allowed here */ } return; }
+    if (b.dataset.tool === 'rules') return this.showRules();
+    if (b.dataset.tool === 'rulestext') { const el = this.root.querySelector('.rulesheet'); el.classList.toggle('text'); b.textContent = el.classList.contains('text') ? 'Back to the pictures' : 'The full rules in words'; return; }
+    if (b.dataset.tool === 'seat') { if (this.opts.seat) this.opts.seat(); return; }
     if (b.dataset.tool === 'sound') { this.muted = !this.muted; b.innerHTML = icon(this.muted ? 'mute' : 'sound', 22); if (!this.muted) this.beep('turn'); return; }
     const a = b.dataset.act; let it = null;
     if (a === 'length') it = { k: 'length', v: b.dataset.v };
     else if (a === 'pace') it = { k: 'pace', v: b.dataset.v };
+    else if (a === 'speed') it = { k: 'speed', v: b.dataset.v };
+    else if (a === 'pause') it = { k: 'pause', on: !this.state.paused };
     else if (a === 'addRival') it = { k: 'addRival' };
     else if (a === 'removeRival') it = { k: 'removeRival', id: b.dataset.id };
     else if (a === 'start') it = { k: 'start' };
@@ -74,6 +97,17 @@ export class TV {
     }
   }
 
+  // How to play on the big screen: the eight pictures first, the full rules in words behind them.
+  showRules() {
+    const el = this.root.querySelector('.rulesheet'); if (!el) return;
+    if (!el.hidden) { el.hidden = true; return; }
+    el.classList.remove('text');
+    el.innerHTML = `<header><h1>How to play</h1><p>${esc(this.state ? tableLine(this.state) : '')}</p><button class="btn ghost" data-tool="rulestext">The full rules in words</button><button class="btn primary" data-tool="rules">Close</button></header>
+      ${howStrip('big')}
+      <div class="rulebook">${RULEBOOK.map(sec => `<section class="rule"><h4>${esc(sec.title)}</h4><ul>${sec.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul></section>`).join('')}</div>`;
+    el.hidden = false;
+  }
+
   toast(text) {
     const el = h(`<div class="tv-toast"></div>`); el.textContent = text; this.stage.appendChild(el); setTimeout(() => el.remove(), 2600);
   }
@@ -85,58 +119,101 @@ export class TV {
     if (this.lastV !== state.v) { this.lastV = state.v; this.changedAt = Date.now(); }
     this.lastPhase = state.phase;
     this.board.ensureTokens(state);
-    if (this.first || state.phase !== 'playing' || !wasPlaying) { this.first = false; this.lastFx = state.seq; return this.catchUp(); }
+    this.root.querySelector('.pausedflag').hidden = !(state.paused && state.phase === 'playing');
+    if (state.phase !== 'playing') { this.first = false; this.lastFx = state.seq; return this.catchUp(); }
+    if (this.first || !wasPlaying) {
+      // A game that has only just begun plays from its opening; a table picked up part-way shows where things stand.
+      this.first = false; const open = state.fx.find(f => f.k === 'open');
+      if (!open || state.seq - open.n > 6) { this.lastFx = state.seq; return this.catchUp(); }
+      this.lastFx = open.n - 1; this.queue = []; this.card = null; this.dice = null; this.board.snap(state);
+    }
     const fresh = state.fx.filter(f => f.n > this.lastFx);
     if (fresh.length) { this.lastFx = fresh[fresh.length - 1].n; this.queue.push(...fresh); }
-    if (this.queue.length > 14) this.catchUp();
+    if (this.queue.length > 26) this.catchUp();
     if (!this.running) { if (this.queue.length) this.run(); else this.render(); }
-    else if (state.auction) this.renderMain();
+    else { this.renderDesk(); if (state.auction) this.renderSpot(); }
   }
   // Drop any animation still waiting and show the table exactly as it stands.
   catchUp() {
-    const state = this.state; this.queue = []; this.limit = 0; this.now = null;
-    this.board.snap(state); this.dice = state.turn && state.turn.dice; this.rolling = false; this.render();
+    const state = this.state; this.queue = []; this.now = null; this.$opening.hidden = true; this.skip && this.skip();
+    this.board.snap(state); this.dice = state.turn && state.turn.dice; this.rolling = false;
+    if (state.phase === 'playing') { const last = [...state.fx].reverse().find(f => eventCard(state, f, this.ctx())); this.card = last ? eventCard(state, last, this.ctx()) : null; }
+    this.render();
   }
 
   async run() {
     this.running = true;
-    while (this.queue.length) { const f = this.queue.shift(); try { await this.play(f); } catch (e) { /* keep the show going */ } }
-    this.running = false; this.limit = 0; this.now = null;
+    while (this.queue.length) {
+      while (this.state.paused && this.state.phase === 'playing') await wait(150);
+      const f = this.queue.shift(); if (!f) break;
+      try { await this.play(f); } catch (e) { /* keep the show going */ }
+    }
+    this.running = false; this.now = null;
     this.board.snap(this.state); this.render();
   }
+  // A pause in the show that a click can cut short.
+  hold(ms) { return new Promise((res) => { const t = setTimeout(done, ms); const self = this; function done() { clearTimeout(t); if (self.skip === done) self.skip = null; res(); } this.skip = done; }); }
+  ctx() { return { pos: (pid) => (this.board.shown[pid] !== undefined ? this.board.shown[pid] : (getP(this.state, pid) || {}).pos) }; }
+  show(card) { if (!card) return; this.card = card; this.renderSpot(true); }
 
-  // Each event plays in order. While it plays, the bar tells the story only up to that event.
+  // Each event plays in order: its card goes up in the spotlight, the board acts it out, and the show
+  // waits long enough for the table to take it in. The wait scales with the table's speed.
   async play(f) {
-    const s = this.state, t = fxTime(f);
-    this.limit = f.n; this.now = f.k; if (f.k === 'turn') this.turnOf = f.p;
+    const s = this.state, x = speedX(s), t = fxTime(f, x);
+    this.now = f.k; if (f.k === 'turn') this.turnOf = f.p;
+    if (f.k !== 'move' && f.k !== 'auction') this.show(eventCard(s, f, this.ctx()));
     switch (f.k) {
-      case 'turn': this.dice = null; this.render(); this.beep('turn'); return wait(t);
-      case 'dice': this.dice = f.d; this.rolling = true; this.renderMain(); this.beep('dice'); await wait(t - 250); this.rolling = false; this.renderMain(); return wait(250);
+      case 'open': this.render(); this.showOpening(f); await this.hold(t); this.$opening.hidden = true; return;
+      case 'turn': this.dice = null; this.board.focus(-1); this.render(); this.beep('turn'); return wait(t);
+      case 'dice': this.dice = f.d; this.rolling = true; this.renderNow(); this.beep('dice'); await wait(t * 0.6); this.rolling = false; this.renderNow(); return wait(t * 0.4);
       case 'move': {
-        this.renderMain();
+        this.renderNow(); this.board.focus(-1);
         const el = this.board.tokenEls[f.p];
-        if (f.jump) { if (el) { el.classList.add('warp'); await wait(380); this.board.setShown(f.p, f.to); await wait(40); el.classList.remove('warp'); } return wait(380); }
-        const n = Math.abs(f.steps), dir = Math.sign(f.steps), wrap = (x) => ((x % N) + N) % N;
+        if (f.jump) { if (el) { el.classList.add('warp'); await wait(420 * x); this.board.setShown(f.p, f.to); await wait(60); el.classList.remove('warp'); } this.board.focus(f.to); return wait(Math.max(0, t - 480 * x)); }
+        const n = Math.abs(f.steps), dir = Math.sign(f.steps), wrap = (v) => ((v % N) + N) % N;
         for (let i = 1; i <= n; i++) {
-          const a = wrap(f.from + dir * (i - 1)), b = wrap(f.from + dir * i), kind = hopKind(a, b), ms = hopMs(kind, n);
-          if (kind === 'twist' && el) { el.style.setProperty('--flip', ms + 'ms'); el.classList.add('flip'); }
+          const a = wrap(f.from + dir * (i - 1)), b = wrap(f.from + dir * i), kind = hopKind(a, b), ms = hopMs(kind, n) * x;
+          if (kind === 'twist') { this.show(eventCard(s, { k: 'twist', p: f.p, down: b >= HALF_N }, this.ctx())); if (el) { el.style.setProperty('--flip', ms + 'ms'); el.classList.add('flip'); } }
           await this.board.travel(f.p, a, b, ms);
           if (el) el.classList.remove('flip');
           if (this.board.moving !== f.p) return; // the table caught up while this token was on the road
         }
-        this.board.setShown(f.p, f.to); this.board.focus(f.to); return wait(250);
+        this.board.setShown(f.p, f.to); this.board.focus(f.to); setTimeout(() => this.board.ripple(f.p), 120); return wait(350 * x);
       }
-      case 'card': this.renderMain(); this.beep('card'); return wait(t);
+      case 'card': this.renderNow(); this.beep('card'); return wait(t);
       case 'end': this.render(); this.beep('win'); return;
-      case 'cash': this.float(f.p, f.amt); this.beep('coin'); this.renderHouses(); return;
-      case 'pay': this.float(f.from, -f.amt); if (f.to !== 'bank') this.float(f.to, f.amt); this.renderHouses(); return;
-      case 'toll': this.board.pulse(f.stop, 'pulse'); this.renderMain(); this.beep('bad'); return wait(t);
-      case 'buy': case 'sold': this.board.update(s); this.board.pulse(f.stop, 'claim'); this.beep('coin'); this.renderMain(); return wait(t);
+      case 'cash': this.coins('bank', f.p, f.amt); this.float(f.p, f.amt); this.beep('coin'); this.renderHouses(); return t ? wait(t) : undefined;
+      case 'pay': this.coins(f.from, f.to, f.amt); this.float(f.from, -f.amt); if (f.to !== 'bank') this.float(f.to, f.amt); this.renderHouses(); return;
+      case 'toll': case 'levy': this.board.pulse(f.stop, 'pulse'); this.renderNow(); this.beep('bad'); return wait(t);
+      case 'buy': case 'sold': this.board.update(s); this.board.pulse(f.stop, 'claim'); this.board.lot(-1); this.beep('coin'); this.renderNow(); return wait(t);
+      case 'nosale': this.board.lot(-1); return wait(t);
       case 'auction': this.render(); this.beep('card'); return wait(t);
-      case 'bid': this.renderMain(); this.beep('coin'); return;
-      case 'build': this.board.update(s); this.board.pulse(f.stop, 'claim'); return;
+      case 'bid': this.renderSpot(); this.beep('coin'); return;
+      case 'build': this.board.update(s); this.board.pulse(f.stop, 'claim'); this.beep('coin'); return wait(t);
       case 'bankrupt': this.render(); this.beep('bad'); return wait(t);
-      default: this.renderMain(); return t ? wait(t) : undefined;
+      default: this.renderNow(); return t ? wait(t) : undefined;
+    }
+  }
+
+  // Money is seen to move: coins fly from the payer's token to the payee's purse. The bank sits in the spotlight.
+  spot(who, purse) {
+    if (who === 'bank') return { x: W / 2, y: 150 };
+    if (purse) {
+      const el = this.$houses.querySelector(`[data-id="${CSS.escape(who)}"] .tok`); if (!el) return null;
+      const r = el.getBoundingClientRect(), sr = this.stage.getBoundingClientRect();
+      return { x: (r.left + r.width / 2 - sr.left) / this.scale, y: (r.top + r.height / 2 - sr.top) / this.scale };
+    }
+    const c = this.board.centerOf(who); return c && !Number.isNaN(c.x) ? c : null;
+  }
+  coins(from, to, amt) {
+    if (this.still === undefined) this.still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const a = this.spot(from, false), b = this.spot(to, true); if (this.still || !a || !b || !amt) return;
+    const n = Math.abs(amt) <= 50 ? 3 : Math.abs(amt) <= 200 ? 5 : 8, x = speedX(this.state);
+    for (let i = 0; i < n; i++) {
+      const el = h('<i class="coin"></i>'); this.$float.appendChild(el); setTimeout(() => el.remove(), 2600 * x);
+      if (!el.animate) continue;
+      const mx = (a.x + b.x) / 2 + (Math.random() - 0.5) * 70, my = Math.min(a.y, b.y) - 50 - Math.random() * 50, at = (p, sc) => `translate(${p.x.toFixed(0)}px,${p.y.toFixed(0)}px) scale(${sc})`;
+      el.animate([{ transform: at(a, 0.5), opacity: 0 }, { transform: at(a, 1), opacity: 1, offset: 0.1 }, { transform: at({ x: mx, y: my }, 1.15), opacity: 1, offset: 0.5 }, { transform: at(b, 0.8), opacity: 1, offset: 0.92 }, { transform: at(b, 0.3), opacity: 0 }], { duration: 1100 * x, delay: i * 90 * x, easing: 'ease-in-out', fill: 'both' });
     }
   }
 
@@ -144,8 +221,21 @@ export class TV {
     const row = this.$houses.querySelector(`[data-id="${CSS.escape(pid)}"]`); if (!row || !amt) return;
     const el = h(`<span class="float ${amt > 0 ? 'up' : 'down'}">${amt > 0 ? '+' : '−'}${Math.abs(amt)}</span>`);
     const r = row.getBoundingClientRect(), sr = this.stage.getBoundingClientRect();
-    el.style.left = ((r.right - sr.left) / this.scale - 40) + 'px'; el.style.top = ((r.top - sr.top) / this.scale + 6) + 'px';
-    this.$float.appendChild(el); setTimeout(() => el.remove(), 1500);
+    el.style.left = ((r.left + r.width / 2 - sr.left) / this.scale) + 'px'; el.style.top = ((r.top - sr.top) / this.scale - 8) + 'px';
+    this.$float.appendChild(el); setTimeout(() => el.remove(), 1900);
+  }
+
+  // What every house starts with, shown once as the game opens.
+  showOpening(f) {
+    const s = this.state, dealt = f.dealt || {}, any = Object.keys(dealt).length > 0;
+    const total = STOPS.reduce((a, st) => a + (st.price || 0), 0), count = STOPS.filter(st => st.price).length;
+    this.$opening.innerHTML = `<div class="open-card"><span class="ecard-label">The opening</span>
+      <h1>Every house starts with ${lumen(44)}${f.cash.toLocaleString('en-US')}${any ? ' and three stops' : ''}</h1>
+      <p>${any ? 'One cheap, one middling and one dear, dealt so every house opens worth about the same.' : `That buys about six average stops. All ${count} together cost ${total.toLocaleString('en-US')}, so nobody can have everything.`} Coming home to ${esc(STOPS[0].name)} pays ${RULES.stipend}.</p>
+      <div class="open-grid ${s.players.length > 4 ? 'many' : ''}">${s.players.map(p => `<div class="open-house"><span class="tok lg" style="--pc:${p.color}">${icon(p.sigil, 30)}</span><b>${esc(p.name)}</b><span class="cash">${money(f.cash)}</span>
+        ${(dealt[p.id] || []).length ? `<ul>${dealt[p.id].slice().sort((a, b) => a - b).map(id => `<li style="--c:${stopColor(STOPS[id])}"><i></i>${esc(STOPS[id].name)}<em>${STOPS[id].price}</em></li>`).join('')}</ul>` : ''}</div>`).join('')}</div>
+      <small>${esc(s.players[0].name)} takes the first turn.</small></div>`;
+    this.$opening.hidden = false;
   }
 
   // ---------- render ----------
@@ -155,45 +245,41 @@ export class TV {
     this.root.dataset.phase = s.phase;
     this.$lobby.hidden = s.phase !== 'lobby'; this.$ending.hidden = s.phase !== 'ended';
     this.root.querySelector('.hud').hidden = s.phase !== 'playing';
-    if (s.phase !== 'playing') { this.board.lot(-1); this.board.focus(-1); }
+    if (s.phase !== 'playing') { this.board.lot(-1); this.board.focus(-1); this.$opening.hidden = true; }
     if (s.phase === 'lobby') return this.renderLobby();
     if (s.phase === 'ended') return this.renderEnding();
-    this.renderHouses(); this.renderMain();
+    this.renderHouses(); this.renderNow(); this.renderSpot(); this.renderDesk();
   }
 
-  // While events are still playing, the bar and the purses stay with the house whose move is on screen.
+  // While events are still playing, the panels stay with the house whose move is on screen.
   shownTurn() {
     const s = this.state, now = s.turn ? s.turn.p : null;
     if (!this.running || !this.turnOf || !getP(s, this.turnOf)) this.turnOf = now;
     return this.turnOf;
   }
 
-  // One purse per house, and the code for anyone who needs to get back in.
+  // One purse per house.
   renderHouses() {
-    const s = this.state, waiting = new Set(waitingOn(s)), url = this.opts.local ? null : this.opts.joinUrl(s.code), turn = this.shownTurn();
-    if (url && this.qrFor !== url) { this.qrFor = url; this.qr = qrSvg(url); }
-    this.$houses.classList.toggle('many', s.players.length > 6);
+    const s = this.state, waiting = new Set(waitingOn(s)), turn = this.shownTurn();
+    this.$houses.className = 'purses n' + s.players.length;
     this.$houses.innerHTML = s.players.map((p) => {
       const stops = stopsOf(s, p.id).length;
-      const note = p.out ? 'folded' : totalDebt(s, p.id) ? 'in debt' : p.inMists ? 'in the Mists' : `${stops} ${stops === 1 ? 'stop' : 'stops'}`;
-      return `<div class="purse ${turn === p.id ? 'active' : ''} ${p.out ? 'out' : ''} ${waiting.has(p.id) ? 'waiting' : ''}" data-id="${esc(p.id)}">
-        <span class="tok" style="--pc:${p.color}">${icon(p.sigil, 24)}</span>
-        <div class="who"><b>${esc(p.name)}</b><span class="cash">${p.out ? '' : money(p.cash)}</span><small class="${/stops?$/.test(note) ? 'plain' : ''}">${esc(note)}</small></div></div>`;
-    }).join('') + (this.opts.local ? '' : `<div class="rejoin">${url ? `<div class="qr sm">${this.qr}</div>` : ''}<div><small>Table code</small><b>${esc(s.code)}</b></div></div>`);
+      const note = totalDebt(s, p.id) ? 'in debt' : p.inMists ? 'in the Mists' : `${stops} ${stops === 1 ? 'stop' : 'stops'}`;
+      return `<div class="purse ${turn === p.id ? 'active' : ''} ${waiting.has(p.id) && !this.running ? 'waiting' : ''}" data-id="${esc(p.id)}">
+        <span class="tok" style="--pc:${p.color}">${icon(p.sigil, 26)}</span>
+        <div class="who"><b>${esc(p.name)}</b><span class="cash">${money(p.cash)}</span><small class="${/stops?$/.test(note) ? 'plain' : ''}">${esc(note)} · worth ${netWorth(s, p.id).toLocaleString('en-US')}</small></div></div>`;
+    }).join('');
   }
 
-  // Whose turn, the dice, and the latest line of the story. During an auction the story gives way to the lot.
-  renderMain() {
+  // Whose turn it is, what they are doing, and the dice.
+  renderNow() {
     const s = this.state; if (!s || s.phase !== 'playing') return;
     const t = s.turn, pid = this.shownTurn(), p = pid ? getP(s, pid) : null, d = this.dice;
-    const round = s.maxRounds ? `Round ${s.round} of ${s.maxRounds}` : `Round ${s.round}${stipendNow(s) < RULES.stipend ? `, stipend ${stipendNow(s)}` : ''}`;
-    let last = null;
-    for (let i = s.log.length - 1; i >= 0 && !last; i--) if (!this.limit || s.log[i].n < this.limit) last = s.log[i];
     let status = '';
     if (p) {
       if (this.now === 'dice') status = 'rolling';
       else if (this.now === 'move') status = 'on the road';
-      else if (!t || t.p !== p.id) status = '';
+      else if (!t || t.p !== p.id || this.running) status = '';
       else if (s.debts.length) status = s.debts.map(x => `${x.from === p.id ? 'owes' : esc(getP(s, x.from).name) + ' owes'} ${x.amt} and is raising funds`).join(', ');
       else if (s.auction) status = 'sent it to auction';
       else if (t.stage === 'buy') status = `deciding on ${esc(STOPS[t.offer].name)}`;
@@ -201,43 +287,48 @@ export class TV {
       else if (t.stage === 'roll') status = p.inMists ? 'lost in the Mists' : (t.rolls ? 'rolled doubles, goes again' : 'to roll');
       else if (t.stage === 'done') status = 'wrapping up';
     }
-    let tell;
-    if (s.auction) {
-      const a = s.auction, st = STOPS[a.stop], hi = a.high ? getP(s, a.high) : null;
-      this.board.lot(a.stop);
-      tell = `<div class="tell auction" style="--c:${stopColor(st)}"><small>Auction on every phone</small>
-        <div class="lotline"><b>${esc(st.name)}</b><span class="amt">${a.high ? money(a.bid) : `opens at ${RULES.minBid}`}</span><span class="by">${hi ? 'led by ' + esc(hi.name) : esc(stopKind(st)) + ', list price ' + st.price}</span></div>
-        <div class="clock"><i></i></div></div>`;
-    } else {
-      this.board.lot(-1);
-      tell = `<div class="tell"><small>${esc(round)}</small><p class="headline k-${last ? last.kind : 'info'}">${last ? esc(last.text) : ''}</p></div>`;
-    }
-    this.$main.innerHTML = `
-      <div class="who">${p ? `<span class="tok lg" style="--pc:${p.color}">${icon(p.sigil, 40)}</span><div><h2>${esc(p.name)}</h2><p class="status">${status}<span class="idle"></span></p></div>` : ''}</div>
-      <div class="dice ${this.rolling ? 'rolling' : ''}">${d ? die(d[0]) + die(d[1]) : '<span class="die ghost"></span><span class="die ghost"></span>'}<span class="sum">${d && !this.rolling ? d[0] + d[1] : ''}</span></div>
-      ${tell}`;
+    this.$now.innerHTML = `
+      <div class="who">${p ? `<span class="tok xl" style="--pc:${p.color}">${icon(p.sigil, 50)}</span><div><small>Now playing</small><h2>${esc(p.name)}</h2><p class="status">${status}<span class="idle"></span></p></div>` : ''}</div>
+      <div class="dice ${this.rolling ? 'rolling' : ''}">${d ? die(d[0]) + die(d[1]) : '<span class="die ghost"></span><span class="die ghost"></span>'}<span class="sum">${d && !this.rolling ? d[0] + d[1] : ''}</span></div>`;
+  }
+
+  // The spotlight: a card for the last thing that happened, or the lot while an auction runs.
+  renderSpot(fresh) {
+    const s = this.state; if (!s || s.phase !== 'playing') return;
+    let card = this.card;
+    const live = s.auction && !this.queue.some(f => f.k === 'auction');
+    if (live && (this.now === 'auction' || this.now === 'bid' || !this.running)) { card = eventCard(s, { k: 'auction', stop: s.auction.stop }, this.ctx()); this.board.lot(s.auction.stop); }
+    else if (!s.auction) this.board.lot(-1);
+    const html = card ? cardHtml(card, 'wide') : `<article class="ecard wide tone-info above empty"><div class="ecard-text"><span class="ecard-label">${esc(GAME_NAME)}</span><h2>${esc(TAGLINE)}</h2></div></article>`;
+    if (this.spotHtml === html && !fresh) return;
+    this.spotHtml = html; this.$spot.innerHTML = html;
+    if (fresh) { const el = this.$spot.firstElementChild; if (el) el.classList.add('fresh'); }
+  }
+
+  // The table's own controls: the round, the speed, pause, and the code for anyone who needs to get back in.
+  renderDesk() {
+    const s = this.state; if (!s || s.phase !== 'playing') return;
+    const url = this.opts.local ? null : this.opts.joinUrl(s.code);
+    if (url && this.qrFor !== url) { this.qrFor = url; this.qr = qrSvg(url); }
+    const round = s.maxRounds ? `<b>Round ${s.round}</b><span>of ${s.maxRounds}${s.round === s.maxRounds ? ', the last' : ''}</span>` : `<b>Round ${s.round}</b><span>${stipendNow(s) < RULES.stipend ? `stipend ${stipendNow(s)}` : 'no round limit'}</span>`;
+    const html = `<div class="round">${round}</div>
+      <div class="speed"><span>Speed</span>${Object.entries(RULES.speeds).map(([k, v]) => `<button class="seg ${(s.speed || 'normal') === k ? 'on' : ''}" data-act="speed" data-v="${k}">${v.label}</button>`).join('')}<button class="seg pause ${s.paused ? 'on' : ''}" data-act="pause">${s.paused ? 'Resume' : 'Pause'}</button></div>
+      ${this.opts.local ? '' : `<div class="rejoin">${url ? `<div class="qr sm">${this.qr}</div>` : ''}<div><small>Table code</small><b>${esc(s.code)}</b></div></div>`}`;
+    if (this.deskHtml === html) return; this.deskHtml = html; this.$desk.innerHTML = html;
   }
 
   tickClock() {
-    const s = this.state; if (!s) return;
-    if (s.phase === 'lobby') return this.showTip();
-    const idle = this.$main.querySelector('.idle');
+    const s = this.state; if (!s || s.phase !== 'playing') return;
+    const idle = this.$now.querySelector('.idle');
     if (idle) {
       const sec = Math.floor((Date.now() - (this.changedAt || Date.now())) / 1000), left = s.due ? Math.ceil((s.due - Date.now()) / 1000) : null;
-      const text = this.running || s.auction ? '' : left != null ? (left <= 20 && left > 0 ? `, ${left} s left` : '') : sec >= 30 ? `, waiting ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : '';
+      const text = this.running || s.auction || s.paused ? '' : left != null ? (left <= 20 && left > 0 ? `, ${left} s left` : '') : sec >= 30 ? `, waiting ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : '';
       if (idle.textContent !== text) idle.textContent = text;
     }
-    if (!s.auction) return;
-    const bar = this.$main.querySelector('.clock i'); if (!bar) return;
+    if (!s.auction || s.paused) return;
+    const bar = this.$spot.querySelector('.clock i'); if (!bar) return;
     const left = Math.max(0, s.auction.ends - Date.now()), full = s.auction.high ? RULES.auctionBidMs : RULES.auctionOpenMs;
     bar.style.width = Math.min(100, left / full * 100) + '%'; bar.parentElement.classList.toggle('late', left < 3000);
-  }
-
-  // The lobby teaches the game while people join: one line at a time, changing every few seconds.
-  showTip(force) {
-    const box = this.$lobby.querySelector('.howto'); if (!box) return;
-    const i = Math.floor(Date.now() / 6500) % HOWTO.length; if (!force && this.tipShown === i) return; this.tipShown = i;
-    box.innerHTML = `<b>How to play</b><div class="tip">${icon(HOWTO[i][0], 34)}<p>${esc(HOWTO[i][1])}</p></div><span class="dots">${HOWTO.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</span>`;
   }
 
   renderLobby() {
@@ -248,28 +339,29 @@ export class TV {
       : 'Open this page on your phone, choose Join a table, and enter the code.';
     const live = this.opts.online ? this.opts.online() : true;
     const linkNote = this.opts.local ? '' : this.opts.linkKind === 'live' ? (live ? 'Anyone can join from their own phone. No account needed.' : 'Connecting the live link. Phones can join once it is up.') : this.opts.linkKind === 'room' ? 'Phones signed in to this Claude account can join from anywhere.' : this.opts.linkKind === 'tabs' ? (this.opts.inClaude ? 'The live link did not connect, so phones cannot reach this table yet. Close the table and host again.' : 'Preview link: other tabs in this browser can join.') : '';
-    this.$lobby.innerHTML = `
-      <header>${icon('mobius', 62)}<div><h1>${esc(GAME_NAME)}</h1><p>${esc(TAGLINE)} Claim the stops, raise your outposts, and outlast the other houses.</p></div></header>
+    const html = `
+      <header><div><h1>${esc(GAME_NAME)}</h1><p>${esc(TAGLINE)}</p></div>${miniBoard()}</header>
       <div class="lobby-grid">
-        <div class="join">${this.opts.local ? `<div class="local-note">${icon('table', 80)}<b>One-screen table</b></div>` : `${url ? `<div class="qr">${qrSvg(url)}</div>` : ''}<div class="code"><small>Table code</small><b>${esc(s.code)}</b></div>`}<p>${esc(how)}</p><small class="link-note">${esc(linkNote)}</small></div>
-        <div class="seats ${s.players.length > 4 ? 'many' : ''}"><h3>Houses at the table <span>${s.players.length} of ${RULES.maxPlayers}</span></h3><div class="seatgrid">${seats || '<p class="empty">No one seated yet.</p>'}</div></div>
-        <div class="setup"><h3>Game length</h3>
+        <div class="panel join">${this.opts.local ? `<div class="local-note">${icon('table', 80)}<b>One-screen table</b></div>` : `${url ? `<div class="qr">${qrSvg(url)}</div>` : ''}<div class="code"><small>Table code</small><b>${esc(s.code)}</b></div>`}<p>${esc(how)}</p><small class="link-note">${esc(linkNote)}</small>${this.opts.seat ? '<button class="btn ghost sm" data-tool="seat">Take a seat on this screen</button>' : ''}</div>
+        <div class="panel seats ${s.players.length > 4 ? 'many' : ''}"><h3>Houses at the table <span>${s.players.length} of ${RULES.maxPlayers}</span></h3><div class="seatgrid">${seats || '<p class="empty">No one seated yet.</p>'}</div>
+          <button class="btn ghost" data-act="addRival" ${s.players.length >= RULES.maxPlayers ? 'disabled' : ''}>Add a rival house</button></div>
+        <div class="panel setup"><h3>Game length</h3>
           ${Object.entries(L).map(([k, v]) => `<button class="opt ${s.length === k ? 'on' : ''}" data-act="length" data-v="${k}"><b>${v.label}</b><small>${esc(lengthBlurb(k, s.players.length))}</small></button>`).join('')}
           <div class="pace"><span>Turn timer</span>${Object.entries(RULES.paces).map(([k, v]) => `<button class="seg ${(s.pace || 'steady') === k ? 'on' : ''}" data-act="pace" data-v="${k}">${v.label}</button>`).join('')}</div>
-          <div class="row"><button class="btn ghost" data-act="addRival" ${s.players.length >= RULES.maxPlayers ? 'disabled' : ''}>Add a rival house</button>
-          <button class="btn primary" data-act="start" ${s.players.length < RULES.minPlayers ? 'disabled' : ''}>Start the game</button></div>
+          <div class="pace"><span>Speed</span>${Object.entries(RULES.speeds).map(([k, v]) => `<button class="seg ${(s.speed || 'normal') === k ? 'on' : ''}" data-act="speed" data-v="${k}">${v.label}</button>`).join('')}</div>
+          <button class="btn primary big" data-act="start" ${s.players.length < RULES.minPlayers ? 'disabled' : ''}>Start the game</button>
           <small class="${s.players.length < RULES.minPlayers ? 'need' : ''}">${s.players.length < RULES.minPlayers ? `Seat at least three houses to begin: ${RULES.minPlayers - s.players.length} more to go. Rival houses count.` : this.opts.local ? '' : 'The first phone to join is table captain and can also start the game.'}</small>
         </div>
       </div>
-      <div class="howto"></div>`;
-    this.showTip(true);
+      <div class="howrow"><h3>How to play <button class="btn ghost sm" data-tool="rules">Bigger, with the full rules</button></h3>${howStrip()}</div>`;
+    if (this.lobbyHtml === html) return; this.lobbyHtml = html; this.$lobby.innerHTML = html;
   }
 
   renderEnding() {
-    const s = this.state, w = getP(s, s.standings[0].id);
+    const s = this.state, w = getP(s, s.standings[0].id), held = stopsOf(s, w.id).sort((a, b) => STOPS[b].price - STOPS[a].price); this.lobbyHtml = '';
     const why = s.endWhy === 'last' ? 'Last house standing' : s.endWhy === 'ruin' ? 'Richest house as the first house falls' : 'Richest house on the Strip';
     const awards = (s.awards || []).map((a) => { const p = getP(s, a.id), d = AWARDS[a.k]; return p && d ? `<div class="award"><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 22)}</span><div><b>${esc(d.name)}</b><small>${esc(p.name)} ${esc(d.line(a.n))}</small></div></div>` : ''; }).join('');
-    this.$ending.innerHTML = `<div class="crown"><span class="tok xl" style="--pc:${w.color}">${icon(w.sigil, 64)}</span><small>${why}</small><h1>${esc(w.name)}</h1>${awards ? `<div class="awards">${awards}</div>` : ''}</div>
+    this.$ending.innerHTML = `<div class="crown"><span class="tok huge" style="--pc:${w.color}">${icon(w.sigil, 64)}</span><small>${why}</small><h1>${esc(w.name)}</h1>${awards ? `<div class="awards">${awards}</div>` : ''}${held.length ? `<div class="held">${held.slice(0, 7).map(id => `<div>${stopArt(id, 'poster')}</div>`).join('')}</div>` : ''}</div>
       <ol class="standings">${s.standings.map((r, i) => { const p = getP(s, r.id); return `<li class="${r.out ? 'out' : ''}"><i>${i + 1}</i><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 22)}</span><b>${esc(p.name)}</b><span>${r.out ? 'folded' : money(r.worth)}</span></li>`; }).join('')}</ol>
       <button class="btn primary" data-act="again">Set up a new game</button>`;
   }
@@ -281,6 +373,6 @@ export function qrSvg(text) {
     const qr = window.qrcode(0, 'M'); qr.addData(text); qr.make();
     const n = qr.getModuleCount(); let d = '';
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + 2} ${r + 2}h1v1h-1z`;
-    return `<svg viewBox="0 0 ${n + 4} ${n + 4}" shape-rendering="crispEdges" role="img" aria-label="QR code to join this table"><rect width="100%" height="100%" fill="#f6efdc"/><path d="${d}" fill="#07130f"/></svg>`;
+    return `<svg viewBox="0 0 ${n + 4} ${n + 4}" shape-rendering="crispEdges" role="img" aria-label="QR code to join this table"><rect width="100%" height="100%" fill="#fbf6e9"/><path d="${d}" fill="#1d2038"/></svg>`;
   } catch (e) { return ''; }
 }

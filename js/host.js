@@ -1,25 +1,36 @@
 // The host screen owns the game. It applies intents from phones, runs rival houses and
 // auction clocks, and sends the latest state back out.
-import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js';
-import { botIntent, stewardIntent } from './bot.js';
-import { store, claudeDb } from './net.js';
-import { moveMs, RULES } from './data.js';
+import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=683a047a';
+import { botIntent, stewardIntent } from './bot.js?v=683a047a';
+import { store, claudeDb } from './net.js?v=683a047a';
+import { moveMs, RULES, speedX } from './data.js?v=683a047a';
 
-// How long each event plays on the big screen. Rivals wait for these before acting.
-export function fxTime(f) {
+// How long each event plays on the big screen at Normal speed. Rivals wait for these before acting,
+// and phones use them to know when the big screen has caught up.
+export function fxBase(f) {
   switch (f.k) {
-    case 'dice': return 1150;
-    case 'move': return f.jump ? 800 : moveMs(f.from, f.steps) + 250;
-    case 'card': return 3400;
-    case 'toll': case 'buy': return 750;
-    case 'sold': case 'nosale': return 950;
-    case 'auction': return 500;
-    case 'turn': return 450;
-    case 'mists': return 650;
-    case 'bankrupt': return 1600;
+    case 'open': return Object.keys(f.dealt || {}).length ? 9000 : 5200;
+    case 'turn': return 1000;
+    case 'dice': return 1500;
+    case 'move': return f.jump ? 1200 : moveMs(f.from, f.steps) + 350;
+    case 'land': return f.kind === 'free' ? 1700 : f.kind === 'pass' || f.kind === 'home' ? 1300 : 1600;
+    case 'card': return 5200;
+    case 'toll': case 'levy': return 2800;
+    case 'buy': return 2400;
+    case 'sold': return 2600;
+    case 'nosale': return 1800;
+    case 'auction': return 900;
+    case 'build': return 1500;
+    case 'mists': return 2000;
+    case 'stuck': case 'free': case 'gate': return 1600;
+    case 'cash': return f.why === 'stipend' ? 2200 : f.why === 'exchange' ? 1600 : 0;
+    case 'debt': return 2000;
+    case 'trade': return 2200;
+    case 'bankrupt': return 3400;
     default: return 0;
   }
 }
+export const fxTime = (f, x = 1) => Math.round(fxBase(f) * x);
 
 export class Host {
   constructor({ code, link, state, onChange }) {
@@ -68,8 +79,10 @@ export class Host {
 
   changed() {
     let add = 0;
-    for (const f of this.state.fx) if (f.n > this.lastFx) { add += fxTime(f); this.lastFx = f.n; }
+    const x = speedX(this.state);
+    for (const f of this.state.fx) if (f.n > this.lastFx) { add += fxTime(f, x); this.lastFx = f.n; }
     if (add) this.busyUntil = Math.max(this.busyUntil, Date.now()) + add;
+    if (this.state.resumedGap) { const gap = this.state.resumedGap; delete this.state.resumedGap; if (this.busyUntil > Date.now() - gap) this.busyUntil += gap; this.nextBot += gap; }
     this.setDue();
     this.persist(); this.broadcast(); this.onChange(this.state);
   }
@@ -89,12 +102,13 @@ export class Host {
   beat() { this.link.send('down', { t: 'beat', v: this.state.v }); this.persist(true); }
 
   clock() {
-    const now = Date.now(), s = this.state;
+    const now = Date.now(), s = this.state, x = speedX(s);
+    if (s.paused) return;
     if (tick(s, now)) return this.changed();
     if (s.phase !== 'playing') return;
     // A turn with nothing left to decide ends by itself.
     const t = s.turn;
-    if (t && t.stage === 'done' && !s.auction && !s.debts.length && now > this.busyUntil + 900) {
+    if (t && t.stage === 'done' && !s.auction && !s.debts.length && now > this.busyUntil + 900 * x) {
       const p = getP(s, t.p);
       if (p && !p.bot && !canImprove(s, p.id) && !s.trades.some(x => x.to === p.id)) { if (applyIntent(s, p.id, { k: 'endTurn' }, now).ok) this.changed(); return; }
     }
@@ -114,11 +128,11 @@ export class Host {
     }
     if (now < this.nextBot) return;
     const bidding = !!s.auction;
-    if (now < this.busyUntil + (bidding ? 0 : 350)) return;
+    if (now < this.busyUntil + (bidding ? 0 : 450 * x)) return;
     for (const p of s.players) {
       if (!p.bot || p.out) continue;
       const it = botIntent(s, p.id); if (!it) continue;
-      this.nextBot = now + (bidding ? 900 + Math.random() * 1100 : 600 + Math.random() * 500);
+      this.nextBot = now + (bidding ? 900 + Math.random() * 1100 : (700 + Math.random() * 600) * x);
       const res = applyIntent(s, p.id, it, now);
       if (res.ok) this.changed();
       return;

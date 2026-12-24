@@ -1,7 +1,9 @@
-// A small landmark for every stop, drawn as a flat silhouette in the stop's own colour.
-// All original. Each picture is a list of shapes on a 120 x 64 field with the ground at the bottom;
-// a shape may carry holes (windows, doors) as extra outlines inside it.
-import { STOPS } from './data.js';
+// A poster for every stop. Each one is a small flat-colour scene in its realm's own palette: a sky, a sun or
+// a lamp, a far ridge, the stop's landmark and a little foreground, the way old travel posters were printed
+// in four or five inks. All original. Landmarks are lists of shapes on a 120 x 64 field with the ground at
+// the bottom; a shape may carry holes (windows, doors) as extra outlines inside it. The scene around them is
+// 120 x 80, so every landmark gets sixteen units of sky above it.
+import { STOPS } from './data.js?v=683a047a';
 
 const R = (x, y, w, h) => `M${x} ${y}h${w}v${h}h${-w}z`;
 const RR = (x, y, w, h, r) => `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}z`;
@@ -69,8 +71,124 @@ const ART = {
   35: ['M34 44l-6-25 14 11 8-19 10 19 10-19 8 19 14-11-6 25z', R(34, 44, 52, 6.4) + C(60, 47.2, 2) + C(46, 47.2, 1.6) + C(74, 47.2, 1.6), R(24, 53.6, 72, 5.2), R(14, 58.8, 92, 5.2), 'M4 0l5.5 15L15 0z', 'M100 0l6 17 6-17z', 'M22 0l3 8 3-8z', 'M90 0l2.6 7L95 0z'],
 };
 
+
+// ---------- inks ----------
+// sky: the ground colour of the poster. band: a second sky tone. sun: the disc. far: the distant layer.
+// rim and body: the two tones of the landmark (lit edge, then mass). win: what shows through windows and
+// doors. floor: the ground. spark: small accents.
+const INK = {
+  fen:   { sky: '#f3d9a4', band: '#f8e9c8', sun: '#fff6dc', far: '#cfa56b', rim: '#c9793a', body: '#7a4420', win: '#fff1c4', floor: '#8fb8a8', spark: '#5d8f80' },
+  wood:  { sky: '#d9ebbd', band: '#eaf5d4', sun: '#fdf6c4', far: '#8ecb9c', rim: '#3fae79', body: '#176443', win: '#fdf0a8', floor: '#2b8259', spark: '#f1c644' },
+  glass: { sky: '#fbe29a', band: '#fdf0c4', sun: '#fffbe6', far: '#f2bd62', rim: '#e59b2b', body: '#8d5510', win: '#bfe9ef', floor: '#e3a53c', spark: '#59b9cc' },
+  sky:   { sky: '#b9dcf4', band: '#e4f2fb', sun: '#ffffff', far: '#8ebde4', rim: '#4a90d9', body: '#1e4f90', win: '#ffe9a6', floor: '#e4f2fb', spark: '#f5c64c' },
+  forge: { sky: '#2b1511', band: '#3d1e15', sun: '#ff9a3d', far: '#55271b', rim: '#ffb07a', body: '#ff6b3d', win: '#ffd76a', floor: '#190b08', spark: '#ffd76a' },
+  tide:  { sky: '#0c2d46', band: '#12405f', sun: '#8eeaf3', far: '#17607f', rim: '#a8f1f8', body: '#2fcfe6', win: '#f6e78f', floor: '#08202f', spark: '#8eeaf3' },
+  neon:  { sky: '#25123a', band: '#371a52', sun: '#ffd3ec', far: '#4c2273', rim: '#ffa3d4', body: '#ff4fae', win: '#ffe66d', floor: '#160a25', spark: '#ffe66d' },
+  nadir: { sky: '#15123b', band: '#201a57', sun: '#ebe2fd', far: '#2f2874', rim: '#d3c4ff', body: '#a98bff', win: '#f6c74f', floor: '#0c0a24', spark: '#ebe2fd' },
+  start: { sky: '#fde7a8', band: '#fef3cf', sun: '#fffbe8', far: '#f1c766', rim: '#e7ab2f', body: '#935f0b', win: '#fff3bf', floor: '#c18d24', spark: '#e4572e' },
+  favorA: { sky: '#fdeec2', band: '#fff8de', sun: '#fff8de', far: '#f6d98c', rim: '#f2b632', body: '#b87708', win: '#fff8de', floor: '#f6d98c', spark: '#e4572e' },
+  favorB: { sky: '#1d1b46', band: '#28255c', sun: '#28255c', far: '#332f73', rim: '#fff1c4', body: '#ffd45e', win: '#1d1b46', floor: '#151336', spark: '#ff9ccb' },
+  fateA: { sky: '#f8d7e3', band: '#fdebf1', sun: '#fdebf1', far: '#efb3c9', rim: '#e6649b', body: '#8e1d51', win: '#fff', floor: '#efb3c9', spark: '#f2b632' },
+  fateB: { sky: '#2b1031', band: '#3b1744', sun: '#3b1744', far: '#4d1f58', rim: '#ffc4df', body: '#ff7fb9', win: '#2b1031', floor: '#1d0a22', spark: '#ffd45e' },
+  levyA: { sky: '#e3e9f1', band: '#f1f4f8', sun: '#ffffff', far: '#c2cddd', rim: '#8ea2c2', body: '#43577a', win: '#ffe08a', floor: '#c2cddd', spark: '#f2b632' },
+  levyB: { sky: '#141a2f', band: '#1c2440', sun: '#d9e2f1', far: '#263055', rim: '#e3eaf5', body: '#a9b8d1', win: '#f6c74f', floor: '#0d1222', spark: '#f6c74f' },
+  dawn:  { sky: '#fbcfbd', band: '#fde2cf', sun: '#fff3cf', far: '#f0a995', rim: '#d99a35', body: '#7b4f12', win: '#fff3cf', floor: '#c9836a', spark: '#fff3cf' },
+  noon:  { sky: '#cbe6f9', band: '#e6f4fc', sun: '#fffdf0', far: '#a2cdec', rim: '#e0ad3d', body: '#8a6415', win: '#fffdf0', floor: '#8fbf8f', spark: '#f5c64c' },
+  dusk:  { sky: '#3b2352', band: '#5a2f63', sun: '#ff8f5a', far: '#2a1a3d', rim: '#f6d27a', body: '#d6a43a', win: '#ff8f5a', floor: '#1c1230', spark: '#ffd76a' },
+  midnight: { sky: '#0f1435', band: '#18204c', sun: '#f3e9c2', far: '#1f2a60', rim: '#f6d27a', body: '#d6a43a', win: '#8fa8ff', floor: '#090c22', spark: '#f3e9c2' },
+  storm: { sky: '#c9dedb', band: '#e0eeec', sun: '#f3f9f8', far: '#9fc4be', rim: '#35a698', body: '#165f57', win: '#ffe08a', floor: '#6fa89f', spark: '#f2b632' },
+  reactor: { sky: '#0d2531', band: '#143746', sun: '#b6f3e9', far: '#1b4c5c', rim: '#c2f6ee', body: '#63d9c7', win: '#fff3a6', floor: '#081a23', spark: '#fff3a6' },
+  mists: { sky: '#e3e7ee', band: '#f2f4f7', sun: '#ffffff', far: '#c3cbd8', rim: '#97a5ba', body: '#566580', win: '#fff', floor: '#c3cbd8', spark: '#fff' },
+  fogwall: { sky: '#1c2035', band: '#272c48', sun: '#3a4164', far: '#30365a', rim: '#eef2f8', body: '#bcc8dd', win: '#1c2035', floor: '#12152a', spark: '#eef2f8' },
+  exchange: { sky: '#2b2011', band: '#3d2e17', sun: '#ffd45e', far: '#4f3b1c', rim: '#ffe9a6', body: '#f5c33f', win: '#2b2011', floor: '#1b1409', spark: '#ffe9a6' },
+};
+const SPECIAL = { 0: 'start', 3: 'favorA', 20: 'favorB', 13: 'fateA', 25: 'fateB', 7: 'levyA', 34: 'levyB', 5: 'dawn', 14: 'noon', 23: 'dusk', 32: 'midnight', 11: 'storm', 29: 'reactor', 9: 'mists', 27: 'fogwall', 18: 'exchange' };
+export const inkOf = (id) => INK[SPECIAL[id] || STOPS[id].realm] || INK.start;
+// Landmarks whose gaps are sky, not windows: they are drawn without a lit backing.
+const OPEN = new Set([1, 3, 4, 6, 7, 9, 10, 13, 15, 16, 20, 22, 24, 25, 27, 28, 34, 35, 11]);
+
+// ---------- scenery ----------
+const rng = (seed) => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const f1 = (n) => Number(n.toFixed(1));
+const P = (d, fill, extra = '') => `<path d="${d}" fill="${fill}"${extra}/>`;
+// Rolling ground: a soft line across the poster, closed down to the bottom edge.
+const roll = (y, amp, r, n = 3) => { const w = 120 / n; let d = `M0 80V${f1(y + (r() - 0.5) * amp)}`; for (let i = 0; i < n; i++) d += `q${f1(w / 2)} ${f1((r() - 0.5) * amp * 2)} ${f1(w)} ${f1((r() - 0.5) * amp)}`; return d + 'V80z'; };
+// Jagged ground: peaks and cliffs.
+const crag = (y, amp, r, n = 6) => { let d = `M0 80V${f1(y)}`; for (let i = 1; i <= n; i++) d += `L${f1(i * 120 / n - 6 + r() * 12)} ${f1(y - r() * amp)}`; return d + 'L120 80z'; };
+const treeline = (y, r) => { let d = R(0, y, 120, 80 - y); for (let x = -4; x < 126; x += 7 + r() * 5) { const h = 6 + r() * 9; d += r() < 0.5 ? T(x - 4, y + 1, 8 + r() * 3, h + 4) : C(x, y - h * 0.35, 3.6 + r() * 2.6); } return d; };
+const skyline = (y, r) => { let d = R(0, y + 14, 120, 80); for (let x = -2; x < 120;) { const w = 6 + r() * 8, h = 8 + r() * 26; d += R(f1(x), f1(y + 14 - h), f1(w), f1(h + 2)); x += w + 1 + r() * 2; } return d; };
+const spikes = (r, n, maxH, fromTop = true) => { let d = ''; for (let i = 0; i < n; i++) { const x = r() * 120, w = 5 + r() * 9, h = 6 + r() * maxH; d += fromTop ? `M${f1(x - w / 2)} 0l${f1(w / 2)} ${f1(h)}l${f1(w / 2)} ${f1(-h)}z` : `M${f1(x - w / 2)} 80l${f1(w / 2)} ${f1(-h)}l${f1(w / 2)} ${f1(h)}z`; } return d; };
+const cloud = (x, y, w) => RR(x, y, w, 5, 2.5) + RR(x + w * 0.18, y - 3.4, w * 0.5, 5, 2.5) + RR(x + w * 0.5, y - 1.8, w * 0.34, 4, 2);
+const specks = (r, n, y0, y1, big = 1.1) => { let d = ''; for (let i = 0; i < n; i++) d += C(f1(r() * 120), f1(y0 + r() * (y1 - y0)), f1(0.5 + r() * big)); return d; };
+const twinkles = (r, n, y0, y1) => { let d = ''; for (let i = 0; i < n; i++) d += S(f1(r() * 120), f1(y0 + r() * (y1 - y0)), f1(1.4 + r() * 1.8), 0.6, 4); return d; };
+const burst = (cx, cy, n) => { let d = ''; for (let i = 0; i < n; i++) { const a = i * 2 * Math.PI / n, b = a + Math.PI / n; d += `M${cx} ${cy}L${f1(cx + Math.cos(a) * 150)} ${f1(cy + Math.sin(a) * 150)}L${f1(cx + Math.cos(b) * 150)} ${f1(cy + Math.sin(b) * 150)}z`; } return d; };
+const ripples = (r, y0, n) => { let d = ''; for (let i = 0; i < n; i++) d += RR(f1(r() * 104), f1(y0 + 2 + i * (78 - y0) / n), f1(8 + r() * 14), 1.1, 0.55); return d; };
+const shafts = (r) => { let d = ''; for (let i = 0; i < 3; i++) { const x = 10 + i * 38 + r() * 12, w = 9 + r() * 8; d += `M${f1(x)} 0h${f1(w)}l${f1(-14)} 80h${f1(-w - 6)}z`; } return d; };
+const kelp = (x, h) => `M${x} 80q-5 ${-h * 0.25} 0 ${-h * 0.5}t0 ${-h * 0.5}q3.4 ${h * 0.25} 0 ${h * 0.5}t0 ${h * 0.5}z`;
+const reedTuft = (x, h) => R(x, 80 - h, 1.2, h) + E(x + 0.6, 80 - h - 2.6, 1.5, 3.4) + R(x + 3.4, 80 - h * 0.72, 1.1, h * 0.72) + E(x + 4, 80 - h * 0.72 - 2.2, 1.3, 3);
+
+// What stands behind and in front of a landmark, by realm or by kind of stop.
+function scenery(id, k) {
+  const s = STOPS[id], r = rng(id * 7919 + 13), key = SPECIAL[id] || s.realm;
+  let back = P(R(0, 0, 120, 80), k.sky), front = '';
+  const sun = (x, y, rad, ring = true) => (ring ? P(C(x, y, rad + 5), k.band) : '') + P(C(x, y, rad), k.sun);
+  switch (key) {
+    case 'fen':
+      back += P(R(0, 44, 120, 36), k.band) + sun(26 + r() * 68, 43, 11) + P(crag(60, 5, r, 9), k.far) + P(R(0, 64, 120, 16), k.floor) + P(ripples(r, 64, 5), k.band);
+      front = P(reedTuft(3 + r() * 4, 20) + reedTuft(108 + r() * 4, 16), k.body); break;
+    case 'wood':
+      back += sun(24 + r() * 72, 16, 9) + P(treeline(50, r), k.far) + P(roll(72, 5, r), k.floor);
+      front = P(T(-3, 80, 9, 12) + T(4, 80, 7, 8) + T(112, 80, 9, 11), k.body); break;
+    case 'glass':
+      back += sun(22 + r() * 30, 20, 12) + P(roll(54, 12, r, 2), k.far) + P(roll(70, 8, r, 2), k.floor) + P(ripples(r, 70, 3), k.far);
+      break;
+    case 'sky':
+      back += P(R(0, 48, 120, 32), k.band) + sun(86 + r() * 22, 14, 8, false) + P(cloud(6 + r() * 20, 14 + r() * 6, 30) + cloud(60 + r() * 24, 30 + r() * 6, 26), k.band) + P(crag(66, 16, r, 5), k.far) + P(cloud(-6, 76, 50) + cloud(40, 78, 46) + cloud(84, 76, 44), k.floor);
+      break;
+    case 'forge':
+      back += P(C(60, 86, 46), k.band) + P(C(60, 88, 34), k.far) + P(spikes(r, 9, 16), k.far) + P(crag(70, 10, r, 7), k.far) + P(R(0, 74, 120, 6), k.floor) + P(RR(8 + r() * 20, 76.4, 34, 1.6, 0.8) + RR(66 + r() * 16, 77.6, 30, 1.4, 0.7), k.sun);
+      front = P(specks(r, 9, 8, 60, 0.8), k.spark); break;
+    case 'tide':
+      back += P(shafts(r), k.band) + P(roll(62, 10, r, 2), k.far) + P(R(0, 75, 120, 5), k.floor) + P(specks(r, 10, 6, 56, 1.3), k.sun, ' opacity=".55"');
+      front = P(kelp(5 + r() * 4, 26) + kelp(113 - r() * 4, 20) + kelp(11, 14), k.far); break;
+    case 'neon':
+      back += P(C(88 - r() * 56, 24, 13), k.band) + P(skyline(34, r), k.far) + P(specks(r, 26, 30, 70, 0.5), k.win, ' opacity=".7"') + P(R(0, 76, 120, 4), k.floor) + P(spikes(r, 5, 8), k.far);
+      break;
+    case 'nadir':
+      back += sun(22 + r() * 76, 20, 9) + P(twinkles(r, 9, 4, 44), k.spark) + P(spikes(r, 8, 26, false), k.far) + P(R(0, 76, 120, 4), k.floor);
+      break;
+    case 'start':
+      back += P(burst(60, 62, 14), k.band) + P(cloud(6, 14, 28) + cloud(84, 20, 26), k.sun) + P(roll(70, 5, r), k.far) + P(R(0, 77, 120, 3), k.floor); break;
+    case 'favorA': case 'favorB': case 'fateA': case 'fateB':
+      back += P(burst(60, 48, 12), k.band); break;
+    case 'levyA': case 'levyB':
+      back += P(R(0, 50, 120, 30), k.band) + P(roll(72, 3, r), k.floor) + (key === 'levyB' ? P(twinkles(r, 6, 4, 30), k.spark) : P(cloud(8, 12, 26) + cloud(70, 8, 22), k.sun)); break;
+    case 'dawn': case 'noon':
+      back += P(R(0, 46, 120, 34), k.band) + (key === 'noon' ? P(cloud(6, 16, 26) + cloud(30, 34, 20), k.sun) : '') + P(roll(66, 8, r), k.far) + P(roll(74, 3, r), k.floor); break;
+    case 'dusk': case 'midnight':
+      back += P(R(0, 50, 120, 30), k.band) + (key === 'midnight' ? P(specks(r, 16, 2, 44, 0.6), k.spark) : '') + P(roll(66, 8, r), k.far) + P(roll(74, 3, r), k.floor); break;
+    case 'storm':
+      back += P(cloud(0, 12, 44) + cloud(50, 8, 40) + cloud(86, 16, 40) + R(0, 0, 120, 8), k.far) + P(crag(70, 8, r, 6), k.floor); break;
+    case 'reactor':
+      back += P(C(60, 50, 34), k.band) + P(spikes(r, 7, 12), k.far) + P(R(0, 75, 120, 5), k.floor) + P(specks(r, 8, 8, 60, 0.9), k.spark); break;
+    case 'mists': case 'fogwall':
+      back += P(RR(-10, 20, 80, 6, 3) + RR(50, 34, 90, 7, 3.5) + RR(-20, 48, 70, 7, 3.5), k.band) + P(R(0, 76, 120, 4), k.floor); break;
+    case 'exchange':
+      back += P(burst(60, 30, 12), k.band) + P(R(0, 74, 120, 6), k.floor); break;
+    default: break;
+  }
+  return { back, front };
+}
+
+let ART_SEQ = 0;
+// The poster for a stop. It fills whatever box it is given, keeping the landmark in the middle.
 export function stopArt(id, cls = 'art') {
-  const shapes = ART[id] || [];
-  return `<svg class="${cls}" viewBox="0 0 120 64" aria-hidden="true">${shapes.map(d => `<path d="${d}"/>`).join('')}</svg>`;
+  const shapes = ART[id] || [], k = inkOf(id), { back, front } = scenery(id, k), cid = 'art' + (++ART_SEQ);
+  const d = shapes.join('');
+  const mark = `<g transform="translate(0 16)">${OPEN.has(id) ? '' : `<path d="${d}" fill="${k.win}"/>`}
+    <clipPath id="${cid}"><path d="${d}" clip-rule="evenodd"/></clipPath>
+    <path d="${d}" fill="${k.rim}" fill-rule="evenodd"/>
+    <g clip-path="url(#${cid})"><path d="${d}" fill="${k.body}" fill-rule="evenodd" transform="translate(2.2 1.1)"/></g></g>`;
+  return `<svg class="${cls}" viewBox="0 0 120 80" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${back}${mark}${front}</svg>`;
 }
 export const HAS_ART = STOPS.every(s => ART[s.id]);

@@ -1,18 +1,27 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, SIGILS, SIGIL_NAMES, PLAYER_COLORS, GATES, CARDS, GAME_NAME, HALF_N, SIDES, AWARDS, HOWTO, sideOf, twinOf, stopKind, stopColor, stopGlyph, LEVEL_NAMES, lengthBlurb } from './data.js';
-import * as E from './engine.js';
-import { fxTime } from './host.js';
-import { icon, money, esc, die, lumen } from './icons.js';
-import { stopArt } from './art.js';
+import { STOPS, RULES, REALMS, REALM_STOPS, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, stopColor, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX } from './data.js?v=683a047a';
+import * as E from './engine.js?v=683a047a';
+import { fxTime } from './host.js?v=683a047a';
+import { icon, money, esc, die, lumen } from './icons.js?v=683a047a';
+import { stopArt } from './art.js?v=683a047a';
+import { howStrip } from './howto.js?v=683a047a';
+import { eventCard, cardHtml } from './cards.js?v=683a047a';
 
-const TABS = [['play', 'Play', 'dice'], ['deeds', 'Holdings', 'deed'], ['trade', 'Trade', 'swap'], ['table', 'Table', 'table']];
+const TABS = [['play', 'Play', 'dice'], ['deeds', 'Holdings', 'deed'], ['trade', 'Trade', 'swap'], ['table', 'Table', 'table'], ['rules', 'Rules', 'book']];
+
+// The rulebook as markup, used on the Rules tab and in the lobby.
+export const rulesHtml = () => RULEBOOK.map(sec => `<section class="rule"><h4>${esc(sec.title)}</h4><ul>${sec.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul></section>`).join('');
+// The same rules for a phone: the eight pictures, then each section of the full text behind a tap.
+export const rulesFolded = () => howStrip('grid') + '<h3>The full rules in words</h3>' + RULEBOOK.map(sec => `<details class="ruletext"><summary>${esc(sec.title)}</summary><div class="rule"><ul>${sec.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div></details>`).join('');
+// Which events earn a card on the phone of a house they touch.
+const MINE = new Set(['buy', 'sold', 'toll', 'levy', 'card', 'mists', 'stuck', 'free', 'build', 'bankrupt', 'trade', 'gate']);
 
 export class Phone {
   // io: { local, code, me() -> pid|null, send(intent, asPid?) -> Promise<{ok, err}>, leave(), status() }
   constructor(root, io) {
     this.root = root; this.io = io; this.state = null; this.tab = 'play'; this.as = null; this.sheet = null;
-    this.draft = null; this.lastFx = 0; this.busyUntil = 0; this.form = { name: '', sigil: null }; this.screen = '';
+    this.draft = null; this.lastFx = 0; this.busyUntil = 0; this.form = { name: '', sigil: null, color: null }; this.screen = ''; this.editing = false;
     root.innerHTML = `<div class="pad"><div class="pad-body"></div><nav class="tabs" hidden></nav><div class="sheet" hidden></div><div class="toasts"></div></div>`;
     this.$body = root.querySelector('.pad-body'); this.$tabs = root.querySelector('.tabs'); this.$sheet = root.querySelector('.sheet'); this.$toasts = root.querySelector('.toasts');
     root.addEventListener('click', (e) => this.click(e));
@@ -59,9 +68,15 @@ export class Phone {
     if (fresh.length) {
       this.lastFx = fresh[fresh.length - 1].n;
       if (prev && state.phase === 'playing') {
-        const t = fresh.reduce((a, f) => a + fxTime(f), 0);
-        if (t) { this.busyUntil = Math.max(Date.now(), this.busyUntil) + Math.min(t, 5200); clearTimeout(this.wake); this.wake = setTimeout(() => this.render(), this.busyUntil - Date.now() + 30); }
-        const card = fresh.filter(f => f.k === 'card').pop(); if (card) this.lastCard = card;
+        const x = speedX(state), t = fresh.reduce((a, f) => a + fxTime(f, x), 0);
+        if (t) { this.busyUntil = Math.max(Date.now(), this.busyUntil) + Math.min(t, 12000 * x); clearTimeout(this.wake); this.wake = setTimeout(() => this.render(), this.busyUntil - Date.now() + 30); }
+        // The last thing that happened to each house on this device, kept to show as a card once the big screen has played it.
+        this.events = this.events || {};
+        for (const f of fresh) {
+          const who = f.k === 'trade' ? [f.a, f.b] : f.k === 'toll' ? [f.p, f.to] : f.k === 'cash' ? (f.why === 'stipend' ? [f.p] : []) : MINE.has(f.k) ? [f.p] : [];
+          for (const id of who) if (id) this.events[id] = f;
+          if (f.k === 'turn') delete this.events[f.p];
+        }
       }
     }
     if (this.io.local && state.phase === 'playing') {
@@ -85,13 +100,13 @@ export class Phone {
     // The turn clock: say so when this player's steward is about to move for them.
     const notes = this.root.querySelectorAll('.due');
     if (notes.length) {
-      const me = this.actor(), waited = s.phase === 'playing' && s.due && me && !s.auction && E.waitingOn(s).includes(me.id) && Date.now() >= this.busyUntil;
+      const me = this.actor(), waited = s.phase === 'playing' && !s.paused && s.due && me && !s.auction && E.waitingOn(s).includes(me.id) && Date.now() >= this.busyUntil;
       const left = waited ? Math.ceil((s.due - Date.now()) / 1000) : null;
       const text = left != null && left <= 20 ? (left > 0 ? `Your steward makes this move in ${left} s` : 'Your steward is making this move') : '';
       notes.forEach((el) => { if (el.textContent !== text) { el.textContent = text; el.hidden = !text; } });
       if (text && left <= 15 && this.dueCued !== s.due && !this.io.local) { this.dueCued = s.due; this.cue(); }
     }
-    if (!s.auction) return;
+    if (!s.auction || s.paused) return;
     const left = Math.max(0, s.auction.ends - Date.now()), full = s.auction.high ? RULES.auctionBidMs : RULES.auctionOpenMs;
     this.root.querySelectorAll('.clock i').forEach(bar => { bar.style.width = Math.min(100, left / full * 100) + '%'; bar.parentElement.classList.toggle('late', left < 3000); });
   }
@@ -99,11 +114,14 @@ export class Phone {
   // ---------- events ----------
   join() {
     const name = (this.root.querySelector('#house-name') || {}).value || this.form.name;
-    const taken = new Set(this.state.players.map(p => p.sigil));
-    const sigil = this.form.sigil && !taken.has(this.form.sigil) ? this.form.sigil : SIGILS.find(x => !taken.has(x));
     if (!E.cleanName(name)) return this.toast('Give your house a name.');
+    if (this.editing) { // a seated player changing their own name, sigil or colour in the lobby
+      const { sigil, color } = this.picks(this.io.me());
+      return this.send({ k: 'profile', name, sigil, color }).then((r) => { if (r && r.ok) { this.editing = false; this.form = { name: '', sigil: null, color: null }; this.screen = ''; this.render(); } });
+    }
+    const { sigil, color } = this.picks(null);
     const id = this.io.local ? 'local-' + Date.now().toString(36) + Math.floor(Math.random() * 99) : undefined;
-    this.send({ k: 'join', name, sigil }, id).then((r) => { if (r && r.ok) { this.form = { name: '', sigil: null }; this.screen = ''; this.render(); } });
+    this.send({ k: 'join', name, sigil, color }, id).then((r) => { if (r && r.ok) { this.form = { name: '', sigil: null, color: null }; this.screen = ''; this.render(); } });
   }
 
   click(e) {
@@ -115,6 +133,10 @@ export class Phone {
       case 'tab': this.tab = d.tab; this.sheet = null; return this.render();
       case 'as': this.as = d.id; this.draft = null; return this.render();
       case 'sigil': this.form.sigil = d.sigil; this.form.name = (this.root.querySelector('#house-name') || {}).value || this.form.name; this.screen = ''; return this.render();
+      case 'color': this.form.color = d.color; this.form.name = (this.root.querySelector('#house-name') || {}).value || this.form.name; this.screen = ''; return this.render();
+      case 'edit': this.editing = true; this.form = { name: me ? me.name : '', sigil: me ? me.sigil : null, color: me ? me.color : null }; this.screen = ''; return this.render();
+      case 'editDone': this.editing = false; this.form = { name: '', sigil: null, color: null }; this.screen = ''; return this.render();
+      case 'rulesOpen': this.sheet = { rules: true }; return this.renderSheet();
       case 'join': return this.join();
       case 'claim': return this.send({ k: 'claim', id: d.id });
       case 'leave': return this.io.leave();
@@ -128,6 +150,8 @@ export class Phone {
       case 'auto': return this.send({ k: 'auto', id: d.id, on: d.on === '1' }, this.capId() || mine);
       case 'roll': case 'bail': case 'lantern': case 'buy': case 'decline': case 'stay': case 'endTurn': case 'raise': case 'pass':
         return this.send({ k: a }, d.as || mine);
+      case 'speed': return this.send({ k: 'speed', v: d.v }, this.capId());
+      case 'pause': return this.send({ k: 'pause', on: d.on === '1' }, mine || this.capId());
       case 'bankrupt': if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again to confirm'; return; } return this.send({ k: 'bankrupt' }, mine);
       case 'bid': return this.send({ k: 'bid', amt: Number(d.amt) }, d.as || mine);
       case 'gate': return this.send({ k: 'gate', to: Number(d.to) }, mine);
@@ -152,10 +176,13 @@ export class Phone {
     if (!s) return this.once('wait', () => this.viewConnecting());
     const me = this.actor();
     this.root.dataset.phase = s.phase;
+    this.root.querySelector('.pad').classList.toggle('night', !!me && s.phase === 'playing' && sideOf(me.pos) === 'below');
     if (s.phase === 'lobby') {
       this.$tabs.hidden = true;
-      if (!this.io.local && !me) { const key = 'join:' + s.players.map(p => p.sigil).join(',') + ':' + this.form.sigil; return this.once(key, () => this.viewJoin()); }
-      if (this.io.local) { const key = 'lobbyL:' + s.v + ':' + this.form.sigil; return this.once(key, () => this.viewLobby(me)); }
+      const taken = s.players.map(p => p.sigil + p.color).join(',') + ':' + this.form.sigil + this.form.color;
+      if (!this.io.local && !me) return this.once('join:' + taken, () => this.viewJoin());
+      if (!this.io.local && this.editing) return this.once('edit:' + taken, () => this.viewEdit(me));
+      if (this.io.local) return this.once('lobbyL:' + s.v + ':' + this.form.sigil + this.form.color, () => this.viewLobby(me));
       this.screen = ''; return this.put(this.viewLobby(me));
     }
     this.screen = '';
@@ -164,7 +191,7 @@ export class Phone {
     this.$tabs.hidden = false;
     const offers = s.trades.filter(t => t.to === me.id).length, owe = E.hasDebt(s, me.id);
     this.$tabs.innerHTML = TABS.map(([k, label, ic]) => `<button class="${this.tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${icon(ic, 22)}<span>${label}</span>${(k === 'trade' && offers) || (k === 'deeds' && owe) ? '<i class="dot"></i>' : ''}</button>`).join('');
-    const body = this.tab === 'deeds' ? this.viewDeeds(me) : this.tab === 'trade' ? this.viewTrade(me) : this.tab === 'table' ? this.viewTable(me) : this.viewPlay(me);
+    const body = this.tab === 'deeds' ? this.viewDeeds(me) : this.tab === 'trade' ? this.viewTrade(me) : this.tab === 'table' ? this.viewTable(me) : this.tab === 'rules' ? this.viewRules() : this.viewPlay(me);
     this.put(this.header(me) + body);
     this.renderSheet(); this.tick();
   }
@@ -176,16 +203,30 @@ export class Phone {
     return `<div class="center-msg"><div class="spinner"></div><h2>Looking for table ${esc(this.io.code)}</h2><p>Keep the big screen open on the table.</p><button class="btn ghost" data-act="leave">Back</button></div>`;
   }
 
-  sigilPicker() {
-    const taken = new Set(this.state.players.map(p => p.sigil));
-    const cur = this.form.sigil && !taken.has(this.form.sigil) ? this.form.sigil : SIGILS.find(x => !taken.has(x));
-    return `<div class="sigils">${SIGILS.map((g, i) => `<button type="button" class="sig ${g === cur ? 'on' : ''}" style="--pc:${PLAYER_COLORS[i]}" data-act="sigil" data-sigil="${g}" ${taken.has(g) ? 'disabled' : ''} aria-label="${SIGIL_NAMES[g]}">${icon(g, 30)}</button>`).join('')}</div>`;
+  // The sigil and colour this form would use, skipping any that another house has taken.
+  picks(except) {
+    const others = this.state.players.filter(p => p.id !== except);
+    const takenS = new Set(others.map(p => p.sigil)), takenC = new Set(others.map(p => p.color));
+    const sigil = this.form.sigil && !takenS.has(this.form.sigil) ? this.form.sigil : SIGILS.find(x => !takenS.has(x));
+    const color = this.form.color && !takenC.has(this.form.color) ? this.form.color : PLAYER_COLORS.find(x => !takenC.has(x));
+    return { takenS, takenC, sigil, color };
   }
-  joinForm(label) {
+  sigilPicker(except) {
+    const { takenS, takenC, sigil, color } = this.picks(except);
+    return `<label>Choose a sigil</label><div class="sigils" style="--pc:${color}">${SIGILS.map(g => `<button type="button" class="sig ${g === sigil ? 'on' : ''}" data-act="sigil" data-sigil="${g}" ${takenS.has(g) ? 'disabled' : ''} aria-label="${SIGIL_NAMES[g]}">${icon(g, 26)}</button>`).join('')}</div>
+      <label>Choose a colour</label><div class="swatches">${PLAYER_COLORS.map((c, i) => `<button type="button" class="swatch ${c === color ? 'on' : ''}" style="--pc:${c}" data-act="color" data-color="${c}" ${takenC.has(c) ? 'disabled' : ''} aria-label="${COLOR_NAMES[i]}"></button>`).join('')}</div>`;
+  }
+  joinForm(label, except = null) {
     return `<form class="joinform"><label for="house-name">Name your house</label>
       <input id="house-name" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="House name" enterkeyhint="done">
-      <label>Choose a sigil</label>${this.sigilPicker()}
+      ${this.sigilPicker(except)}
       <button class="btn primary big" type="submit">${label}</button></form>`;
+  }
+  viewEdit(me) {
+    return `<div class="brand"><small>Table ${esc(this.state.code)}</small><h1>Your house</h1></div>${this.joinForm('Save', me.id)}<button class="btn link" data-act="editDone">Cancel</button>`;
+  }
+  viewRules() {
+    return `<p class="tableline">${esc(tableLine(this.state))}</p>${rulesFolded()}`;
   }
   viewJoin() {
     const s = this.state;
@@ -200,6 +241,7 @@ export class Phone {
     const s = this.state, cap = this.isCaptain(), L = RULES.lengths;
     const controls = cap ? `<h3>Game length</h3><div class="opts">${Object.entries(L).map(([k, v]) => `<button class="opt ${s.length === k ? 'on' : ''}" data-act="length" data-v="${k}"><b>${v.label}</b><small>${esc(lengthBlurb(k, s.players.length))}</small></button>`).join('')}</div>
       <h3>Turn timer</h3><div class="segs">${Object.entries(RULES.paces).map(([k, v]) => `<button class="seg ${(s.pace || 'steady') === k ? 'on' : ''}" data-act="pace" data-v="${k}">${v.label}</button>`).join('')}</div><p class="hint">When the timer runs out, that player's steward makes a sensible move for them.</p>
+      <h3>Speed of the big screen</h3><div class="segs">${this.speedSegs()}</div>
       <div class="row"><button class="btn ghost" data-act="addRival" ${s.players.length >= RULES.maxPlayers ? 'disabled' : ''}>Add a rival house</button></div>
       <button class="btn primary big" data-act="start" ${s.players.length < RULES.minPlayers ? 'disabled' : ''}>Start the game</button>${s.players.length < RULES.minPlayers ? `<p class="hint need">Seat at least three houses to begin: ${RULES.minPlayers - s.players.length} more to go. Rival houses count.</p>` : ''}`
       : `<p class="hint">Waiting for ${esc((E.getP(s, s.captain) || {}).name || 'the captain')} to start the game.</p>`;
@@ -210,10 +252,19 @@ export class Phone {
         ${controls}<button class="btn link" data-act="leave">Back to the start</button>`;
     }
     return `<div class="brand"><small>Table ${esc(s.code)}</small><h1>${esc(GAME_NAME)}</h1></div>
-      <div class="youare"><span class="tok lg" style="--pc:${me.color}">${icon(me.sigil, 34)}</span><div><small>You are seated as</small><b>${esc(me.name)}</b></div></div>
+      <div class="youare"><span class="tok lg" style="--pc:${me.color}">${icon(me.sigil, 34)}</span><div><small>You are seated as</small><b>${esc(me.name)}</b></div><button class="btn ghost sm" data-act="edit">Change</button></div>
       <h3>Houses at the table</h3>${this.seatList(cap)}${controls}
-      <h3>How to play</h3><ul class="howlist">${HOWTO.map(([ic, text]) => `<li>${icon(ic, 20)}<span>${esc(text)}</span></li>`).join('')}</ul>
+      <h3>How to play</h3><p class="tableline">${esc(tableLine(s))}</p>${howStrip('grid')}
+      <button class="btn ghost big" data-act="rulesOpen">${icon('book', 20)} The full rules in words</button>
       <button class="btn link" data-act="leaveSeat">Leave this table</button>`;
+  }
+  speedSegs() { const s = this.state; return Object.entries(RULES.speeds).map(([k, v]) => `<button class="seg ${(s.speed || 'normal') === k ? 'on' : ''}" data-act="speed" data-v="${k}">${v.label}</button>`).join(''); }
+  // The card for the last thing that happened to this house, told from its own side of the table.
+  myCard(me) {
+    const f = this.events && this.events[me.id]; if (!f || f.n < this.state.seq - 40) return '';
+    const c = eventCard(this.state, f, { pos: (id) => (E.getP(this.state, id) || {}).pos }); if (!c) return '';
+    if (f.k === 'toll' && f.to === me.id) { c.tone = 'good'; c.label = 'Toll collected'; c.amt = '+' + f.amt; }
+    return cardHtml(c, 'tall');
   }
   viewSpectator() {
     const s = this.state, seats = s.players.filter(p => !String(p.id).startsWith('bot-') && !p.out);
@@ -249,13 +300,22 @@ export class Phone {
     if (st.type === 'hold') rows = `<table class="tolls">${st.rent.map((r, i) => `<tr class="${o && !o.m && o.lv === i ? 'cur' : ''}"><td>${i === 0 ? 'Toll' : LEVEL_NAMES[i]}</td><td>${i === 0 && o && !o.m && o.lv === 0 && E.ownsRealm(s, o.o, st.realm) ? r * 2 + ' (whole realm)' : r}</td></tr>`).join('')}</table><p class="fine">Whole realm doubles the bare toll. Each building costs ${E.buildCost(st)}.</p>`;
     else if (st.type === 'gate') rows = `<table class="tolls">${RULES.gateRent.map((r, i) => `<tr><td>${i + 1} ${i ? 'Waygates' : 'Waygate'} held</td><td>${r}</td></tr>`).join('')}</table><p class="fine">Land on your own Waygate and you may step through to another one you hold.</p>`;
     else if (st.type === 'works') rows = `<table class="tolls"><tr><td>1 Works held</td><td>${RULES.worksMult[0]} × the roll</td></tr><tr><td>Both held</td><td>${RULES.worksMult[1]} × the roll</td></tr></table>`;
+    const meNow = this.actor(); let land = '';
+    if (meNow && s.phase === 'playing') {
+      if (st.type === 'levy') land = `Land here now and you pay ${E.levyFor(s, meNow.id, id)}.`;
+      else if (st.price && !o) land = `Land here and you may claim it for ${st.price}, or send it to auction.`;
+      else if (o && o.o === meNow.id) land = o.m ? 'Yours, and mortgaged: it charges no toll.' : `Yours. Others pay ${st.type === 'works' ? E.rentFor(s, id, 1) + ' x their roll' : E.rentFor(s, id)} (${E.tollWhy(s, id)}).`;
+      else if (o && o.m) land = 'Mortgaged, so landing here costs nothing.';
+      else if (o) { const half = E.shielded(s, meNow.id, id), full = st.type === 'works' ? null : E.rentFor(s, id); land = st.type === 'works' ? `Land here and you pay ${E.rentFor(s, id, 1)} x your roll${half ? ', halved because you hold its twin' : ''}.` : `Land here and you pay ${half ? `${Math.ceil(full * RULES.shield)} (${full} halved, because you hold its twin)` : `${full} (${E.tollWhy(s, id)})`}.`; }
+      if (land) rows = `<p class="landline">${esc(land)}</p>` + extra + rows;
+    } else rows = extra + rows;
     const tw = twinOf(id), twin = STOPS[tw], where = sideOf(tw) === 'above' ? 'above' : 'beneath';
     if (st.price && twin.price) {
       const me = this.actor(), mine = me && s.owned[tw] && s.owned[tw].o === me.id && !s.owned[tw].m, theirs = me && o && o.o === me.id;
       rows += `<p class="fine twin">${icon('swap', 15)}<span>Twin: <b>${esc(twin.name)}</b>, directly ${where}. ${mine && !theirs ? 'You hold it, so you pay half toll here.' : theirs ? `Holding this stop, you pay half toll at ${esc(twin.name)}.` : 'Whoever holds the twin pays half toll here.'}</span></p>`;
     }
-    return `<div class="stopcard" style="--c:${stopColor(st)}"><div class="banner ${sideOf(id)}">${stopArt(id)}</div><div class="top"><span class="glyph">${icon(stopGlyph(st), 26)}</span><div><span class="chip">${esc(stopKind(st))}</span><span class="side ${sideOf(id)}">${icon(SIDES[sideOf(id)].glyph, 14)}${SIDES[sideOf(id)].name}</span><b>${esc(st.name)}</b></div>${st.price ? `<span class="price">${money(st.price)}</span>` : ''}</div>
-      <p class="note">${esc(st.note || '')}</p>${owner ? `<p class="owner"><span class="tok sm" style="--pc:${owner.color}">${icon(owner.sigil, 14)}</span>Held by ${esc(owner.name)}${o.m ? ', mortgaged' : ''}</p>` : ''}${rows}${extra}</div>`;
+    return `<div class="stopcard" style="--c:${stopColor(st)}"><div class="banner ${sideOf(id)}">${stopArt(id, 'poster')}</div><div class="top"><span class="glyph">${icon(stopGlyph(st), 26)}</span><div><span class="chip">${esc(stopKind(st))}</span><span class="side ${sideOf(id)}">${icon(SIDES[sideOf(id)].glyph, 14)}${SIDES[sideOf(id)].name}</span><b>${esc(st.name)}</b></div>${st.price ? `<span class="price">${money(st.price)}</span>` : ''}</div>
+      <p class="note">${esc(st.note || '')}</p>${owner ? `<p class="owner"><span class="tok sm" style="--pc:${owner.color}">${icon(owner.sigil, 14)}</span>Held by ${esc(owner.name)}${o.m ? ', mortgaged' : ''}</p>` : ''}${rows}</div>`;
   }
 
   offerCard(tr, me) {
@@ -278,7 +338,7 @@ export class Phone {
       }
       return `<div class="bidder">${who.length > 1 ? `<h4><span class="tok sm" style="--pc:${p.color}">${icon(p.sigil, 14)}</span>${esc(p.name)} <small>${money(p.cash)}</small></h4>` : ''}${body}</div>`;
     }).join('');
-    return `<div class="card auction" style="--c:${stopColor(st)}"><small class="eyebrow">Auction</small><h2>${esc(st.name)}</h2><p class="muted">${esc(stopKind(st))} · list price ${st.price}</p>
+    return `<div class="card auction" style="--c:${stopColor(st)}"><div class="lotpic">${stopArt(st.id, 'poster')}</div><small class="eyebrow">Auction</small><h2>${esc(st.name)}</h2><p class="muted">${esc(stopKind(st))} · list price ${st.price}</p>
       <div class="high"><span class="amt">${a.high ? money(a.bid) : 'No bids yet'}</span><span>${hi ? `led by ${esc(hi.name)}` : `opening bid ${RULES.minBid}`}</span></div>
       <div class="clock"><i></i></div>${rows}<button class="btn link" data-act="stop" data-stop="${st.id}">See the tolls</button></div>`;
   }
@@ -287,6 +347,8 @@ export class Phone {
     const s = this.state, t = s.turn, cur = E.getP(s, t.p), mine = t.p === me.id, out = [];
     for (const tr of s.trades.filter(x => x.to === me.id)) out.push(this.offerCard(tr, me));
     const moving = Date.now() < this.busyUntil;
+    if (s.paused) out.push(`<div class="card paused"><h2>Paused</h2><p class="muted">${s.pausedBy && E.getP(s, s.pausedBy) ? esc(E.getP(s, s.pausedBy).name) + ' paused the game.' : 'The game is paused at the big screen.'} Clocks are stopped.</p><button class="btn big" data-act="pause" data-on="0">Resume the game</button></div>`);
+    else if (!moving) { const mineNow = this.myCard(me); if (mineNow) out.push(mineNow); }
 
     if (E.hasDebt(s, me.id)) {
       const owe = E.totalDebt(s, me.id), can = E.liquidationValue(s, me.id), d = s.debts.find(x => x.from === me.id);
@@ -312,7 +374,7 @@ export class Phone {
       } else if (t.stage === 'done') {
         const canBuild = E.stopsOf(s, me.id).some(id => !E.whyNotBuild(s, me.id, id));
         const idle = !E.canImprove(s, me.id) && !s.trades.some(x => x.to === me.id); // the host ends this turn by itself
-        out.push(`<div class="card act"><small class="eyebrow">Your turn</small>${this.lastCard && this.lastCard.p === me.id && this.lastCard.n > s.seq - 12 ? `<p class="drawn">${esc(CARDS[this.lastCard.deck][this.lastCard.i].text)}</p>` : ''}${idle ? '<p class="muted">Nothing left to decide, so your turn ends by itself.</p><button class="btn ghost" data-act="endTurn">End it now</button>' : `<button class="btn primary big" data-act="endTurn">End your turn</button>${canBuild ? '<button class="btn ghost big" data-act="tab" data-tab="deeds">Build first</button>' : ''}<p class="hint due" hidden></p>`}</div>`);
+        out.push(`<div class="card act"><small class="eyebrow">Your turn</small>${idle ? '<p class="muted">Nothing left to decide, so your turn ends by itself.</p><button class="btn ghost" data-act="endTurn">End it now</button>' : `<button class="btn primary big" data-act="endTurn">End your turn</button>${canBuild ? '<button class="btn ghost big" data-act="tab" data-tab="deeds">Build first</button>' : ''}<p class="hint due" hidden></p>`}</div>`);
       } else if (t.stage === 'debt') {
         out.push(`<div class="card wait"><p>Waiting for ${esc(s.debts.map(x => E.getP(s, x.from).name).join(', '))} to raise funds.</p></div>`);
       }
@@ -371,14 +433,17 @@ export class Phone {
     const s = this.state, here = {};
     for (const p of s.players) if (!p.out) (here[p.pos] ||= []).push(p);
     const houses = s.players.map(p => `<li class="${p.out ? 'out' : ''}"><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 20)}</span><b>${esc(p.name)}</b><small>${p.out ? 'folded' : `${E.stopsOf(s, p.id).length} stops · worth ${E.netWorth(s, p.id)}`}${p.bot && !p.out ? ' · rival' : ''}</small><span>${p.out ? '' : money(p.cash)}</span>${this.isCaptain() && !p.out && !String(p.id).startsWith('bot-') && p.id !== me.id ? `<button class="btn sm ghost" data-act="auto" data-id="${esc(p.id)}" data-on="${p.bot ? '0' : '1'}">${p.bot ? 'Hand back' : 'Autopilot'}</button>` : ''}</li>`).join('');
-    const road = STOPS.map(st => { const o = s.owned[st.id], owner = o ? E.getP(s, o.o) : null; const side = sideOf(st.id), head = st.id % HALF_N === 0 ? `<h4 class="lane ${side}">${icon(SIDES[side].glyph, 18)}${SIDES[side].name}<small>${SIDES[side].lap}</small></h4>` : ''; return `${head}<button class="roadstop" data-act="stop" data-stop="${st.id}" style="--c:${stopColor(st)}"><span class="glyph">${icon(stopGlyph(st), 16)}</span><b>${esc(st.name)}</b>${(here[st.id] || []).map(p => `<span class="tok sm" style="--pc:${p.color}">${icon(p.sigil, 12)}</span>`).join('')}<span class="own">${owner ? `<span class="tok sm sq" style="--pc:${owner.color}">${icon(owner.sigil, 12)}</span>${o.m ? 'mort.' : o.lv >= 5 ? 'citadel' : o.lv ? '◆'.repeat(o.lv) : ''}` : st.price ? st.price : ''}</span></button>`; }).join('');
-    return `<h3>Houses</h3><ul class="seatlist wide">${houses}</ul><h3>The road</h3><div class="road">${road}</div>
+    const cell = (st) => { const o = s.owned[st.id], owner = o ? E.getP(s, o.o) : null; return `<button class="pstop ${sideOf(st.id)} ${st.id === me.pos ? 'me' : ''}" data-act="stop" data-stop="${st.id}" style="--c:${stopColor(st)}"><i class="bandmark">${icon(stopGlyph(st), 14)}</i><b>${esc(st.name)}</b><span class="own">${(here[st.id] || []).map(p => `<span class="tok sm" style="--pc:${p.color}">${icon(p.sigil, 12)}</span>`).join('')}${owner ? `<span class="tok sm sq" style="--pc:${owner.color}">${icon(owner.sigil, 12)}</span>` : ''}</span></button>`; };
+    const road = `<h4 class="lane above">${icon(SIDES.above.glyph, 18)}${SIDES.above.name}</h4><h4 class="lane below">${icon(SIDES.below.glyph, 18)}${SIDES.below.name}</h4>` + STOPS.slice(0, HALF_N).map(st => cell(st) + cell(STOPS[twinOf(st.id)])).join('');
+    const ctl = `<div class="tablectl">${this.isCaptain() ? `<div class="segs"><span>Speed</span>${this.speedSegs()}</div>` : `<p class="hint">Speed of the big screen: ${RULES.speeds[s.speed || 'normal'].label}. The captain can change it.</p>`}<button class="btn ${s.paused ? 'primary' : ''}" data-act="pause" data-on="${s.paused ? '0' : '1'}">${s.paused ? 'Resume the game' : 'Pause the game'}</button></div>`;
+    return `${ctl}<h3>Houses</h3><ul class="seatlist wide">${houses}</ul><h3>The road</h3><p class="hint">Each row is a pair of twins. Play runs down the left column, through the twist, then down the right. Round tokens are houses standing there; a square one holds the stop.</p><div class="pairs">${road}</div>
       <div class="row end"><button class="btn link" data-act="auto" data-id="${esc(me.id)}" data-on="${me.bot ? '0' : '1'}">${me.bot ? 'Take back control' : 'Let a rival AI play for me'}</button><button class="btn link" data-act="leave">Leave the table</button></div>`;
   }
 
   renderSheet() {
     if (!this.sheet || !this.state) { this.$sheet.hidden = true; this.$sheet.innerHTML = ''; return; }
     this.$sheet.hidden = false;
-    this.$sheet.innerHTML = `<div class="sheet-back" data-act="closeSheet"></div><div class="sheet-body">${this.stopCard(this.sheet.stop)}<button class="btn ghost big" data-act="closeSheet">Close</button></div>`;
+    const inner = this.sheet.rules ? `<p class="tableline">${esc(tableLine(this.state))}</p><div class="rulebook">${rulesHtml()}</div>` : this.stopCard(this.sheet.stop);
+    this.$sheet.innerHTML = `<div class="sheet-back" data-act="closeSheet"></div><div class="sheet-body">${inner}<button class="btn ghost big" data-act="closeSheet">Close</button></div>`;
   }
 }

@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, roundsFor, twinOf } from './data.js';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText } from './data.js?v=683a047a';
 export { roundsFor };
 
 let NOW = 0;
@@ -28,14 +28,14 @@ export function createGame(code, seed) {
     v: 1, code, phase: 'lobby', length: 'standard', pace: 'steady', maxRounds: 0, round: 0, captain: null,
     players: [], owned: {}, turn: null, auction: null, trades: [], debts: [],
     decks: { fate: [], favor: [] }, log: [], fx: [], seq: 0, tradeSeq: 0,
-    acks: {}, seed, bank: 0, standings: null, endWhy: null, awards: null, due: 0,
+    acks: {}, seed, bank: 0, standings: null, endWhy: null, awards: null, due: 0, speed: 'normal', paused: false, pausedAt: 0,
   };
 }
 
 // What travels to phones: everything except the hidden decks and the seed.
 export function publicState(state) {
   const { decks, seed, ...rest } = state;
-  return { ...rest, log: state.log.slice(-14), fx: state.fx.slice(-12) };
+  return { ...rest, log: state.log.slice(-14), fx: state.fx.slice(-16) };
 }
 
 export const getP = (state, id) => state.players.find(p => p.id === id);
@@ -48,7 +48,7 @@ function say(state, text, kind = 'info', p = null) {
 }
 function fx(state, o) {
   state.fx.push({ n: ++state.seq, ...o });
-  if (state.fx.length > 30) state.fx.splice(0, state.fx.length - 30);
+  if (state.fx.length > 40) state.fx.splice(0, state.fx.length - 40);
 }
 
 export function cleanName(s) {
@@ -104,6 +104,14 @@ export function liquidationValue(state, pid) {
 // The twin shield: hold a stop, unmortgaged, and you pay half toll on the stop directly above or beneath it.
 export function shielded(state, pid, id) { const o = state.owned[twinOf(id)]; return !!(o && o.o === pid && !o.m); }
 export function tollFor(state, pid, id, roll) { const full = rentFor(state, id, roll); return shielded(state, pid, id) ? Math.ceil(full * RULES.shield) : full; }
+// In a few words, why a stop's toll is what it is. Shown wherever a toll is charged or quoted.
+export function tollWhy(state, id, roll) {
+  const s = STOPS[id], o = state.owned[id]; if (!o) return '';
+  if (s.type === 'gate') { const n = GATES.filter(g => state.owned[g] && state.owned[g].o === o.o).length; return `${n} ${n === 1 ? 'Waygate' : 'Waygates'} held`; }
+  if (s.type === 'works') { const n = WORKS.filter(g => state.owned[g] && state.owned[g].o === o.o).length; return `${RULES.worksMult[n - 1]} x the roll${roll ? ' of ' + roll : ''}`; }
+  if (o.lv > 0) return LEVEL_NAMES[o.lv].toLowerCase();
+  return ownsRealm(state, o.o, s.realm) ? 'whole realm, so doubled' : 'no buildings';
+}
 // A levy takes a share of everything the house is worth, so the richest house pays the most.
 export function levyFor(state, pid, id) { const s = STOPS[id]; return Math.max(s.min, Math.round(netWorth(state, pid) * s.rate / 5) * 5); }
 // Extra stipend for the houses at the bottom of the table. Ranked by how many houses are worth strictly more.
@@ -172,10 +180,10 @@ export function waitingOn(state) {
 }
 
 // ---------- money ----------
-function gain(state, p, amt, why) {
+function gain(state, p, amt, why, more) {
   if (amt <= 0) return;
   p.cash += amt; state.bank -= amt;
-  fx(state, { k: 'cash', p: p.id, amt, why });
+  fx(state, { k: 'cash', p: p.id, amt, why, ...more });
 }
 function transfer(state, p, to, amt, why) {
   p.cash -= amt;
@@ -218,7 +226,7 @@ function advance(state, p, steps) {
     const base = stipendNow(state), bonus = underdogBonus(state, p.id), extra = Math.round(bonus * base / RULES.stipend / 5) * 5;
     if (p.st) p.st.laps++;
     if (base > 0) {
-      gain(state, p, base + extra, 'stipend');
+      gain(state, p, base + extra, 'stipend', { extra, small: bonus === RULES.underdog.last });
       say(state, `${p.name} takes the twist back up to the Above and collects ${base}${extra ? `, plus ${extra} as ${bonus === RULES.underdog.last ? 'the smallest house' : 'one of the smaller houses'}` : ''}.`, 'good', p.id);
     } else say(state, `${p.name} takes the twist back up to the Above. The stipend has run dry.`, 'info', p.id);
   }
@@ -228,19 +236,19 @@ function jump(state, p, pos) {
   const from = p.pos; p.pos = pos;
   fx(state, { k: 'move', p: p.id, from, to: pos, jump: true });
 }
-function toMists(state, p) {
+function toMists(state, p, why = 'card') {
   if (p.st) p.st.mists++;
   jump(state, p, MISTS_POS);
   p.inMists = true; p.mistTurns = 0;
   if (state.turn && state.turn.p === p.id) { state.turn.again = false; state.turn.doubles = 0; }
   say(state, `${p.name} is lost in the Mists.`, 'warn', p.id);
-  fx(state, { k: 'mists', p: p.id });
+  fx(state, { k: 'mists', p: p.id, why });
 }
 
 // ---------- turn flow ----------
 function newTurn(state, pid) {
   state.turn = { p: pid, stage: 'roll', dice: null, doubles: 0, again: false, rolls: 0, offer: null };
-  fx(state, { k: 'turn', p: pid });
+  fx(state, { k: 'turn', p: pid, r: state.round, last: !!state.maxRounds && state.round === state.maxRounds });
 }
 function proceed(state) {
   const t = state.turn;
@@ -290,23 +298,25 @@ function land(state, p, depth = 0) {
   switch (s.type) {
     case 'hold': case 'gate': case 'works': {
       const o = state.owned[s.id];
-      if (!o) { t.stage = 'buy'; t.offer = s.id; return; }
+      if (!o) { t.stage = 'buy'; t.offer = s.id; fx(state, { k: 'land', p: p.id, stop: s.id, kind: 'free' }); return; }
       if (o.o === p.id) {
+        fx(state, { k: 'land', p: p.id, stop: s.id, kind: 'own' });
         if (s.type === 'gate' && GATES.filter(g => state.owned[g] && state.owned[g].o === p.id).length >= 2) { t.stage = 'gate'; return; }
         say(state, `${p.name} stops at ${s.name}, their own holding.`, 'info', p.id);
         break;
       }
-      if (o.m) { say(state, `${s.name} is mortgaged. ${p.name} passes free.`, 'info', p.id); break; }
-      const owner = getP(state, o.o), half = shielded(state, p.id, s.id), rent = tollFor(state, p.id, s.id, diceSum(t));
-      say(state, half ? `${p.name} lands on ${s.name}. Holding its twin, ${STOPS[twinOf(s.id)].name}, halves the toll: ${rent} to ${owner.name}.` : `${p.name} lands on ${s.name} and owes ${owner.name} a toll of ${rent}.`, 'toll', p.id);
+      if (o.m) { say(state, `${s.name} is mortgaged. ${p.name} passes free.`, 'info', p.id); fx(state, { k: 'land', p: p.id, stop: s.id, kind: 'mortgaged', to: o.o }); break; }
+      const owner = getP(state, o.o), half = shielded(state, p.id, s.id), full = rentFor(state, s.id, diceSum(t)), rent = tollFor(state, p.id, s.id, diceSum(t));
+      say(state, `${p.name} lands on ${s.name} (${tollWhy(state, s.id, diceSum(t))}): toll ${full}${half ? `, halved to ${rent} for holding its twin, ${STOPS[twinOf(s.id)].name}` : ''}, paid to ${owner.name}.`, 'toll', p.id);
       if (p.st) p.st.paid += rent; if (owner.st) owner.st.tolls += rent;
-      fx(state, { k: 'toll', p: p.id, to: o.o, stop: s.id, amt: rent });
+      fx(state, { k: 'toll', p: p.id, to: o.o, stop: s.id, amt: rent, full, half, why: tollWhy(state, s.id, diceSum(t)) });
       charge(state, p, o.o, rent, 'toll');
       break;
     }
     case 'levy': {
-      const amt = levyFor(state, p.id, s.id);
-      say(state, `${p.name} pays the ${s.name}: ${amt}, a share of what the house is worth.`, 'toll', p.id);
+      const amt = levyFor(state, p.id, s.id), worth = netWorth(state, p.id);
+      say(state, `${p.name} pays the ${s.name}: ${amt}, ${amt === s.min ? 'the minimum' : `which is ${Math.round(s.rate * 100)}% of a house worth ${worth}`}.`, 'toll', p.id);
+      fx(state, { k: 'levy', p: p.id, stop: s.id, amt, worth, min: amt === s.min });
       charge(state, p, 'bank', amt, 'levy');
       break;
     }
@@ -314,23 +324,27 @@ function land(state, p, depth = 0) {
       return drawCard(state, p, s.type, depth);
     case 'fogwall':
       say(state, `${p.name} walks into the Fogwall and surfaces in the Mists, straight above.`, 'warn', p.id);
-      toMists(state, p);
+      toMists(state, p, 'fogwall');
       break;
     case 'exchange': {
       const free = OWNABLE.filter(id => !state.owned[id]);
       if (free.length) {
         const id = free[rint(state, free.length)];
         say(state, `${p.name} rings the bell at the Grand Exchange.`, 'info', p.id);
+        fx(state, { k: 'land', p: p.id, stop: s.id, kind: 'exchange' });
         return startAuction(state, id, 'exchange');
       }
+      fx(state, { k: 'land', p: p.id, stop: s.id, kind: 'exchange-empty' });
       gain(state, p, RULES.exchangeBonus, 'exchange');
       say(state, `Nothing left to sell at the Grand Exchange. ${p.name} collects ${RULES.exchangeBonus}.`, 'good', p.id);
       break;
     }
     case 'mists':
       say(state, `${p.name} skirts the edge of the Mists.`, 'info', p.id);
+      fx(state, { k: 'land', p: p.id, stop: s.id, kind: 'pass' });
       break;
     default:
+      fx(state, { k: 'land', p: p.id, stop: s.id, kind: 'home' });
       break;
   }
   proceed(state);
@@ -339,8 +353,9 @@ function land(state, p, depth = 0) {
 function drawCard(state, p, deck, depth) {
   if (!state.decks[deck].length) state.decks[deck] = shuffle(state, CARDS[deck].map((_, i) => i));
   const i = state.decks[deck].shift(), c = CARDS[deck][i], e = c.fx;
-  say(state, `${p.name} draws ${deck === 'fate' ? 'Fate' : 'Favor'}: ${c.text}`, 'card', p.id);
-  fx(state, { k: 'card', p: p.id, deck, i });
+  const side = sideOf(p.pos);
+  say(state, `${p.name} draws ${deck === 'fate' ? 'Fate' : 'Favor'}: ${cardText(deck, i, side)}`, 'card', p.id);
+  fx(state, { k: 'card', p: p.id, deck, i, side });
   const chain = depth < 6;
   switch (e.k) {
     case 'money':
@@ -366,7 +381,7 @@ function drawCard(state, p, deck, depth) {
       break;
     }
     case 'again': advance(state, p, diceSum(state.turn) || 7); if (chain) return land(state, p, depth + 1); break;
-    case 'mists': toMists(state, p); break;
+    case 'mists': toMists(state, p, 'card'); break;
     case 'lantern': p.lanterns++; break;
     case 'repairs': {
       let amt = 0;
@@ -390,11 +405,13 @@ function doRoll(state, p) {
     if (dbl) {
       p.inMists = false; p.mistTurns = 0; t.again = false;
       say(state, `${p.name} rolls doubles and walks out of the Mists.`, 'good', p.id);
+      fx(state, { k: 'free', p: p.id, how: 'doubles' });
     } else {
       p.mistTurns++;
-      if (p.mistTurns < 3) { say(state, `${p.name} rolls ${a} and ${b}. Still lost in the Mists.`, 'info', p.id); t.again = false; t.stage = 'done'; return; }
+      if (p.mistTurns < 3) { say(state, `${p.name} rolls ${a} and ${b}. Still lost in the Mists.`, 'info', p.id); fx(state, { k: 'stuck', p: p.id, n: p.mistTurns }); t.again = false; t.stage = 'done'; return; }
       p.inMists = false; p.mistTurns = 0; t.again = false;
       say(state, `${p.name} pays a guide ${RULES.bail} to be led out of the Mists.`, 'info', p.id);
+      fx(state, { k: 'free', p: p.id, how: 'guide' });
       charge(state, p, 'bank', RULES.bail, 'guide');
     }
     advance(state, p, a + b);
@@ -404,7 +421,7 @@ function doRoll(state, p) {
     t.doubles++;
     if (t.doubles >= 3) {
       say(state, `${p.name} rolls a third double. The fog closes in.`, 'warn', p.id);
-      toMists(state, p); t.stage = 'done'; return;
+      toMists(state, p, 'doubles'); t.stage = 'done'; return;
     }
     t.again = true;
   } else t.again = false;
@@ -418,7 +435,7 @@ function startAuction(state, stop, from) {
   state.auction = { stop, high: null, bid: 0, passed: [], ends: NOW + RULES.auctionOpenMs, from };
   state.turn.stage = 'auction'; state.turn.offer = null;
   say(state, `${STOPS[stop].name} goes to auction.`, 'auction');
-  fx(state, { k: 'auction', stop });
+  fx(state, { k: 'auction', stop, from });
 }
 function auctionSettled(state) {
   const a = state.auction;
@@ -444,6 +461,7 @@ function finishAuction(state) {
 // Called by the host on a timer. Returns true when the state changed.
 export function tick(state, now) {
   NOW = now;
+  if (state.paused) return false;
   if (state.phase === 'playing' && state.auction && now >= state.auction.ends) { finishAuction(state); state.v++; return true; }
   return false;
 }
@@ -520,7 +538,7 @@ function doBankrupt(state, p) {
   state.bank += p.cash; p.cash = 0; p.inMists = false; p.mistTurns = 0; p.falls = (p.falls || 0) + 1;
   state.debts = state.debts.filter(d => d.from !== p.id);
   state.trades = state.trades.filter(t => t.from !== p.id && t.to !== p.id);
-  fx(state, { k: 'bankrupt', p: p.id });
+  fx(state, { k: 'bankrupt', p: p.id, saga: state.length === 'saga' });
   if (state.length === 'saga') {
     say(state, `${p.name} is ruined, and the Saga ends with it.`, 'warn', p.id);
     return endGame(state, 'ruin');
@@ -533,14 +551,15 @@ function doBankrupt(state, p) {
 }
 
 // ---------- lobby ----------
-function seat(state, { id, name, sigil, bot }) {
+function seat(state, { id, name, sigil, color, bot }) {
   if (state.players.length >= RULES.maxPlayers) return err('The table is full.');
   if (state.players.some(p => p.id === id)) return ok();
-  const used = new Set(state.players.map(p => p.sigil));
+  const used = new Set(state.players.map(p => p.sigil)), usedC = new Set(state.players.map(p => p.color));
   if (!SIGILS.includes(sigil) || used.has(sigil)) sigil = SIGILS.find(s => !used.has(s));
+  if (!PLAYER_COLORS.includes(color) || usedC.has(color)) color = PLAYER_COLORS.find(c => !usedC.has(c));
   name = cleanName(name) || `House ${state.players.length + 1}`;
   if (state.players.some(p => p.name.toLowerCase() === name.toLowerCase())) name = (name.slice(0, 13) + ' ' + (state.players.length + 1));
-  state.players.push({ id, name, sigil, color: PLAYER_COLORS[SIGILS.indexOf(sigil)], cash: 0, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, bot: !!bot });
+  state.players.push({ id, name, sigil, color, cash: 0, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, bot: !!bot });
   if (!state.captain && !bot) state.captain = id;
   return ok();
 }
@@ -549,20 +568,34 @@ function startGame(state) {
   shuffle(state, state.players);
   const L = RULES.lengths[state.length];
   state.maxRounds = roundsFor(state.length, state.players.length); state.round = 1;
-  state.owned = {}; state.debts = []; state.trades = []; state.auction = null; state.bank = 0; state.standings = null; state.endWhy = null; state.awards = null; state.due = 0;
+  state.owned = {}; state.debts = []; state.trades = []; state.auction = null; state.bank = 0; state.standings = null; state.endWhy = null; state.awards = null; state.due = 0; state.paused = false; state.pausedAt = 0;
   state.log = []; state.fx = [];
-  for (const p of state.players) Object.assign(p, { cash: RULES.startCash, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, outAt: 0, falls: 0, st: { tolls: 0, paid: 0, top: 0, mists: 0, laps: 0, built: 0 } });
+  for (const p of state.players) Object.assign(p, { cash: L.cash || RULES.startCash, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, outAt: 0, falls: 0, st: { tolls: 0, paid: 0, top: 0, mists: 0, laps: 0, built: 0 } });
   state.decks.fate = shuffle(state, CARDS.fate.map((_, i) => i));
   state.decks.favor = shuffle(state, CARDS.favor.map((_, i) => i));
+  const dealt = {};
   if (L.deal) {
-    const pool = shuffle(state, OWNABLE.slice());
-    for (let k = 0; k < L.deal; k++) for (const p of state.players) {
-      const id = pool.pop(); if (id === undefined) break;
-      state.owned[id] = { o: p.id, lv: 0, m: false };
-      const half = Math.floor(STOPS[id].price / 2); p.cash -= half; state.bank += half;
+    // Every house is dealt one cheap, one middling and one dear stop, free. The dear ones are handed out
+    // at random; after that the house holding the most so far gets the cheapest of the next tier, so
+    // every house opens worth about the same.
+    const byPrice = OWNABLE.slice().sort((x, y) => STOPS[x].price - STOPS[y].price || x - y), n = state.players.length, third = Math.ceil(byPrice.length / 3);
+    const tiers = [byPrice.slice(2 * third), byPrice.slice(third, 2 * third), byPrice.slice(0, third)].slice(0, L.deal), ids = state.players.map(p => p.id);
+    // Several deals are tried and the most even one is kept.
+    let best = null;
+    for (let attempt = 0; attempt < 24; attempt++) {
+      const hand = {}, sum = {}; for (const id of ids) { hand[id] = []; sum[id] = 0; }
+      tiers.forEach((tier, k) => {
+        const picks = shuffle(state, tier.slice()).slice(0, n).sort((x, y) => STOPS[x].price - STOPS[y].price);
+        const order = k === 0 ? shuffle(state, ids.slice()) : ids.slice().sort((x, y) => sum[y] - sum[x]);
+        order.forEach((pid, i) => { const id = picks[i]; if (id === undefined) return; hand[pid].push(id); sum[pid] += STOPS[id].price; });
+      });
+      const spread = Math.max(...ids.map(id => sum[id])) - Math.min(...ids.map(id => sum[id]));
+      if (!best || spread < best.spread) best = { hand, spread };
     }
-    say(state, `Each house opens with ${L.deal} holdings, bought at half price.`, 'info');
-  }
+    for (const pid of ids) { dealt[pid] = best.hand[pid]; for (const id of best.hand[pid]) state.owned[id] = { o: pid, lv: 0, m: false }; }
+    say(state, `Each house opens with ${(L.cash || RULES.startCash).toLocaleString('en-US')} and ${L.deal} stops: one cheap, one middling, one dear.`, 'info');
+  } else say(state, `Each house opens with ${RULES.startCash.toLocaleString('en-US')}. Coming home to ${STOPS[0].name} pays ${RULES.stipend}.`, 'info');
+  fx(state, { k: 'open', cash: L.cash || RULES.startCash, dealt });
   state.phase = 'playing';
   say(state, `The Strip opens. ${state.players[0].name} takes the first turn.`, 'good');
   newTurn(state, state.players[0].id);
@@ -571,11 +604,12 @@ function startGame(state) {
 function lobbyIntent(state, pid, it) {
   const isCap = pid === state.captain || pid === '#host';
   switch (it.k) {
-    case 'join': return seat(state, { id: pid, name: it.name, sigil: it.sigil, bot: false });
+    case 'join': return seat(state, { id: pid, name: it.name, sigil: it.sigil, color: it.color, bot: false });
     case 'profile': {
       const p = getP(state, pid); if (!p) return err('Take a seat first.');
-      const nm = cleanName(it.name); if (nm) p.name = nm;
-      if (SIGILS.includes(it.sigil) && !state.players.some(q => q !== p && q.sigil === it.sigil)) { p.sigil = it.sigil; p.color = PLAYER_COLORS[SIGILS.indexOf(it.sigil)]; }
+      const nm = cleanName(it.name); if (nm && !state.players.some(q => q !== p && q.name.toLowerCase() === nm.toLowerCase())) p.name = nm;
+      if (SIGILS.includes(it.sigil) && !state.players.some(q => q !== p && q.sigil === it.sigil)) p.sigil = it.sigil;
+      if (PLAYER_COLORS.includes(it.color) && !state.players.some(q => q !== p && q.color === it.color)) p.color = it.color;
       return ok();
     }
     case 'leave': {
@@ -621,12 +655,14 @@ function playIntent(state, pid, it) {
     case 'bail':
       if (!mine || t.stage !== 'roll' || !p.inMists) return err('You are not lost in the Mists.');
       if (p.cash < RULES.bail) return err('Not enough lumens for a guide.');
+      fx(state, { k: 'free', p: p.id, how: 'guide' });
       transfer(state, p, 'bank', RULES.bail, 'guide'); p.inMists = false; p.mistTurns = 0;
       say(state, `${p.name} pays a guide ${RULES.bail} and leaves the Mists.`, 'info', p.id); return ok();
     case 'lantern':
       if (!mine || t.stage !== 'roll' || !p.inMists) return err('You are not lost in the Mists.');
       if (p.lanterns < 1) return err('You hold no Lantern.');
       p.lanterns--; p.inMists = false; p.mistTurns = 0;
+      fx(state, { k: 'free', p: p.id, how: 'lantern' });
       say(state, `${p.name} raises a Lantern of Passage and leaves the Mists.`, 'good', p.id); return ok();
     case 'buy': {
       if (!mine || t.stage !== 'buy') return err('Nothing is on offer.');
@@ -666,6 +702,7 @@ function playIntent(state, pid, it) {
       if (!mine || t.stage !== 'gate') return err('No Waygate is open to you.');
       const to = Number(it.to);
       if (!GATES.includes(to) || to === p.pos || !state.owned[to] || state.owned[to].o !== pid) return err('You can only travel to a Waygate you own.');
+      fx(state, { k: 'gate', p: pid, from: p.pos, to });
       jump(state, p, to);
       say(state, `${p.name} steps through to the ${STOPS[to].name}.`, 'info', pid);
       proceed(state); return ok();
@@ -694,7 +731,7 @@ function playIntent(state, pid, it) {
       const id = Number(it.stop), why = whyNotSell(state, pid, id); if (why) return err(why);
       sellOne(state, p, id);
       say(state, `${p.name} sells a building at ${STOPS[id].name}.`, 'info', pid);
-      fx(state, { k: 'build', p: pid, stop: id, lv: state.owned[id].lv });
+      fx(state, { k: 'build', p: pid, stop: id, lv: state.owned[id].lv, down: true });
       settle(state); return ok();
     }
     case 'mortgage': {
@@ -743,7 +780,7 @@ function endedIntent(state, pid, it) {
   if (it.k !== 'again') return err('The game is over.');
   if (pid !== state.captain && pid !== '#host') return err('Only the table captain can set up a new game.');
   state.phase = 'lobby'; state.turn = null; state.owned = {}; state.round = 0; state.standings = null; state.endWhy = null;
-  state.log = []; state.fx = []; state.debts = []; state.trades = []; state.auction = null; state.bank = 0; state.awards = null; state.due = 0;
+  state.log = []; state.fx = []; state.debts = []; state.trades = []; state.auction = null; state.bank = 0; state.awards = null; state.due = 0; state.paused = false; state.pausedAt = 0;
   for (const p of state.players) Object.assign(p, { cash: 0, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, outAt: 0, falls: 0, st: null });
   return ok();
 }
@@ -753,13 +790,36 @@ export function canImprove(state, pid) { return stopsOf(state, pid).some(id => !
 // A line for the chronicle from outside the rules, such as the host's turn clock.
 export function note(state, text, kind = 'info', pid = null) { say(state, text, kind, pid); state.v++; }
 
+// Speed and pause belong to the table, not to a turn, so they work in any phase.
+function tableIntent(state, pid, it, now) {
+  const seated = pid === '#host' || !!getP(state, pid);
+  if (it.k === 'speed') {
+    if (pid !== state.captain && pid !== '#host') return err('Only the table captain can change the speed.');
+    if (!RULES.speeds[it.v]) return err('Unknown speed.');
+    state.speed = it.v; return ok();
+  }
+  if (!seated) return err('You are not seated at this table.');
+  if (state.phase !== 'playing') return err('There is nothing to pause yet.');
+  const on = !!it.on; if (on === !!state.paused) return ok();
+  if (on) { state.paused = true; state.pausedAt = now; state.pausedBy = pid === '#host' ? null : pid; }
+  else {
+    const gap = Math.max(0, now - (state.pausedAt || now));
+    if (state.auction) state.auction.ends += gap;
+    if (state.due) state.due += gap;
+    state.paused = false; state.pausedAt = 0; state.pausedBy = null; state.resumedGap = gap;
+  }
+  return ok();
+}
+
 // The one entry point. pid is a seated player id, or '#host' for the host screen itself.
 export function applyIntent(state, pid, intent, now = Date.now()) {
   NOW = now;
   if (!intent || typeof intent.k !== 'string') return err('Unknown action.');
   let res;
   try {
-    if (state.phase === 'lobby') res = lobbyIntent(state, pid, intent);
+    if (intent.k === 'speed' || intent.k === 'pause') res = tableIntent(state, pid, intent, now);
+    else if (state.paused && state.phase === 'playing' && intent.k !== 'auto') res = err('The game is paused.');
+    else if (state.phase === 'lobby') res = lobbyIntent(state, pid, intent);
     else if (state.phase === 'playing') res = playIntent(state, pid, intent);
     else res = endedIntent(state, pid, intent);
   } catch (e) {
