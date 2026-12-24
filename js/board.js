@@ -254,7 +254,8 @@ export class Board {
       const p = stopPoint(Number(pos));
       ids.forEach((id, i) => {
         const el = this.tokenEls[id]; if (!el) return;
-        const a = (i / ids.length) * Math.PI * 2 - Math.PI / 2, rr = ids.length > 1 ? 20 : 0;
+        const a = (i / ids.length) * Math.PI * 2 - Math.PI / 2, rr = ids.length > 4 ? 24 : ids.length > 1 ? 20 : 0;
+        el.classList.toggle('small', ids.length > 4);
         el.style.left = (p.x + Math.cos(a) * rr) + 'px'; el.style.top = (p.y + Math.sin(a) * rr) + 'px';
         el.style.zIndex = 10 + i;
       });

@@ -1,6 +1,6 @@
 // The controller: what each player holds in their hand. In pass-and-play the same
 // view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, SIGILS, SIGIL_NAMES, PLAYER_COLORS, GATES, CARDS, GAME_NAME, HALF_N, stopKind, stopColor, stopGlyph, LEVEL_NAMES } from './data.js';
+import { STOPS, RULES, REALMS, REALM_STOPS, SIGILS, SIGIL_NAMES, PLAYER_COLORS, GATES, CARDS, GAME_NAME, HALF_N, stopKind, stopColor, stopGlyph, LEVEL_NAMES, lengthBlurb } from './data.js';
 import * as E from './engine.js';
 import { fxTime } from './host.js';
 import { icon, money, esc, die, lumen } from './icons.js';
@@ -22,6 +22,15 @@ export class Phone {
   }
   destroy() { clearInterval(this.clock); clearTimeout(this.wake); }
 
+  // A short buzz and chime when it is your move. Silent where the phone does not allow it.
+  cue() {
+    try { if (navigator.vibrate) navigator.vibrate([60, 40, 60]); } catch (e) { /* ignore */ }
+    try {
+      const ac = this.ac; if (!ac || ac.state !== 'running') return;
+      const t0 = ac.currentTime;
+      for (const [f, at] of [[660, 0], [990, 0.11]]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0, t0 + at); g.gain.linearRampToValueAtTime(0.09, t0 + at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + 0.22); o.connect(g).connect(ac.destination); o.start(t0 + at); o.stop(t0 + at + 0.25); }
+    } catch (e) { /* ignore */ }
+  }
   toast(text, kind = 'bad') {
     const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = text;
     this.$toasts.appendChild(el); setTimeout(() => el.remove(), 3200);
@@ -62,6 +71,11 @@ export class Phone {
       }
     }
     if (this.draft && (!E.getP(state, this.draft.to) || E.getP(state, this.draft.to).out)) this.draft = null;
+    if (!this.io.local && state.phase === 'playing') {
+      const mine = E.waitingOn(state).includes(this.io.me()) && !(state.auction && state.auction.high === this.io.me());
+      const key = mine ? (state.auction ? 'a' + state.auction.stop : 't' + state.turn.p + state.turn.rolls + state.round) : '';
+      if (mine && key !== this.cued) this.cue(); this.cued = key;
+    }
     this.render();
   }
 
@@ -82,6 +96,7 @@ export class Phone {
   }
 
   click(e) {
+    if (!this.ac && !this.io.local) { try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ac = new AC(); } catch (err) { /* no audio */ } }
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     const a = b.dataset.act, d = b.dataset, me = this.actor(), s = this.state;
     const mine = me ? me.id : undefined;
@@ -171,7 +186,7 @@ export class Phone {
   }
   viewLobby(me) {
     const s = this.state, cap = this.isCaptain(), L = RULES.lengths;
-    const controls = cap ? `<h3>Game length</h3><div class="opts">${Object.entries(L).map(([k, v]) => `<button class="opt ${s.length === k ? 'on' : ''}" data-act="length" data-v="${k}"><b>${v.label}</b><small>${esc(v.blurb)}</small></button>`).join('')}</div>
+    const controls = cap ? `<h3>Game length</h3><div class="opts">${Object.entries(L).map(([k, v]) => `<button class="opt ${s.length === k ? 'on' : ''}" data-act="length" data-v="${k}"><b>${v.label}</b><small>${esc(lengthBlurb(k, s.players.length))}</small></button>`).join('')}</div>
       <div class="row"><button class="btn ghost" data-act="addRival" ${s.players.length >= RULES.maxPlayers ? 'disabled' : ''}>Add a rival house</button></div>
       <button class="btn primary big" data-act="start" ${s.players.length < 2 ? 'disabled' : ''}>Start the game</button>${s.players.length < 2 ? '<p class="hint">Seat at least two houses. Rivals count.</p>' : ''}`
       : `<p class="hint">Waiting for ${esc((E.getP(s, s.captain) || {}).name || 'the captain')} to start the game.</p>`;

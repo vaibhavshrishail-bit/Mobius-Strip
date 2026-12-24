@@ -2,7 +2,7 @@
 import { Host, savedTable } from './host.js';
 import { TV } from './tv.js';
 import { Phone } from './phone.js';
-import { openLink, LocalBus, makeCode, clientId, store, claudeRoom } from './net.js';
+import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js';
 import { GAME_NAME, TAGLINE, RULES } from './data.js';
 import { drawWire } from './board.js';
 import { icon, esc } from './icons.js';
@@ -79,7 +79,8 @@ async function startHost(resume) {
   root.querySelector('.tv-tools').appendChild(back);
   let wasOnline = link.online();
   const watch = setInterval(() => { const on = link.online(); if (on !== wasOnline) { wasOnline = on; if (on) host.broadcast(); if (host.state.phase === 'lobby') tv.render(); } }, 1500);
-  session = { role: 'host', code, host, tv, stop() { clearInterval(watch); host.stop(); tv.destroy(); link.close(); } };
+  const sleep = stayAwake();
+  session = { role: 'host', code, host, tv, stop() { sleep(); clearInterval(watch); host.stop(); tv.destroy(); link.close(); } };
   setHash('');
 }
 
@@ -113,7 +114,8 @@ async function startLocal(resume) {
   zoomer.addEventListener('click', () => setZoom(!root.classList.contains('zoom')));
   const followTimer = setInterval(follow, 700);
   tv.setState(host.state); phone.setState(JSON.parse(JSON.stringify(host.state)));
-  session = { role: 'local', code, host, tv, phone, stop() { clearInterval(followTimer); host.stop(); tv.destroy(); phone.destroy(); } };
+  const sleep = stayAwake();
+  session = { role: 'local', code, host, tv, phone, stop() { sleep(); clearInterval(followTimer); host.stop(); tv.destroy(); phone.destroy(); } };
 }
 
 // ---------- a phone joining someone else's table ----------
@@ -162,7 +164,10 @@ async function startPhone(code) {
     if (off) off.hidden = Date.now() - lastHeard < 9000;
     if (Date.now() - lastHeard > 5000) hello();
   }, 1500);
-  session = { role: 'phone', code, stop() { alive = false; clearInterval(timer); phone.destroy(); link && link.close(); } };
+  const sleep = stayAwake();
+  const onShow = () => { if (document.visibilityState === 'visible') hello(); };
+  document.addEventListener('visibilitychange', onShow);
+  session = { role: 'phone', code, stop() { alive = false; sleep(); document.removeEventListener('visibilitychange', onShow); clearInterval(timer); phone.destroy(); link && link.close(); } };
   setHash('join-' + code.toLowerCase());
 }
 

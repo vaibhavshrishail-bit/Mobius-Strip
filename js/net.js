@@ -125,6 +125,15 @@ export async function openLink(code) {
   return new LocalBus();
 }
 
+// Keep this screen awake while a game is on (where the browser allows it). Returns a function that lets it sleep again.
+export function stayAwake() {
+  let lock = null, on = true;
+  const ask = async () => { if (!on || document.visibilityState !== 'visible' || !navigator.wakeLock) return; try { lock = await navigator.wakeLock.request('screen'); } catch (e) { /* not allowed here */ } };
+  const onShow = () => { if (document.visibilityState === 'visible') ask(); };
+  document.addEventListener('visibilitychange', onShow); ask();
+  return () => { on = false; document.removeEventListener('visibilitychange', onShow); try { lock && lock.release(); } catch (e) { /* ignore */ } };
+}
+
 export function makeCode() {
   const A = 'ABCDEFGHJKMNPQRSTUVWXYZ'; let s = '';
   for (let i = 0; i < 4; i++) s += A[Math.floor(Math.random() * A.length)];

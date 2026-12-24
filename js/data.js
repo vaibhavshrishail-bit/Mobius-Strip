@@ -27,10 +27,12 @@ export const RULES = {
   fadeFrom: 20,
   fadeStep: 10,
   maxPlayers: 8,
+  // Rounds shrink as the table grows, so a full table of eight does not run twice as long as a table of four.
+  secondsPerTurn: 40,
   lengths: {
-    sprint:   { label: 'Sprint',   rounds: 12, deal: 3, blurb: 'About 30 minutes. Each house starts with three holdings. Richest house after 12 rounds wins.' },
-    standard: { label: 'Standard', rounds: 24, deal: 0, blurb: 'About an hour. Richest house after 24 rounds wins.' },
-    saga:     { label: 'Saga',     rounds: 0,  deal: 0, blurb: 'Play until one house is left standing. The stipend fades after round 20, so it always ends.' },
+    sprint:   { label: 'Sprint',   rounds: [14, 14, 12, 12, 10, 8, 8], deal: 3 },
+    standard: { label: 'Standard', rounds: [26, 26, 24, 24, 20, 16, 16], deal: 0 },
+    saga:     { label: 'Saga',     rounds: null, deal: 0 },
   },
 };
 
@@ -176,5 +178,18 @@ export const CARDS = {
     { text: 'Your papers are lost in the fog. Go to the Mistmarch.', fx: { k: 'mists' } },
   ],
 };
+
+// Round limit for a game length at a given table size (0 means no limit).
+export function roundsFor(length, players) {
+  const L = RULES.lengths[length]; if (!L || !L.rounds) return 0;
+  return L.rounds[Math.max(2, Math.min(8, players)) - 2];
+}
+// A plain-words description of a game length for the table as it stands now.
+export function lengthBlurb(length, players) {
+  const n = Math.max(2, Math.min(8, players)), rounds = roundsFor(length, n);
+  if (!rounds) return 'Play until one house is left standing. The stipend fades after round 20, so it always ends.';
+  const mins = Math.max(5, Math.round(rounds * n * RULES.secondsPerTurn / 60 / 5) * 5);
+  return `${rounds} rounds, about ${mins} minutes with ${n} houses. ${RULES.lengths[length].deal ? 'Each house starts with three holdings. ' : ''}Richest house wins.`;
+}
 
 export const LEVEL_NAMES = ['No buildings', '1 outpost', '2 outposts', '3 outposts', '4 outposts', 'Citadel'];

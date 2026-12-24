@@ -1,6 +1,7 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES } from './data.js';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, roundsFor } from './data.js';
+export { roundsFor };
 
 let NOW = 0;
 const ok = (extra) => ({ ok: true, ...extra });
@@ -516,7 +517,7 @@ function startGame(state) {
   if (state.players.length < 2) return err('Seat at least two houses to begin.');
   shuffle(state, state.players);
   const L = RULES.lengths[state.length];
-  state.maxRounds = L.rounds; state.round = 1;
+  state.maxRounds = roundsFor(state.length, state.players.length); state.round = 1;
   state.owned = {}; state.debts = []; state.trades = []; state.auction = null; state.bank = 0; state.standings = null; state.endWhy = null;
   state.log = []; state.fx = [];
   for (const p of state.players) Object.assign(p, { cash: RULES.startCash, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, outAt: 0 });
