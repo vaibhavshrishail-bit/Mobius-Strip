@@ -3,7 +3,7 @@ import { Host, savedTable } from './host.js';
 import { TV } from './tv.js';
 import { Phone } from './phone.js';
 import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js';
-import { GAME_NAME, TAGLINE, RULES } from './data.js';
+import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js';
 import { drawWire } from './board.js';
 import { icon, esc } from './icons.js';
 
@@ -25,26 +25,29 @@ function home(note) {
   const saved = savedTable(), mode = saved ? store.get('gc-mode-' + saved.code) : null;
   app.className = 'app at-home';
   app.innerHTML = `<main class="home">
-    <header class="masthead"><small>A trading game for the big screen</small>
+    <header class="masthead"><small>A trading game for the big screen · ${esc(TABLE_SIZE)}</small>
       <canvas class="wire" width="1240" height="620" aria-hidden="true"></canvas>
       <h1>${esc(GAME_NAME)}</h1>
-      <p>${esc(TAGLINE)} Thirty-six stops on a road with a twist in it: go around once and you are on the Underside, go around again and you are home. Claim the stops, build on them, and collect tolls from every house that passes.</p></header>
+      <p>${esc(TAGLINE)} Thirty-six stops on a single road: eighteen in the daylight of the Above, eighteen in the dark of the Below, and one twist that carries you between them. Claim the stops, build on them, and collect tolls from every house that passes.</p></header>
     <div class="choices">
-      <button class="choice" data-go="host">${icon('table', 34)}<span><b>Host on this screen</b><small>Put this screen where everyone can see it. Phones join with a code and become the controllers.</small></span></button>
+      <button class="choice" data-go="host">${icon('table', 34)}<span><b>Host on this screen</b><small>This screen becomes the board, so put it where everyone can see it. Each phone joins with a code and becomes that player's controller.</small></span></button>
       <form class="choice joinbox" id="join-form">${icon('gate', 34)}<span><b>Join with this phone</b><small>Enter the four-letter code from the big screen.</small>
         <span class="codeline"><input id="table-code" inputmode="text" autocapitalize="characters" autocomplete="off" maxlength="4" placeholder="CODE" aria-label="Table code"><button class="btn primary" type="submit">Join</button></span></span></form>
-      <button class="choice" data-go="local">${icon('dice', 34)}<span><b>Play on one screen</b><small>Pass one device around, or play alone against rival houses.</small></span></button>
+      <button class="choice" data-go="local">${icon('dice', 34)}<span><b>Play on one screen</b><small>Pass one device around, or play alone against two or more rival houses.</small></span></button>
       ${saved && saved.phase !== 'ended' ? `<button class="choice resume" data-go="resume">${icon('lantern', 34)}<span><b>Resume table ${esc(saved.code)}</b><small>${saved.phase === 'lobby' ? 'Still in the lobby' : `Round ${saved.round}`} · ${saved.players.length} houses${mode === 'local' ? ' · one screen' : ''}</small></span></button>` : ''}
     </div>
     ${note ? `<p class="note">${esc(note)}</p>` : ''}
     <claude-share></claude-share>
     <details class="rules"><summary>How it plays</summary>
       <ul>
-        <li>The board is a Möbius strip, so the road runs around it twice. The outer lane is the Overside, the inner lane the Underside, and the twist carries you from one to the other.</li>
+        <li>Three to eight houses can play. Rival houses run by the game can fill empty seats, so one or two people can still make a table.</li>
+        <li>The big screen shows the board and nothing else. Rolling, buying, bidding, building and trading all happen on your phone.</li>
+        <li>The road is a figure of eight. The top loop is the Above, the bottom loop is the Below, and the twist in the middle carries you from one to the other. Arrows on the road show the way.</li>
+        <li>Four realms lie in the Above and four in the Below. Every stop wears its realm's colour, symbol and name, and each stop in the Above has a twin directly beneath it.</li>
         <li>Roll, move, and claim any unclaimed stop you land on. Pass on it and it goes to a live auction on every phone.</li>
         <li>Hold every stop in a realm to double its toll, then raise outposts and a citadel to multiply it.</li>
         <li>Waygates pay more the more of them you hold, and let you step from one of yours to another.</li>
-        <li>The Fogwall drops you through the Strip into the Mistmarch on its other face. Roll doubles, pay a guide, or raise a Lantern to get out.</li>
+        <li>The Fogwall in the Below sends you straight up into the Mistmarch. Roll doubles, pay a guide, or raise a Lantern to get out.</li>
         <li>Sprint and Standard games end after a set number of rounds, and the richest house wins. A Saga runs until one house is left.</li>
       </ul></details>
   </main>`;

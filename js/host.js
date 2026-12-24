@@ -3,19 +3,14 @@
 import { createGame, applyIntent, tick, publicState, getP } from './engine.js';
 import { botIntent } from './bot.js';
 import { store, claudeDb } from './net.js';
-import { N, HALF_N } from './data.js';
+import { moveMs } from './data.js';
 
 // How long each event plays on the big screen. Rivals wait for these before acting.
 export function fxTime(f) {
   switch (f.k) {
     case 'dice': return 1150;
-    case 'move': {
-      if (f.jump) return 800;
-      let twists = 0;
-      if (f.steps > 0) for (let i = 1; i <= f.steps; i++) if ((f.from + i) % HALF_N === 0) twists++;
-      return Math.min(1900, Math.abs(f.steps) * 150) + 250 + twists * 330;
-    }
-    case 'card': return 3800;
+    case 'move': return f.jump ? 800 : moveMs(f.from, f.steps) + 250;
+    case 'card': return 3400;
     case 'toll': case 'buy': return 750;
     case 'sold': case 'nosale': return 950;
     case 'auction': return 500;

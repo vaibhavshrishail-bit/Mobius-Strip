@@ -199,11 +199,11 @@ function advance(state, p, steps) {
   const from = p.pos, lap = from + steps >= N;
   p.pos = (from + steps) % N;
   fx(state, { k: 'move', p: p.id, from, to: p.pos, steps });
-  if (from < HALF_N && from + steps >= HALF_N && !lap) say(state, `${p.name} rides the twist onto the Underside.`, 'info', p.id);
+  if (from < HALF_N && from + steps >= HALF_N && !lap) say(state, `${p.name} takes the twist down into the Below.`, 'info', p.id);
   if (lap) {
     const amt = stipendNow(state);
-    if (amt > 0) { gain(state, p, amt, 'stipend'); say(state, `${p.name} rides the twist home past Lanternhold and collects ${amt}.`, 'good', p.id); }
-    else say(state, `${p.name} rides the twist home past Lanternhold. The stipend has run dry.`, 'info', p.id);
+    if (amt > 0) { gain(state, p, amt, 'stipend'); say(state, `${p.name} takes the twist back up to the Above and collects ${amt}.`, 'good', p.id); }
+    else say(state, `${p.name} takes the twist back up to the Above. The stipend has run dry.`, 'info', p.id);
   }
 }
 function gotoForward(state, p, pos) { advance(state, p, ((pos - p.pos + N) % N) || N); }
@@ -286,7 +286,7 @@ function land(state, p, depth = 0) {
     case 'fate': case 'favor':
       return drawCard(state, p, s.type, depth);
     case 'fogwall':
-      say(state, `${p.name} walks into the Fogwall and falls through to the other face.`, 'warn', p.id);
+      say(state, `${p.name} walks into the Fogwall and surfaces in the Mists, straight above.`, 'warn', p.id);
       toMists(state, p);
       break;
     case 'exchange': {
@@ -514,7 +514,7 @@ function seat(state, { id, name, sigil, bot }) {
   return ok();
 }
 function startGame(state) {
-  if (state.players.length < 2) return err('Seat at least two houses to begin.');
+  if (state.players.length < RULES.minPlayers) return err('Seat at least three houses to begin. Rival houses count.');
   shuffle(state, state.players);
   const L = RULES.lengths[state.length];
   state.maxRounds = roundsFor(state.length, state.players.length); state.round = 1;

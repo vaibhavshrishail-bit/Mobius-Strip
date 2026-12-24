@@ -1,9 +1,10 @@
-// The big screen: board, houses, dice, auctions, cards and the lobby.
-import { STOPS, N, RULES, REALMS, CARDS, GAME_NAME, TAGLINE, stopKind, stopColor, LEVEL_NAMES, lengthBlurb } from './data.js';
-import { getP, rentFor, stopsOf, hasRealm, netWorth, totalDebt, waitingOn, stipendNow } from './engine.js';
-import { Board, W, H, crossesTwist } from './board.js';
+// The big screen is the board and nothing else: the road, the stops, the tokens, one bar that says
+// whose turn it is and one row of purses. Every decision is made on a phone.
+import { STOPS, N, RULES, GAME_NAME, TAGLINE, stopKind, stopColor, lengthBlurb, hopKind, hopMs } from './data.js';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow } from './engine.js';
+import { Board, W, H } from './board.js';
 import { fxTime } from './host.js';
-import { icon, money, esc, die, lumen } from './icons.js';
+import { icon, money, esc, die } from './icons.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -15,12 +16,10 @@ export class TV {
     root.innerHTML = `<div class="stage" id="stage">
       <div class="board"></div>
       <div class="hud">
-        <section class="hud-houses"></section>
-        <section class="hud-main"></section>
-        <section class="hud-side"></section>
+        <section class="bar turnbar"></section>
+        <section class="bar purses"></section>
       </div>
       <div class="floaters"></div>
-      <div class="cardlay" hidden></div>
       <div class="lobby" hidden></div>
       <div class="ending" hidden></div>
       <div class="tv-tools">
@@ -30,8 +29,8 @@ export class TV {
     </div>`;
     this.stage = root.querySelector('.stage');
     this.board = new Board(root.querySelector('.board'));
-    this.$houses = root.querySelector('.hud-houses'); this.$main = root.querySelector('.hud-main'); this.$side = root.querySelector('.hud-side');
-    this.$lobby = root.querySelector('.lobby'); this.$ending = root.querySelector('.ending'); this.$card = root.querySelector('.cardlay'); this.$float = root.querySelector('.floaters');
+    this.$houses = root.querySelector('.purses'); this.$main = root.querySelector('.turnbar');
+    this.$lobby = root.querySelector('.lobby'); this.$ending = root.querySelector('.ending'); this.$float = root.querySelector('.floaters');
     this.fit = () => {
       const zoom = root.classList.contains('zoom');
       const s = zoom ? 0.56 : Math.min(root.clientWidth / W, root.clientHeight / H) || 0.2;
@@ -85,41 +84,49 @@ export class TV {
     if (this.lastV !== state.v) { this.lastV = state.v; this.changedAt = Date.now(); }
     this.lastPhase = state.phase;
     this.board.ensureTokens(state);
-    if (this.first || state.phase !== 'playing' || !wasPlaying) {
-      this.first = false; this.queue = []; this.lastFx = state.seq; this.board.snap(state);
-      this.dice = state.turn && state.turn.dice; this.rolling = false; this.$card.hidden = true; return this.render();
-    }
+    if (this.first || state.phase !== 'playing' || !wasPlaying) { this.first = false; this.lastFx = state.seq; return this.catchUp(); }
     const fresh = state.fx.filter(f => f.n > this.lastFx);
     if (fresh.length) { this.lastFx = fresh[fresh.length - 1].n; this.queue.push(...fresh); }
-    if (this.queue.length > 14) { this.queue = []; this.board.snap(state); this.dice = state.turn && state.turn.dice; this.rolling = false; this.$card.hidden = true; this.render(); }
+    if (this.queue.length > 14) this.catchUp();
     if (!this.running) { if (this.queue.length) this.run(); else this.render(); }
     else if (state.auction) this.renderMain();
+  }
+  // Drop any animation still waiting and show the table exactly as it stands.
+  catchUp() {
+    const state = this.state; this.queue = []; this.limit = 0; this.now = null;
+    this.board.snap(state); this.dice = state.turn && state.turn.dice; this.rolling = false; this.render();
   }
 
   async run() {
     this.running = true;
     while (this.queue.length) { const f = this.queue.shift(); try { await this.play(f); } catch (e) { /* keep the show going */ } }
-    this.running = false;
+    this.running = false; this.limit = 0; this.now = null;
     this.board.snap(this.state); this.render();
   }
 
+  // Each event plays in order. While it plays, the bar tells the story only up to that event.
   async play(f) {
     const s = this.state, t = fxTime(f);
+    this.limit = f.n; this.now = f.k; if (f.k === 'turn') this.turnOf = f.p;
     switch (f.k) {
       case 'turn': this.dice = null; this.render(); this.beep('turn'); return wait(t);
       case 'dice': this.dice = f.d; this.rolling = true; this.renderMain(); this.beep('dice'); await wait(t - 250); this.rolling = false; this.renderMain(); return wait(250);
       case 'move': {
-        if (f.jump) { const el = this.board.tokenEls[f.p]; if (el) { el.classList.add('warp'); await wait(380); this.board.setShown(f.p, f.to); await wait(40); el.classList.remove('warp'); } return wait(380); }
-        const n = Math.abs(f.steps), dir = Math.sign(f.steps), per = Math.min(150, 1900 / n);
+        this.renderMain();
+        const el = this.board.tokenEls[f.p];
+        if (f.jump) { if (el) { el.classList.add('warp'); await wait(380); this.board.setShown(f.p, f.to); await wait(40); el.classList.remove('warp'); } return wait(380); }
+        const n = Math.abs(f.steps), dir = Math.sign(f.steps), wrap = (x) => ((x % N) + N) % N;
         for (let i = 1; i <= n; i++) {
-          const a = ((f.from + dir * (i - 1)) % N + N) % N, b = ((f.from + dir * i) % N + N) % N, el = this.board.tokenEls[f.p];
-          if (dir > 0 && el && crossesTwist(a, b)) { el.classList.add('flip'); this.board.setShown(f.p, b); await wait(470); el.classList.remove('flip'); continue; }
-          this.board.setShown(f.p, b); await wait(per);
+          const a = wrap(f.from + dir * (i - 1)), b = wrap(f.from + dir * i), kind = hopKind(a, b), ms = hopMs(kind, n);
+          if (kind === 'twist' && el) { el.style.setProperty('--flip', ms + 'ms'); el.classList.add('flip'); }
+          await this.board.travel(f.p, a, b, ms);
+          if (el) el.classList.remove('flip');
+          if (this.board.moving !== f.p) return; // the table caught up while this token was on the road
         }
-        this.board.focus(f.to); return wait(250);
+        this.board.setShown(f.p, f.to); this.board.focus(f.to); return wait(250);
       }
-      case 'card': this.showCard(f); this.beep('card'); await wait(t - 300); this.$card.hidden = true; return wait(300);
-      case 'end': this.$card.hidden = true; this.render(); this.beep('win'); return;
+      case 'card': this.renderMain(); this.beep('card'); return wait(t);
+      case 'end': this.render(); this.beep('win'); return;
       case 'cash': this.float(f.p, f.amt); this.beep('coin'); this.renderHouses(); return;
       case 'pay': this.float(f.from, -f.amt); if (f.to !== 'bank') this.float(f.to, f.amt); this.renderHouses(); return;
       case 'toll': this.board.pulse(f.stop, 'pulse'); this.renderMain(); this.beep('bad'); return wait(t);
@@ -128,7 +135,7 @@ export class TV {
       case 'bid': this.renderMain(); this.beep('coin'); return;
       case 'build': this.board.update(s); this.board.pulse(f.stop, 'claim'); return;
       case 'bankrupt': this.render(); this.beep('bad'); return wait(t);
-      default: return t ? wait(t) : undefined;
+      default: this.renderMain(); return t ? wait(t) : undefined;
     }
   }
 
@@ -140,14 +147,6 @@ export class TV {
     this.$float.appendChild(el); setTimeout(() => el.remove(), 1500);
   }
 
-  showCard(f) {
-    const c = CARDS[f.deck][f.i], p = getP(this.state, f.p);
-    this.$card.className = 'cardlay ' + f.deck; this.$card.hidden = false;
-    this.$card.innerHTML = `<div class="bigcard"><div class="deck">${icon(f.deck, 34)}<span>${f.deck === 'fate' ? 'Fate' : 'Favor'}</span></div><p></p><div class="for"></div></div>`;
-    this.$card.querySelector('p').textContent = c.text;
-    this.$card.querySelector('.for').textContent = p ? `Drawn by ${p.name}` : '';
-  }
-
   // ---------- render ----------
   render() {
     const s = this.state; if (!s) return;
@@ -155,79 +154,77 @@ export class TV {
     this.root.dataset.phase = s.phase;
     this.$lobby.hidden = s.phase !== 'lobby'; this.$ending.hidden = s.phase !== 'ended';
     this.root.querySelector('.hud').hidden = s.phase !== 'playing';
+    if (s.phase !== 'playing') { this.board.lot(-1); this.board.focus(-1); }
     if (s.phase === 'lobby') return this.renderLobby();
     if (s.phase === 'ended') return this.renderEnding();
-    this.renderHouses(); this.renderMain(); this.renderSide();
+    this.renderHouses(); this.renderMain();
   }
 
+  // While events are still playing, the bar and the purses stay with the house whose move is on screen.
+  shownTurn() {
+    const s = this.state, now = s.turn ? s.turn.p : null;
+    if (!this.running || !this.turnOf || !getP(s, this.turnOf)) this.turnOf = now;
+    return this.turnOf;
+  }
+
+  // One purse per house, and the code for anyone who needs to get back in.
   renderHouses() {
-    const s = this.state, waiting = new Set(waitingOn(s));
+    const s = this.state, waiting = new Set(waitingOn(s)), url = this.opts.local ? null : this.opts.joinUrl(s.code), turn = this.shownTurn();
+    if (url && this.qrFor !== url) { this.qrFor = url; this.qr = qrSvg(url); }
     this.$houses.classList.toggle('many', s.players.length > 6);
-    this.$houses.innerHTML = `<h3>Houses</h3>` + s.players.map((p) => {
-      const stops = stopsOf(s, p.id).length, realms = Object.keys(REALMS).filter(r => STOPS.some(x => x.realm === r) && s.owned && STOPS.filter(x => x.realm === r).every(x => s.owned[x.id] && s.owned[x.id].o === p.id));
-      const tags = [p.out ? 'folded' : `${stops} ${stops === 1 ? 'stop' : 'stops'}`];
-      if (realms.length) tags.push(realms.length === 1 ? REALMS[realms[0]].short : `${realms.length} realms`);
-      if (p.inMists) tags.push('in the Mists'); if (p.bot && !p.out) tags.push('rival'); if (totalDebt(s, p.id)) tags.push('in debt');
-      return `<div class="house ${s.turn && s.turn.p === p.id ? 'active' : ''} ${p.out ? 'out' : ''} ${waiting.has(p.id) ? 'waiting' : ''}" data-id="${esc(p.id)}">
+    this.$houses.innerHTML = s.players.map((p) => {
+      const stops = stopsOf(s, p.id).length;
+      const note = p.out ? 'folded' : totalDebt(s, p.id) ? 'in debt' : p.inMists ? 'in the Mists' : `${stops} ${stops === 1 ? 'stop' : 'stops'}`;
+      return `<div class="purse ${turn === p.id ? 'active' : ''} ${p.out ? 'out' : ''} ${waiting.has(p.id) ? 'waiting' : ''}" data-id="${esc(p.id)}">
         <span class="tok" style="--pc:${p.color}">${icon(p.sigil, 24)}</span>
-        <div class="who"><b>${esc(p.name)}</b><small>${esc(tags.join(' · '))}</small></div>
-        <div class="cash">${p.out ? '' : money(p.cash)}</div></div>`;
-    }).join('');
+        <div class="who"><b>${esc(p.name)}</b><span class="cash">${p.out ? '' : money(p.cash)}</span><small class="${/stops?$/.test(note) ? 'plain' : ''}">${esc(note)}</small></div></div>`;
+    }).join('') + (this.opts.local ? '' : `<div class="rejoin">${url ? `<div class="qr sm">${this.qr}</div>` : ''}<div><small>Table code</small><b>${esc(s.code)}</b></div></div>`);
   }
 
+  // Whose turn, the dice, and the latest line of the story. During an auction the story gives way to the lot.
   renderMain() {
-    const s = this.state; if (!s || s.phase === 'lobby') return;
-    const t = s.turn, p = t ? getP(s, t.p) : null;
-    const roundLine = s.maxRounds ? `Round ${s.round} of ${s.maxRounds}` : `Round ${s.round}${stipendNow(s) < RULES.stipend ? ` · stipend ${stipendNow(s)}` : ''}`;
-    const last = s.log[s.log.length - 1];
-    const d = this.dice;
-    let ctx = '';
+    const s = this.state; if (!s || s.phase !== 'playing') return;
+    const t = s.turn, pid = this.shownTurn(), p = pid ? getP(s, pid) : null, d = this.dice;
+    const round = s.maxRounds ? `Round ${s.round} of ${s.maxRounds}` : `Round ${s.round}${stipendNow(s) < RULES.stipend ? `, stipend ${stipendNow(s)}` : ''}`;
+    let last = null;
+    for (let i = s.log.length - 1; i >= 0 && !last; i--) if (!this.limit || s.log[i].n < this.limit) last = s.log[i];
+    let status = '';
+    if (p) {
+      if (this.now === 'dice') status = 'rolling';
+      else if (this.now === 'move') status = 'on the road';
+      else if (!t || t.p !== p.id) status = '';
+      else if (s.debts.length) status = s.debts.map(x => `${x.from === p.id ? 'owes' : esc(getP(s, x.from).name) + ' owes'} ${x.amt} and is raising funds`).join(', ');
+      else if (s.auction) status = 'sent it to auction';
+      else if (t.stage === 'buy') status = `deciding on ${esc(STOPS[t.offer].name)}`;
+      else if (t.stage === 'gate') status = 'may step through a Waygate';
+      else if (t.stage === 'roll') status = p.inMists ? 'lost in the Mists' : (t.rolls ? 'rolled doubles, goes again' : 'to roll');
+      else if (t.stage === 'done') status = 'wrapping up';
+    }
+    let tell;
     if (s.auction) {
       const a = s.auction, st = STOPS[a.stop], hi = a.high ? getP(s, a.high) : null;
-      const inPlay = s.players.filter(q => !q.out && !a.passed.includes(q.id));
-      ctx = `<div class="ctx auction" style="--c:${stopColor(st)}">
-        <div class="lot"><span class="chip">${esc(stopKind(st))}</span><b>${esc(st.name)}</b><small>list price ${st.price}</small></div>
-        <div class="bid"><span class="amt">${a.high ? money(a.bid) : 'No bids yet'}</span><span class="by">${hi ? 'led by ' + esc(hi.name) : `opening bid ${RULES.minBid}`}</span></div>
-        <div class="clock"><i></i></div>
-        <div class="still">${inPlay.map(q => `<span class="tok sm ${a.high === q.id ? 'lead' : ''}" style="--pc:${q.color}">${icon(q.sigil, 16)}</span>`).join('')}<small>still bidding</small></div>
-      </div>`;
-    } else if (p && s.phase === 'playing') {
-      const st = STOPS[this.board.shown[p.id] ?? p.pos], o = s.owned[st.id], owner = o ? getP(s, o.o) : null;
-      let detail = st.note;
-      if (st.price && !o) detail = `Unclaimed. Price ${st.price}.`;
-      else if (owner) detail = o.m ? `Held by ${owner.name}. Mortgaged, no toll.` : `Held by ${owner.name}. Toll ${st.type === 'works' ? `${rentFor(s, st.id, 1)} × the roll` : rentFor(s, st.id)}${st.type === 'hold' && o.lv ? ' · ' + LEVEL_NAMES[o.lv].toLowerCase() : ''}.`;
-      let ask = '';
-      if (s.debts.length) ask = s.debts.map(x => `${esc(getP(s, x.from).name)} owes ${x.amt} and is raising funds`).join(' · ');
-      else if (t.stage === 'buy') ask = `${esc(p.name)} is deciding: claim it or send it to auction`;
-      else if (t.stage === 'gate') ask = `${esc(p.name)} may step through a Waygate`;
-      else if (t.stage === 'roll') ask = p.inMists ? `${esc(p.name)} is lost in the Mists` : (t.rolls ? `Doubles. ${esc(p.name)} rolls again` : `${esc(p.name)} to roll`);
-      else if (t.stage === 'done') ask = `${esc(p.name)} is wrapping up`;
-      ctx = `<div class="ctx place" style="--c:${stopColor(st)}"><span class="chip">${esc(stopKind(st))}</span><b>${esc(st.name)}</b><small>${esc(detail)}</small><em>${ask}<span class="idle"></span></em></div>`;
+      this.board.lot(a.stop);
+      tell = `<div class="tell auction" style="--c:${stopColor(st)}"><small>Auction on every phone</small>
+        <div class="lotline"><b>${esc(st.name)}</b><span class="amt">${a.high ? money(a.bid) : `opens at ${RULES.minBid}`}</span><span class="by">${hi ? 'led by ' + esc(hi.name) : esc(stopKind(st)) + ', list price ' + st.price}</span></div>
+        <div class="clock"><i></i></div></div>`;
+    } else {
+      this.board.lot(-1);
+      tell = `<div class="tell"><small>${esc(round)}</small><p class="headline k-${last ? last.kind : 'info'}">${last ? esc(last.text) : ''}</p></div>`;
     }
     this.$main.innerHTML = `
-      <div class="round">${esc(roundLine)}</div>
-      <div class="turn">${p ? `<span class="tok lg" style="--pc:${p.color}">${icon(p.sigil, 40)}</span><h2>${esc(p.name)}</h2>` : ''}</div>
-      <div class="dice ${this.rolling ? 'rolling' : ''}">${d ? die(d[0]) + die(d[1]) : '<span class="die ghost"></span><span class="die ghost"></span>'}${d && !this.rolling ? `<span class="sum">${d[0] + d[1]}</span>` : ''}</div>
-      <p class="headline k-${last ? last.kind : 'info'}">${last ? esc(last.text) : ''}</p>
-      ${ctx}`;
+      <div class="who">${p ? `<span class="tok lg" style="--pc:${p.color}">${icon(p.sigil, 40)}</span><div><h2>${esc(p.name)}</h2><p class="status">${status}<span class="idle"></span></p></div>` : ''}</div>
+      <div class="dice ${this.rolling ? 'rolling' : ''}">${d ? die(d[0]) + die(d[1]) : '<span class="die ghost"></span><span class="die ghost"></span>'}<span class="sum">${d && !this.rolling ? d[0] + d[1] : ''}</span></div>
+      ${tell}`;
   }
 
   tickClock() {
     const s = this.state; if (!s) return;
     const idle = this.$main.querySelector('.idle');
-    if (idle) { const sec = Math.floor((Date.now() - (this.changedAt || Date.now())) / 1000); const text = sec >= 30 && !s.auction ? ` · waiting ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : ''; if (idle.textContent !== text) idle.textContent = text; }
+    if (idle) { const sec = Math.floor((Date.now() - (this.changedAt || Date.now())) / 1000); const text = sec >= 30 && !s.auction && !this.running ? `, waiting ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : ''; if (idle.textContent !== text) idle.textContent = text; }
     if (!s.auction) return;
     const bar = this.$main.querySelector('.clock i'); if (!bar) return;
     const left = Math.max(0, s.auction.ends - Date.now()), full = s.auction.high ? RULES.auctionBidMs : RULES.auctionOpenMs;
     bar.style.width = Math.min(100, left / full * 100) + '%'; bar.parentElement.classList.toggle('late', left < 3000);
-  }
-
-  renderSide() {
-    const s = this.state, url = this.opts.local ? null : this.opts.joinUrl(s.code);
-    const log = s.log.slice(this.opts.local ? -7 : -6).map(l => `<li class="k-${l.kind}">${esc(l.text)}</li>`).join('');
-    this.$side.innerHTML = `
-      ${this.opts.local ? '' : `<div class="rejoin">${url ? `<div class="qr sm">${qrSvg(url)}</div>` : ''}<div><small>Table code</small><b>${esc(s.code)}</b><small>${url ? 'Scan to rejoin' : 'Enter on your phone'}</small></div></div>`}
-      <h3>Chronicle</h3><ul class="log">${log}</ul>`;
   }
 
   renderLobby() {
@@ -239,15 +236,15 @@ export class TV {
     const live = this.opts.online ? this.opts.online() : true;
     const linkNote = this.opts.local ? '' : this.opts.linkKind === 'live' ? (live ? 'Anyone can join from their own phone. No account needed.' : 'Connecting the live link. Phones can join once it is up.') : this.opts.linkKind === 'room' ? 'Phones signed in to this Claude account can join from anywhere.' : this.opts.linkKind === 'tabs' ? (this.opts.inClaude ? 'The live link did not connect, so phones cannot reach this table yet. Close the table and host again.' : 'Preview link: other tabs in this browser can join.') : '';
     this.$lobby.innerHTML = `
-      <header>${icon('mobius', 62)}<div><h1>${esc(GAME_NAME)}</h1><p>${esc(TAGLINE)} Claim the Strip, raise your outposts, and outlast the other houses.</p></div></header>
+      <header>${icon('mobius', 62)}<div><h1>${esc(GAME_NAME)}</h1><p>${esc(TAGLINE)} Claim the stops, raise your outposts, and outlast the other houses.</p></div></header>
       <div class="lobby-grid">
         <div class="join">${this.opts.local ? `<div class="local-note">${icon('table', 80)}<b>One-screen table</b></div>` : `${url ? `<div class="qr">${qrSvg(url)}</div>` : ''}<div class="code"><small>Table code</small><b>${esc(s.code)}</b></div>`}<p>${esc(how)}</p><small class="link-note">${esc(linkNote)}</small></div>
         <div class="seats ${s.players.length > 4 ? 'many' : ''}"><h3>Houses at the table <span>${s.players.length} of ${RULES.maxPlayers}</span></h3><div class="seatgrid">${seats || '<p class="empty">No one seated yet.</p>'}</div></div>
         <div class="setup"><h3>Game length</h3>
           ${Object.entries(L).map(([k, v]) => `<button class="opt ${s.length === k ? 'on' : ''}" data-act="length" data-v="${k}"><b>${v.label}</b><small>${esc(lengthBlurb(k, s.players.length))}</small></button>`).join('')}
           <div class="row"><button class="btn ghost" data-act="addRival" ${s.players.length >= RULES.maxPlayers ? 'disabled' : ''}>Add a rival house</button>
-          <button class="btn primary" data-act="start" ${s.players.length < 2 ? 'disabled' : ''}>Start the game</button></div>
-          <small>${this.opts.local ? '' : 'The first phone to join is table captain and can also start the game.'}</small>
+          <button class="btn primary" data-act="start" ${s.players.length < RULES.minPlayers ? 'disabled' : ''}>Start the game</button></div>
+          <small class="${s.players.length < RULES.minPlayers ? 'need' : ''}">${s.players.length < RULES.minPlayers ? `Seat at least three houses to begin: ${RULES.minPlayers - s.players.length} more to go. Rival houses count.` : this.opts.local ? '' : 'The first phone to join is table captain and can also start the game.'}</small>
         </div>
       </div>`;
   }

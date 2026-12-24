@@ -1,159 +1,182 @@
-// The board is a Möbius strip seen from above: one band with a half twist in it.
-// A road drawn off-centre on such a band runs around twice before it closes, so the
-// 36 stops sit in two lanes. The outer lane is the first time around (the Overside),
-// the inner lane the second (the Underside), and the twist carries you between them.
-// A canvas holds the band; DOM tiles hold the stops and tokens so text stays crisp.
-import { STOPS, N, REALMS, REALM_STOPS, stopColor, stopGlyph } from './data.js';
+// The board is one road drawn as a figure of eight. The top loop is the Above (daylight),
+// the bottom loop is the Below (night), and a single twist on the horizon joins them.
+// Tiles line the road like buildings on a street; tokens travel on the road itself.
+// A canvas holds the sky, the dark and the road. DOM tiles and tokens keep text crisp.
+import { STOPS, N, HALF_N, RULES, SIDES, sideOf, stopColor, stopGlyph, stopKind } from './data.js';
+import { rentFor } from './engine.js';
 import { icon, lumen, esc } from './icons.js';
 
 export const W = 1920, H = 1080;
-const C = { x: 127, y: 127, w: 1666, h: 826, r: 104 }; // centre line of the band
-const HALF = 97, LANE = 45, TW = 150, SLOTS = N / 2;
-const RUN_H = C.w - 2 * C.r, RUN_V = C.h - 2 * C.r, ARC = Math.PI * C.r / 2;
-export const LOOP = 2 * RUN_H + 2 * RUN_V + 4 * ARC;
-const LEFT = C.x, TOP = C.y, RIGHT = C.x + C.w, BOTTOM = C.y + C.h, MID = C.x + C.w / 2;
+const MID_X = W / 2, MID_Y = H / 2;
+const LANE = 62;                         // thickness of the road
+const RL = 60, RR = W - 60, R = 56;      // centre line of the two end runs, and its corner radius
+const Y_OUT = 169, Y_IN = 495;           // Above: centre line of the far lane and of the lane by the horizon
+const TILE_H = 120, KERB = 6, GAP = 8;
+const OUT_X0 = 34, OUT_W = 178;          // ten tiles along each far lane
+const INN_X0 = 96, INN_W = 177;          // four and four along each horizon lane, with the twist between
+export const GAP_L = INN_X0 + 4 * INN_W + 3 * GAP, GAP_R = W - GAP_L; // the twist sits between these
 
-// Point on the centre line, s measured from the middle of the twist (bottom centre), clockwise on screen.
-export function centre(s) {
-  s = ((s % LOOP) + LOOP) % LOOP;
-  const r = C.r;
-  const arc = (cx, cy, a0, t) => { const a = a0 + t * Math.PI / 2, c = Math.cos(a), sn = Math.sin(a); return { x: cx + r * c, y: cy + r * sn, nx: -c, ny: -sn }; };
-  let d = s;
-  if (d < RUN_H / 2) return { x: MID - d, y: BOTTOM, nx: 0, ny: -1 };
-  d -= RUN_H / 2;
-  if (d < ARC) return arc(LEFT + r, BOTTOM - r, Math.PI / 2, d / ARC);
-  d -= ARC;
-  if (d < RUN_V) return { x: LEFT, y: BOTTOM - r - d, nx: 1, ny: 0 };
-  d -= RUN_V;
-  if (d < ARC) return arc(LEFT + r, TOP + r, Math.PI, d / ARC);
-  d -= ARC;
-  if (d < RUN_H) return { x: LEFT + r + d, y: TOP, nx: 0, ny: 1 };
-  d -= RUN_H;
-  if (d < ARC) return arc(RIGHT - r, TOP + r, Math.PI * 1.5, d / ARC);
-  d -= ARC;
-  if (d < RUN_V) return { x: RIGHT, y: TOP + r + d, nx: -1, ny: 0 };
-  d -= RUN_V;
-  if (d < ARC) return arc(RIGHT - r, BOTTOM - r, 0, d / ARC);
-  d -= ARC;
-  return { x: RIGHT - r - d, y: BOTTOM, nx: 0, ny: -1 };
-}
-// How flat the band lies at s: 1 flat, 0 edge-on at the pinch, -1 flat again but turned over.
-function turn(s) {
-  let d = ((s % LOOP) + LOOP) % LOOP; if (d > LOOP / 2) d -= LOOP;
-  return Math.abs(d) >= TW ? 1 : Math.cos(Math.PI * (d + TW) / (2 * TW));
-}
-const flat = (s) => Math.abs(turn(s));
-const at = (s, v) => { const p = centre(s); return { x: p.x + p.nx * v, y: p.y + p.ny * v }; };
-
-// ---------- tiles ----------
-const CW = 236, CH = 80, VW = 86, VH = 148;
-const TOP_X = [234, 477, 720, 964, 1207, 1450], SIDE_Y = [234, 388.5, 543, 697.5];
-function slot(k) {
-  if (k <= 1) return { o: 'h', side: 'bottom', x0: 567 - 250 * k };
-  if (k <= 5) return { o: 'v', side: 'left', y0: SIDE_Y[5 - k] };
-  if (k <= 11) return { o: 'h', side: 'top', x0: TOP_X[k - 6] };
-  if (k <= 15) return { o: 'v', side: 'right', y0: SIDE_Y[k - 12] };
-  return { o: 'h', side: 'bottom', x0: 1117 + 250 * (17 - k) };
-}
+// ---------- where each stop sits ----------
+// Above, in travel order: four tiles right of the twist, ten back along the top, four left of the twist.
+// The Below is the same thing mirrored, so stop k + 18 is always directly beneath stop k.
 export function cellOf(i) {
-  const k = i % SLOTS, under = i >= SLOTS, g = slot(k), out = under ? -1 : 1;
-  if (g.o === 'h') {
-    const lane = g.side === 'top' ? TOP - LANE * out : BOTTOM + LANE * out;
-    return { o: 'h', side: g.side, x: g.x0, y: lane - CH / 2, w: CW, h: CH, cx: g.x0 + 41, cy: lane, under, k };
-  }
-  const lane = g.side === 'left' ? LEFT - LANE * out : RIGHT + LANE * out;
-  return { o: 'v', side: g.side, x: lane - VW / 2, y: g.y0, w: VW, h: VH, cx: lane, cy: g.y0 + 37, under, k };
+  const k = i % HALF_N, below = i >= HALF_N;
+  let x, w, lane;
+  if (k <= 3) { x = GAP_R + k * (INN_W + GAP); w = INN_W; lane = Y_IN; }
+  else if (k <= 13) { x = OUT_X0 + (13 - k) * (OUT_W + GAP); w = OUT_W; lane = Y_OUT; }
+  else { x = INN_X0 + (k - 14) * (INN_W + GAP); w = INN_W; lane = Y_IN; }
+  let y = lane - LANE / 2 - KERB - TILE_H;
+  if (below) { y = H - y - TILE_H; lane = H - lane; }
+  return { x, y, w, h: TILE_H, cx: x + w / 2, cy: lane, below, k };
 }
 export const stopPoint = (i) => { const c = cellOf(i); return { x: c.cx, y: c.cy }; };
-// Does a forward hop from a to b ride the twist?
-export const crossesTwist = (a, b) => (a === SLOTS - 1 && b === SLOTS) || (a === N - 1 && b === 0);
 
-const GOLD = [240, 195, 95], TEAL = [85, 232, 228];
-const mix = (t, a = 1) => { const c = GOLD.map((g, i) => Math.round(g + (TEAL[i] - g) * t)); return `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
-const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
-// Where along the band's colour run a point sits: brass just after the twist, teal just before it.
-function shade(s) {
-  let d = ((s % LOOP) + LOOP) % LOOP; if (d > LOOP / 2) d -= LOOP;
-  if (Math.abs(d) < TW) return d < 0 ? 1 : 0;
-  const along = ((s % LOOP) + LOOP) % LOOP;
-  return (along - TW) / (LOOP - 2 * TW);
+// ---------- the road as one closed line ----------
+const STEP = 6;
+function loopAbove() {
+  const pts = [];
+  const line = (x0, y0, x1, y1) => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / STEP)); for (let i = 0; i <= n; i++) pts.push({ x: x0 + (x1 - x0) * i / n, y: y0 + (y1 - y0) * i / n }); };
+  const arc = (cx, cy, a0, a1) => { const n = Math.max(3, Math.round(Math.abs(a1 - a0) * R / STEP)); for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push({ x: cx + R * Math.cos(a), y: cy + R * Math.sin(a) }); } };
+  line(GAP_R, Y_IN, RR - R, Y_IN);
+  arc(RR - R, Y_IN - R, Math.PI / 2, 0);
+  line(RR, Y_IN - R, RR, Y_OUT + R);
+  arc(RR - R, Y_OUT + R, 0, -Math.PI / 2);
+  line(RR - R, Y_OUT, RL + R, Y_OUT);
+  arc(RL + R, Y_OUT + R, -Math.PI / 2, -Math.PI);
+  line(RL, Y_OUT + R, RL, Y_IN - R);
+  arc(RL + R, Y_IN - R, Math.PI, Math.PI / 2);
+  line(RL + R, Y_IN, GAP_L, Y_IN);
+  return pts;
+}
+// One strand of the twist: an S from the end of one horizon lane to the start of the other.
+function strand(y0, y1, n = 44) {
+  const pts = [], x0 = GAP_L, x1 = GAP_R, d = (x1 - x0) * 0.5;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, u = 1 - t;
+    pts.push({ x: u * u * u * x0 + 3 * u * u * t * (x0 + d) + 3 * u * t * t * (x1 - d) + t * t * t * x1, y: u * u * u * y0 + 3 * u * u * t * y0 + 3 * u * t * t * y1 + t * t * t * y1, t });
+  }
+  return pts;
+}
+const LOOP_A = loopAbove(), LOOP_B = LOOP_A.map(p => ({ x: p.x, y: H - p.y }));
+const DOWN = strand(Y_IN, H - Y_IN), UP = strand(H - Y_IN, Y_IN);
+const PATH = [];
+for (const part of [LOOP_A, DOWN, LOOP_B, UP]) for (const p of part) { const q = PATH[PATH.length - 1]; if (!q || Math.hypot(q.x - p.x, q.y - p.y) > 0.5) PATH.push({ x: p.x, y: p.y }); }
+if (Math.hypot(PATH[0].x - PATH[PATH.length - 1].x, PATH[0].y - PATH[PATH.length - 1].y) < 0.5) PATH.pop();
+const AT = STOPS.map((s) => { const c = cellOf(s.id); let best = 0, bd = Infinity; PATH.forEach((p, j) => { const d = (p.x - c.cx) ** 2 + (p.y - c.cy) ** 2; if (d < bd) { bd = d; best = j; } }); return best; });
+
+// The road between two neighbouring stops, as points to travel through.
+export function route(a, b) {
+  const dir = b === (a + 1) % N ? 1 : -1, n = PATH.length, pts = [stopPoint(a)];
+  for (let j = AT[a], guard = 0; j !== AT[b] && guard < n; guard++) { j = (j + dir + n) % n; pts.push(PATH[j]); }
+  pts[pts.length - 1] = stopPoint(b);
+  return pts;
 }
 
-// ---------- the band ----------
-export function drawStrip(canvas) {
+// ---------- drawing ----------
+const SAND = '#efd595', SAND_EDGE = '#a37d2f', NIGHT = '#131b38', NEON = '#45ece2';
+const lerp = (a, b, t) => a + (b - a) * t;
+const hex = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+const blend = (h0, h1, t, a = 1) => { const p = hex(h0), q = hex(h1); return `rgba(${Math.round(lerp(p[0], q[0], t))},${Math.round(lerp(p[1], q[1], t))},${Math.round(lerp(p[2], q[2], t))},${a})`; };
+const trace = (ctx, pts) => { ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); };
+
+export function drawBoard(canvas) {
   const ctx = canvas.getContext('2d');
-  const bg = ctx.createRadialGradient(W / 2, H / 2, 100, W / 2, H / 2, 1180);
-  bg.addColorStop(0, '#0e1c30'); bg.addColorStop(0.6, '#08111f'); bg.addColorStop(1, '#04080f');
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = 'rgba(150,190,235,.07)';
-  for (let y = 18; y < H; y += 36) for (let x = 18; x < W; x += 36) ctx.fillRect(x, y, 2, 2);
+  // The Above: a day sky that brightens toward the horizon.
+  const sky = ctx.createLinearGradient(0, 0, 0, MID_Y);
+  sky.addColorStop(0, '#12386a'); sky.addColorStop(0.5, '#2670b4'); sky.addColorStop(1, '#7cc3ea');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, MID_Y);
+  // The Below: the dark under the road, lit from the horizon.
+  const deep = ctx.createLinearGradient(0, MID_Y, 0, H);
+  deep.addColorStop(0, '#24134d'); deep.addColorStop(0.42, '#0d0c26'); deep.addColorStop(1, '#04050c');
+  ctx.fillStyle = deep; ctx.fillRect(0, MID_Y, W, MID_Y);
+  // Sun on the horizon behind the twist: warm light above it, its afterglow below.
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, MID_Y); ctx.clip();
+  const sun = ctx.createRadialGradient(MID_X, MID_Y + 30, 30, MID_X, MID_Y + 30, 760);
+  sun.addColorStop(0, 'rgba(255,236,178,.95)'); sun.addColorStop(0.16, 'rgba(255,224,150,.5)'); sun.addColorStop(0.5, 'rgba(255,214,140,.12)'); sun.addColorStop(1, 'rgba(255,214,140,0)');
+  ctx.fillStyle = sun; ctx.fillRect(0, 0, W, MID_Y); ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.rect(0, MID_Y, W, MID_Y); ctx.clip();
+  const glow = ctx.createRadialGradient(MID_X, MID_Y - 30, 30, MID_X, MID_Y - 30, 700);
+  glow.addColorStop(0, 'rgba(255,79,174,.5)'); glow.addColorStop(0.3, 'rgba(160,90,255,.16)'); glow.addColorStop(1, 'rgba(120,90,255,0)');
+  ctx.fillStyle = glow; ctx.fillRect(0, MID_Y, W, MID_Y); ctx.restore();
+  // The horizon itself.
+  const hz = ctx.createLinearGradient(0, 0, W, 0);
+  hz.addColorStop(0, 'rgba(255,240,200,.25)'); hz.addColorStop(0.5, 'rgba(255,246,220,.95)'); hz.addColorStop(1, 'rgba(255,240,200,.25)');
+  ctx.fillStyle = hz; ctx.fillRect(0, MID_Y - 1.5, W, 3);
 
-  // Samples around the loop, finer through the twist, with one exactly on the pinch.
-  const ss = [];
-  for (let s = -TW; s < TW; s += 5) ss.push(s);
-  for (let s = TW; s < LOOP - TW; s += 6) ss.push(s);
-  ss.push(LOOP - TW);
-  const quad = (s0, s1, v0, v1) => {
-    const f0 = flat(s0), f1 = flat(s1), a = at(s0, v0 * f0), b = at(s0, v1 * f0), c = at(s1, v1 * f1), d = at(s1, v0 * f1);
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.closePath();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
+  // Above: sunlit stone with a soft shadow beneath it.
+  ctx.save(); ctx.shadowColor = 'rgba(8,30,62,.45)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 6;
+  trace(ctx, LOOP_A); ctx.strokeStyle = SAND_EDGE; ctx.lineWidth = LANE + 6; ctx.stroke(); ctx.restore();
+  // Below: dark road with a neon kerb.
+  ctx.save(); ctx.shadowColor = NEON; ctx.shadowBlur = 18;
+  trace(ctx, LOOP_B); ctx.strokeStyle = NEON; ctx.lineWidth = LANE + 6; ctx.stroke(); ctx.restore();
+
+  // The twist: two strands cross on the horizon. The road coming down from the Above passes over the
+  // road climbing out of the Below, and each takes on its new surface only after the crossing,
+  // so the eye can follow one strand straight through.
+  const ribbon = (pts, from, to, edgeFrom, edgeTo, over) => {
+    const left = [], right = [];
+    pts.forEach((p, i) => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const nx = -(b.y - a.y) / len, ny = (b.x - a.x) / len, half = (LANE / 2) * (1 - 0.32 * Math.sin(Math.PI * p.t));
+      left.push({ x: p.x + nx * half, y: p.y + ny * half }); right.push({ x: p.x - nx * half, y: p.y - ny * half });
+    });
+    const run = (c0, c1) => { const g = ctx.createLinearGradient(GAP_L, 0, GAP_R, 0); g.addColorStop(0, c0); g.addColorStop(0.66, c0); g.addColorStop(0.96, c1); g.addColorStop(1, c1); return g; };
+    const shape = () => { ctx.beginPath(); left.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); right.slice().reverse().forEach(p => ctx.lineTo(p.x, p.y)); ctx.closePath(); };
+    if (over) { ctx.save(); ctx.shadowColor = 'rgba(2,6,18,.85)'; ctx.shadowBlur = 20; ctx.shadowOffsetY = 5; shape(); ctx.fillStyle = from; ctx.fill(); ctx.restore(); }
+    shape(); ctx.fillStyle = run(from, to); ctx.fill();
+    ctx.lineCap = 'round'; ctx.strokeStyle = run(edgeFrom, edgeTo); ctx.lineWidth = 3.5;
+    trace(ctx, left); ctx.stroke(); trace(ctx, right); ctx.stroke(); ctx.lineCap = 'butt';
   };
-  // Body of the band, then its colour.
-  for (let i = 0; i < ss.length - 1; i++) {
-    const s0 = ss[i], s1 = ss[i + 1], t = shade((s0 + s1) / 2), lie = flat((s0 + s1) / 2);
-    quad(s0, s1, -HALF, HALF); ctx.fillStyle = 'rgba(9,18,32,.86)'; ctx.fill();
-    quad(s0, s1, -HALF, HALF); ctx.fillStyle = mix(t, 0.05 + 0.09 * lie); ctx.fill();
-  }
-  // Rulings: a Möbius strip is a ruled surface, so straight lines across it are its natural grain.
-  ctx.lineCap = 'butt';
-  for (let s = -TW, n = 0; s < LOOP - TW; s += (Math.abs(s) < TW ? 7.5 : 12), n++) {
-    const f = flat(s), a = at(s, -HALF * f), b = at(s, HALF * f);
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
-    ctx.strokeStyle = mix(shade(s), (n % 5 === 0 ? 0.2 : 0.09) * (shade(s) > 0.5 ? 1.5 : 1)); ctx.lineWidth = 1; ctx.stroke();
-  }
-  // The two edges, which on this surface are one edge.
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  for (const side of [-1, 1]) for (let i = 0; i < ss.length - 1; i++) {
-    const a = at(ss[i], side * HALF * flat(ss[i])), b = at(ss[i + 1], side * HALF * flat(ss[i + 1]));
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
-    ctx.strokeStyle = mix(shade((ss[i] + ss[i + 1]) / 2), 0.9); ctx.lineWidth = 2.4; ctx.shadowColor = mix(shade(ss[i]), 0.8); ctx.shadowBlur = 10; ctx.stroke();
-  }
-  ctx.shadowBlur = 0;
+  ribbon(UP, NIGHT, SAND, NEON, SAND_EDGE, false);
+  ribbon(DOWN, SAND, NIGHT, SAND_EDGE, NEON, true);
 
-  // Realm light under each tile.
-  for (const [key, realm] of Object.entries(REALMS)) for (const id of REALM_STOPS[key]) {
-    const c = cellOf(id), x = c.x + c.w / 2, y = c.y + c.h / 2, g = ctx.createRadialGradient(x, y, 8, x, y, 150);
-    g.addColorStop(0, rgba(realm.color, 0.17)); g.addColorStop(1, rgba(realm.color, 0));
-    ctx.fillStyle = g; ctx.fillRect(x - 150, y - 150, 300, 300);
-  }
+  // Road surfaces go on last so their ends meet the twist cleanly.
+  trace(ctx, LOOP_A); ctx.strokeStyle = SAND; ctx.lineWidth = LANE; ctx.stroke();
+  trace(ctx, LOOP_B); ctx.strokeStyle = NIGHT; ctx.lineWidth = LANE; ctx.stroke();
 
-  // Direction marks: chevrons round each bend and along the two strands of the twist.
-  const chevron = (p, q, color) => {
-    const ang = Math.atan2(q.y - p.y, q.x - p.x), size = 9;
+  // Arrows all the way round, skipping the spots where tokens stand.
+  const stations = STOPS.map(s => stopPoint(s.id));
+  const arrow = (p, q, color, size = 11, width = 4) => {
+    const ang = Math.atan2(q.y - p.y, q.x - p.x);
     ctx.beginPath();
-    ctx.moveTo(q.x - Math.cos(ang - 0.6) * size, q.y - Math.sin(ang - 0.6) * size); ctx.lineTo(q.x, q.y);
-    ctx.lineTo(q.x - Math.cos(ang + 0.6) * size, q.y - Math.sin(ang + 0.6) * size);
-    ctx.strokeStyle = color; ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.moveTo(q.x - Math.cos(ang - 0.62) * size, q.y - Math.sin(ang - 0.62) * size); ctx.lineTo(q.x, q.y);
+    ctx.lineTo(q.x - Math.cos(ang + 0.62) * size, q.y - Math.sin(ang + 0.62) * size);
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.stroke(); ctx.lineCap = 'butt';
   };
-  const bends = [RUN_H / 2, RUN_H / 2 + ARC + RUN_V, RUN_H / 2 + 2 * ARC + RUN_V + RUN_H, RUN_H / 2 + 3 * ARC + 2 * RUN_V + RUN_H];
-  for (const s0 of bends) for (const [lane, marks] of [[-LANE, [0.33, 0.67]], [LANE, [0.5]]]) for (const f of marks) {
-    const s = s0 + ARC * f; chevron(at(s - 4, lane), at(s + 4, lane), mix(shade(s), 0.6));
+  const arrowsAlong = (pts, color, every) => {
+    let run = every / 2;
+    for (let i = 1; i < pts.length - 1; i++) {
+      run += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      if (run < every) continue;
+      if (stations.some(s => Math.hypot(s.x - pts[i].x, s.y - pts[i].y) < 40)) continue;
+      run = 0; arrow(pts[i - 1], pts[i + 1], color);
+    }
+  };
+  arrowsAlong(LOOP_A, 'rgba(120,88,26,.78)', 58);
+  arrowsAlong(LOOP_B, 'rgba(69,236,226,.85)', 58);
+  for (const [pts, a, b] of [[DOWN, 'rgba(120,88,26,.9)', 'rgba(69,236,226,.95)'], [UP, 'rgba(69,236,226,.95)', 'rgba(120,88,26,.9)']]) {
+    for (const t of [0.15, 0.3, 0.7, 0.86]) { const i = Math.round(t * (pts.length - 1)); arrow(pts[i - 1], pts[i + 1], t < 0.75 ? a : b, 10, 4); }
   }
-  for (const lane of [-LANE, LANE]) {
-    ctx.beginPath();
-    const over = (d) => lane * Math.cos(Math.PI * (d + TW) / (2 * TW)); // this strand swaps lanes across the twist
-    for (let d = -TW; d <= TW; d += 5) { const p = at(d, over(d)); if (d === -TW) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); }
-    ctx.setLineDash([3, 9]); ctx.strokeStyle = 'rgba(238,241,248,.5)'; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
-    for (const d of [-96, -52, 52, 96]) chevron(at(d - 4, over(d - 4)), at(d + 4, over(d + 4)), mix(d < 0 ? 1 : 0, 0.85));
-  }
+
+  // A plate on the road at every stop: this is where tokens stand. Realm stops wear their realm's colour.
+  STOPS.forEach((s) => {
+    const p = stopPoint(s.id), below = s.id >= HALF_N, realm = s.type === 'hold';
+    ctx.beginPath(); ctx.arc(p.x, p.y, 13, 0, Math.PI * 2);
+    ctx.fillStyle = realm ? stopColor(s) : below ? '#070c1c' : '#fff9ea'; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = below ? (realm ? '#eef4ff' : NEON) : (realm ? '#15233c' : '#7a5a1c'); ctx.stroke();
+  });
 }
 
 // A Möbius band in perspective, drawn from its own equation. Used on the start screen.
+const GOLD = [240, 195, 95], TEAL = [85, 232, 228];
+const mix = (t, a = 1) => { const c = GOLD.map((g, i) => Math.round(g + (TEAL[i] - g) * t)); return `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
 export function drawWire(canvas, opts = {}) {
   const ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
   ctx.clearRect(0, 0, w, h);
-  const R = 1, half = 0.46, tilt = opts.tilt ?? 1.08, spin = opts.spin ?? -0.5, scale = Math.min(w / 3.3, h / 1.85);
+  const half = 0.46, tilt = opts.tilt ?? 1.08, spin = opts.spin ?? -0.5, scale = Math.min(w / 3.3, h / 1.85);
   const pt = (t, v) => {
-    const a = t + spin, rr = R + v * half * Math.cos(t / 2);
+    const a = t + spin, rr = 1 + v * half * Math.cos(t / 2);
     const x = rr * Math.cos(a), y = rr * Math.sin(a), z = v * half * Math.sin(t / 2);
     return { x: w / 2 + x * scale, y: h / 2 + (y * Math.cos(tilt) - z * Math.sin(tilt)) * scale, depth: y * Math.sin(tilt) + z * Math.cos(tilt) };
   };
@@ -172,98 +195,99 @@ export function drawWire(canvas, opts = {}) {
 }
 
 // ---------- board DOM ----------
+const FOOT = { start: `collect ${RULES.stipend}`, favor: 'draw a card', fate: 'draw a card', mists: 'just passing', exchange: 'rings an auction', fogwall: 'up to the Mists' };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
 export class Board {
   constructor(root) {
-    this.root = root; this.stopEls = []; this.tokenEls = {}; this.shown = {};
+    this.root = root; this.stopEls = []; this.tokenEls = {}; this.shown = {}; this.gone = new Set(); this.moving = null;
     const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; canvas.className = 'map';
-    root.appendChild(canvas); drawStrip(canvas);
+    root.appendChild(canvas); drawBoard(canvas);
 
-    const notes = document.createElement('div'); notes.className = 'realm-names'; root.appendChild(notes);
-    const note = (text, x, y, rot, color, cls = 'realm-name') => {
-      const el = document.createElement('div'); el.className = cls; el.textContent = text;
-      el.style.cssText = `left:${x}px;top:${y}px;${color ? `color:${color};` : ''}transform:translate(-50%,-50%) rotate(${rot}deg)`;
-      notes.appendChild(el);
-    };
-    // Each realm is named beside its longest run of tiles: outside the band on the Overside, inside on the Underside.
-    for (const [key, realm] of Object.entries(REALMS)) {
-      const cells = REALM_STOPS[key].map(cellOf), bySide = {};
-      for (const c of cells) (bySide[c.side + (c.side === 'bottom' && c.x > MID ? 'R' : '')] ||= []).push(c);
-      const run = Object.values(bySide).sort((a, b) => b.length - a.length)[0], c0 = run[0], under = c0.under;
-      const mx = (Math.min(...run.map(c => c.x)) + Math.max(...run.map(c => c.x + c.w))) / 2, my = (Math.min(...run.map(c => c.y)) + Math.max(...run.map(c => c.y + c.h))) / 2;
-      const outer = C.x - HALF - 15, inner = C.x + HALF + 14; // distances from the screen edge to just outside and just inside the band
-      if (c0.side === 'top') note(realm.name, mx, under ? inner : outer, 0, realm.color);
-      else if (c0.side === 'bottom') note(realm.name, mx, under ? H - inner : H - outer, 0, realm.color);
-      else if (c0.side === 'left') note(realm.name, under ? inner : outer, my, -90, realm.color);
-      else note(realm.name, under ? W - inner : W - outer, my, 90, realm.color);
+    // The two sides are named where they meet, either side of the twist.
+    for (const side of ['above', 'below']) {
+      const el = document.createElement('div'); el.className = 'side-plate ' + side;
+      const top = side === 'above' ? Y_IN - LANE / 2 - KERB - TILE_H : H - (Y_IN - LANE / 2 - KERB);
+      el.style.cssText = `left:${GAP_L}px;top:${top}px;width:${GAP_R - GAP_L}px;height:${TILE_H}px`;
+      el.innerHTML = `${icon(SIDES[side].glyph, 40)}<b>${esc(SIDES[side].name)}</b>`;
+      root.appendChild(el);
     }
-    note('the twist', MID, BOTTOM - 62, 0, '', 'realm-name twist-note');
 
     const layer = document.createElement('div'); layer.className = 'stops'; root.appendChild(layer);
     STOPS.forEach((s) => {
       const c = cellOf(s.id), el = document.createElement('div');
-      const big = ['start', 'mists', 'exchange', 'fogwall'].includes(s.type);
-      el.className = `stop t-${s.type} o-${c.o}${c.under ? ' under' : ''}`; el.dataset.id = s.id;
+      el.className = `stop ${sideOf(s.id)} t-${s.type}`; el.dataset.id = s.id;
       el.style.cssText = `left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px;--c:${stopColor(s)}`;
-      el.innerHTML = `<div class="disc">${icon(stopGlyph(s), big ? 36 : 32)}</div><div class="flag" hidden></div>
-        <div class="label"><b>${esc(s.name)}</b><span class="sub"></span></div>`;
+      el.innerHTML = `<div class="band">${icon(stopGlyph(s), 19)}<span>${esc(stopKind(s))}</span></div><b class="name">${esc(s.name)}</b><div class="foot"></div>`;
       layer.appendChild(el); this.stopEls.push(el);
     });
     this.tokens = document.createElement('div'); this.tokens.className = 'tokens'; root.appendChild(this.tokens);
   }
 
-  // Ownership, buildings and prices.
+  // Who holds what, what it costs to land there, and what has been built.
   update(state) {
     const byId = {}; for (const p of state.players) byId[p.id] = p;
     STOPS.forEach((s) => {
-      const el = this.stopEls[s.id], o = state.owned[s.id], sub = el.querySelector('.sub'), flag = el.querySelector('.flag');
-      const key = o ? `${o.o}|${o.lv}|${o.m}` : (s.price ? 'free' : s.amount ? 'levy' : '');
+      const el = this.stopEls[s.id], o = state.owned[s.id], owner = o ? byId[o.o] : null, foot = el.querySelector('.foot');
+      let html;
+      if (owner) {
+        const toll = o.m ? '' : s.type === 'works' ? `${rentFor(state, s.id, 1)}× roll` : String(rentFor(state, s.id));
+        const built = o.m ? '' : o.lv >= 5 ? `<span class="pips citadel">${icon('tower', 17)}</span>` : o.lv > 0 ? `<span class="pips">${'<i></i>'.repeat(o.lv)}</span>` : '';
+        html = `<span class="holder">${icon(owner.sigil, 17)}</span>${built}${o.m ? '<em>mortgaged</em>' : `<span class="toll">toll ${toll}</span>`}`;
+      } else html = s.price ? `<span class="price">${lumen(13)}${s.price}</span>` : s.amount ? `pay ${s.amount}` : (FOOT[s.type] || '');
+      const key = (owner ? owner.color : '') + html;
       if (el.dataset.key === key) return; el.dataset.key = key;
-      el.classList.toggle('owned', !!o); el.classList.toggle('mortgaged', !!(o && o.m));
-      if (o && byId[o.o]) {
-        const owner = byId[o.o];
-        flag.innerHTML = icon(owner.sigil, 16); flag.style.background = owner.color; flag.hidden = false;
-        el.style.setProperty('--oc', owner.color);
-        if (o.m) sub.innerHTML = '<em>mortgaged</em>';
-        else if (o.lv >= 5) sub.innerHTML = `<span class="pips citadel">${icon('tower', 18)}</span>`;
-        else if (o.lv > 0) sub.innerHTML = `<span class="pips">${'<i></i>'.repeat(o.lv)}</span>`;
-        else sub.innerHTML = '';
-      } else {
-        flag.hidden = true; flag.innerHTML = ''; el.style.removeProperty('--oc');
-        sub.innerHTML = s.price ? `${lumen(12)}${s.price}` : s.amount ? `pay ${s.amount}` : '';
-      }
+      el.classList.toggle('owned', !!owner); el.classList.toggle('mortgaged', !!(owner && o.m));
+      if (owner) el.style.setProperty('--oc', owner.color); else el.style.removeProperty('--oc');
+      foot.innerHTML = html;
     });
   }
 
   ensureTokens(state) {
-    const seen = new Set();
+    const seen = new Set(); this.gone = new Set();
     state.players.forEach((p) => {
-      seen.add(p.id);
+      seen.add(p.id); if (p.out) this.gone.add(p.id);
       let el = this.tokenEls[p.id];
       if (!el) { el = document.createElement('div'); el.className = 'token'; this.tokens.appendChild(el); this.tokenEls[p.id] = el; this.shown[p.id] = p.pos; }
-      const key = p.sigil + p.color; if (el.dataset.key !== key) { el.dataset.key = key; el.style.setProperty('--pc', p.color); el.innerHTML = icon(p.sigil, 24); }
+      const key = p.sigil + p.color; if (el.dataset.key !== key) { el.dataset.key = key; el.style.setProperty('--pc', p.color); el.innerHTML = icon(p.sigil, 26); }
       el.classList.toggle('out', !!p.out); el.classList.toggle('lost', !!p.inMists);
       el.classList.toggle('active', !!state.turn && state.turn.p === p.id && state.phase === 'playing');
     });
     for (const id of Object.keys(this.tokenEls)) if (!seen.has(id)) { this.tokenEls[id].remove(); delete this.tokenEls[id]; delete this.shown[id]; }
   }
-  // Lay tokens out on the disc of the tile they are shown on.
+  // Tokens stand on the road in front of their stop: side by side, or in a tight zigzag when it is crowded.
   layout() {
     const groups = {};
-    for (const [id, pos] of Object.entries(this.shown)) (groups[pos] ||= []).push(id);
+    for (const [id, pos] of Object.entries(this.shown)) if (id !== this.moving && !this.gone.has(id)) (groups[pos] ||= []).push(id);
     for (const [pos, ids] of Object.entries(groups)) {
-      const p = stopPoint(Number(pos));
+      const p = stopPoint(Number(pos)), n = ids.length, small = n > 4, step = small ? 21 : 44;
       ids.forEach((id, i) => {
         const el = this.tokenEls[id]; if (!el) return;
-        const a = (i / ids.length) * Math.PI * 2 - Math.PI / 2, rr = ids.length > 4 ? 24 : ids.length > 1 ? 20 : 0;
-        el.classList.toggle('small', ids.length > 4);
-        el.style.left = (p.x + Math.cos(a) * rr) + 'px'; el.style.top = (p.y + Math.sin(a) * rr) + 'px';
+        el.classList.toggle('small', small);
+        el.style.left = (p.x + (i - (n - 1) / 2) * step) + 'px'; el.style.top = (p.y + (small ? (i % 2 ? 9 : -9) : 0)) + 'px';
         el.style.zIndex = 10 + i;
       });
     }
   }
-  snap(state) { for (const p of state.players) this.shown[p.id] = p.pos; this.layout(); }
-  setShown(pid, pos) { this.shown[pid] = pos; this.layout(); }
+  still() { this.moving = null; for (const el of Object.values(this.tokenEls)) { el.classList.remove('travel', 'flip'); if (el.getAnimations) el.getAnimations().forEach(a => { if (a.id === 'travel') a.cancel(); }); } }
+  snap(state) { this.still(); for (const p of state.players) this.shown[p.id] = p.pos; this.layout(); }
+  setShown(pid, pos) { if (this.moving === pid) this.moving = null; const el = this.tokenEls[pid]; if (el) el.classList.remove('travel'); this.shown[pid] = pos; this.layout(); }
+  // Carry one token along the road from a stop to the next one.
+  travel(pid, a, b, ms) {
+    const el = this.tokenEls[pid]; if (!el) return wait(ms);
+    const pts = route(a, b), d = [0]; let total = 0;
+    for (let i = 1; i < pts.length; i++) { total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); d.push(total); }
+    const end = pts[pts.length - 1];
+    if (this.moving !== pid) { this.moving = pid; this.layout(); }
+    this.shown[pid] = b; el.classList.add('travel'); el.classList.remove('small'); el.style.zIndex = 40;
+    el.style.left = end.x + 'px'; el.style.top = end.y + 'px';
+    if (!el.animate || !total) return wait(ms);
+    const anim = el.animate(pts.map((p, i) => ({ left: p.x + 'px', top: p.y + 'px', offset: d[i] / total })), { duration: ms, easing: 'linear' });
+    anim.id = 'travel';
+    return Promise.race([anim.finished.catch(() => {}), wait(ms + 120)]);
+  }
   centerOf(pid) { const el = this.tokenEls[pid]; return el ? { x: parseFloat(el.style.left), y: parseFloat(el.style.top) } : null; }
   pulse(stop, cls = 'pulse') { const el = this.stopEls[stop]; if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
   focus(stop) { this.stopEls.forEach((el, i) => el.classList.toggle('focus', i === stop)); }
+  lot(stop) { this.stopEls.forEach((el, i) => el.classList.toggle('lot', i === stop)); }
 }

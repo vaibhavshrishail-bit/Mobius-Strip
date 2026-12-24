@@ -25,6 +25,10 @@ const LINE = {
   sound: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
   mute: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5"/>',
   outpost: '<path d="M5 20V11l7-6 7 6v9z"/>',
+  nadir: '<path d="M3.5 5h17L12 20.5z"/><path d="M8.6 9h6.8L12 14.6z"/>',
+  moon: '<path d="M19.6 14.4A8.2 8.2 0 1 1 9.6 4.4a6.4 6.4 0 0 0 10 10z"/>',
+  down: '<path d="M12 4v15M5.5 12.5L12 19l6.5-6.5"/>',
+  up: '<path d="M12 20V5M5.5 11.5L12 5l6.5 6.5"/>',
   // The mark: one closed line that goes round twice and crosses itself once, like a road on a Möbius strip.
   mobius: '<path d="M9.4 19.3H6.2a4 4 0 0 1-4-4V8.7a4 4 0 0 1 4-4h11.6a4 4 0 0 1 4 4v6.6a4 4 0 0 1-4 4h-3.2l-5.2-4.2H8.3a1.7 1.7 0 0 1-1.7-1.7v-2.8a1.7 1.7 0 0 1 1.7-1.7h7.4a1.7 1.7 0 0 1 1.7 1.7v2.8a1.7 1.7 0 0 1-1.7 1.7h-1.1z"/>',
 };
