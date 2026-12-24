@@ -1,0 +1,61 @@
+// Hand-drawn glyphs for realms, stops and house sigils. All original, 24x24.
+const LINE = {
+  reed: '<path d="M8 21V11M12 21V7M16 21v-8"/><path d="M8 11V8M12 7V3.6M16 13v-3" stroke-width="3.4"/>',
+  tree: '<path d="M12 3l5.5 8H14l4.5 6.5h-13L10 11H6.5z"/><path d="M12 17.5V21"/>',
+  anvil: '<path d="M5 6.5h11.5c1.6 0 2.8-.5 3.5-1.8V7c0 2.2-1.8 4-4 4h-1.3l1 5H18v3H7v-3h2.3l1-5H9A4 4 0 0 1 5 7z"/>',
+  cloud: '<path d="M7.5 18a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17.6 9.3 4.4 4.4 0 0 1 17 18z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+  wave: '<path d="M3 9c2-2.5 4-2.5 6 0s4 2.5 6 0 4-2.5 6 0M3 15c2-2.5 4-2.5 6 0s4 2.5 6 0 4-2.5 6 0"/>',
+  circuit: '<path d="M5.2 6H10l3 3h5.8M5.2 18H9l3-3h2.8M12 12h6.8"/><circle cx="20" cy="9" r="1.3"/><circle cx="16" cy="15" r="1.3"/><circle cx="20" cy="12" r="1.3"/><circle cx="4" cy="6" r="1.3"/><circle cx="4" cy="18" r="1.3"/>',
+  orbit: '<circle cx="12" cy="12" r="4.2"/><ellipse cx="12" cy="12" rx="10" ry="3.6" transform="rotate(-22 12 12)"/>',
+  lantern: '<path d="M9 5.5h6M10 5.5V3.5h4v2M8.5 8.5h7l1 8.5h-9zM10 17v2.5h4V17M12 11v3.5"/>',
+  favor: '<path d="M12 3.2l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6-4.4-4.2 6-.8z"/>',
+  fate: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  coin: '<ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/>',
+  gate: '<path d="M5 21V10a7 7 0 0 1 14 0v11M9 21V11a3 3 0 0 1 6 0v10M3 21h18"/>',
+  bolt: '<path d="M13.5 2.5L5 13.5h6l-1 8 8.5-11h-6z"/>',
+  mist: '<path d="M9 4h8M4 8h11M8 12h13M3 16h12M9 20h9"/>',
+  bell: '<path d="M6 17v-6a6 6 0 0 1 12 0v6l1.5 2h-15zM10 19.5a2 2 0 0 0 4 0M12 3v2"/>',
+  fogwall: '<path d="M4 5h13M4 9.5h8M4 14h13M4 18.5h6"/><path d="M16 15l4 3.5-4 3.5"/>',
+  swap: '<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/>',
+  deed: '<path d="M6 3.5h9l3.5 3.5v13.5H6zM14.5 3.5V7.5h4M9 12h6M9 15.5h6"/>',
+  dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+  table: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17"/>',
+  expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  sound: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+  mute: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5"/>',
+  outpost: '<path d="M5 20V11l7-6 7 6v9z"/>',
+  // The mark: one closed line that goes round twice and crosses itself once, like a road on a Möbius strip.
+  mobius: '<path d="M9.4 19.3H6.2a4 4 0 0 1-4-4V8.7a4 4 0 0 1 4-4h11.6a4 4 0 0 1 4 4v6.6a4 4 0 0 1-4 4h-3.2l-5.2-4.2H8.3a1.7 1.7 0 0 1-1.7-1.7v-2.8a1.7 1.7 0 0 1 1.7-1.7h7.4a1.7 1.7 0 0 1 1.7 1.7v2.8a1.7 1.7 0 0 1-1.7 1.7h-1.1z"/>',
+};
+const FILL = {
+  crescent: '<path d="M20.2 14.6A9 9 0 1 1 9.6 3.6a7.2 7.2 0 0 0 10.6 11z"/>',
+  star: '<path d="M12 1.8l2.5 7.7 7.7 2.5-7.7 2.5L12 22.2l-2.5-7.7L1.8 12l7.7-2.5z"/>',
+  tower: '<path d="M6.5 21V10.5H5V4h3v2.2h2.5V4h3v2.2H16V4h3v6.5h-1.5V21z"/>',
+  key: '<path fill-rule="evenodd" d="M8.2 2.8a5.4 5.4 0 0 1 5 7.4l8 8V21h-3.4v-1.9h-1.9v-1.9H14l-2.4-2.4A5.4 5.4 0 1 1 8.2 2.8zm-.8 3a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8z"/>',
+  crown: '<path d="M3.6 17.5L2 7.5l5.6 4.3L12 4.5l4.4 7.3L22 7.5l-1.6 10zM4 19h16v2H4z"/>',
+  hourglass: '<path d="M6 2.8h12v2.4l-4.6 6.8L18 18.8v2.4H6v-2.4l4.6-6.8L6 5.2z"/>',
+  compass: '<path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19zm4.6 4.9l-6.5 2.7-2.7 6.5 6.5-2.7z"/>',
+  gem: '<path d="M7 3.8h10l4.2 5.6L12 20.6 2.8 9.4z"/>',
+};
+
+export function icon(name, size = 24, extra = '') {
+  if (FILL[name]) return `<svg class="ic ${extra}" viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${FILL[name]}</svg>`;
+  return `<svg class="ic ${extra}" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LINE[name] || ''}</svg>`;
+}
+
+// A single lumen: the coin of the Strip.
+export const lumen = (size = 14) => `<svg class="lumen" viewBox="0 0 12 12" width="${size}" height="${size}" aria-hidden="true"><path d="M6 .8l4.4 5.2L6 11.2 1.6 6z" fill="currentColor"/></svg>`;
+export const money = (n) => `<span class="num">${lumen()}${Number(n).toLocaleString('en-US')}</span>`;
+
+export function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// Two dice as pip grids.
+const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+export function die(n) {
+  let cells = '';
+  for (let i = 0; i < 9; i++) cells += `<i class="${PIPS[n] && PIPS[n].includes(i) ? 'on' : ''}"></i>`;
+  return `<span class="die" data-n="${n}">${cells}</span>`;
+}

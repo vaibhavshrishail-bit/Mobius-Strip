@@ -1,0 +1,188 @@
+// Entry point: the start screen, and the three ways to sit at a table.
+import { Host, savedTable } from './host.js';
+import { TV } from './tv.js';
+import { Phone } from './phone.js';
+import { openLink, LocalBus, makeCode, clientId, store, claudeRoom } from './net.js';
+import { GAME_NAME, TAGLINE, RULES } from './data.js';
+import { drawWire } from './board.js';
+import { icon, esc } from './icons.js';
+
+const app = document.getElementById('app');
+const CFG = window.GC_CONFIG || {};
+const inClaude = () => !!(window.claude && window.claude.use);
+let session = null; // { role, code, stop() }
+
+function joinUrl(code) {
+  const base = CFG.publicUrl || (inClaude() ? '' : location.href.split('#')[0]);
+  return base ? base + '#join-' + code.toLowerCase() : null;
+}
+function setHash(h) { try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch (e) { try { location.hash = h || ''; } catch (e2) { /* ignore */ } } }
+function endSession() { if (session) { try { session.stop(); } catch (e) { /* ignore */ } session = null; } }
+
+// ---------- start screen ----------
+function home(note) {
+  endSession(); setHash('');
+  const saved = savedTable(), mode = saved ? store.get('gc-mode-' + saved.code) : null;
+  app.className = 'app at-home';
+  app.innerHTML = `<main class="home">
+    <header class="masthead"><small>A trading game for the big screen</small>
+      <canvas class="wire" width="1240" height="620" aria-hidden="true"></canvas>
+      <h1>${esc(GAME_NAME)}</h1>
+      <p>${esc(TAGLINE)} Thirty-six stops on a road with a twist in it: go around once and you are on the Underside, go around again and you are home. Claim the stops, build on them, and collect tolls from every house that passes.</p></header>
+    <div class="choices">
+      <button class="choice" data-go="host">${icon('table', 34)}<span><b>Host on this screen</b><small>Put this screen where everyone can see it. Phones join with a code and become the controllers.</small></span></button>
+      <form class="choice joinbox" id="join-form">${icon('gate', 34)}<span><b>Join with this phone</b><small>Enter the four-letter code from the big screen.</small>
+        <span class="codeline"><input id="table-code" inputmode="text" autocapitalize="characters" autocomplete="off" maxlength="4" placeholder="CODE" aria-label="Table code"><button class="btn primary" type="submit">Join</button></span></span></form>
+      <button class="choice" data-go="local">${icon('dice', 34)}<span><b>Play on one screen</b><small>Pass one device around, or play alone against rival houses.</small></span></button>
+      ${saved && saved.phase !== 'ended' ? `<button class="choice resume" data-go="resume">${icon('lantern', 34)}<span><b>Resume table ${esc(saved.code)}</b><small>${saved.phase === 'lobby' ? 'Still in the lobby' : `Round ${saved.round}`} · ${saved.players.length} houses${mode === 'local' ? ' · one screen' : ''}</small></span></button>` : ''}
+    </div>
+    ${note ? `<p class="note">${esc(note)}</p>` : ''}
+    <claude-share></claude-share>
+    <details class="rules"><summary>How it plays</summary>
+      <ul>
+        <li>The board is a Möbius strip, so the road runs around it twice. The outer lane is the Overside, the inner lane the Underside, and the twist carries you from one to the other.</li>
+        <li>Roll, move, and claim any unclaimed stop you land on. Pass on it and it goes to a live auction on every phone.</li>
+        <li>Hold every stop in a realm to double its toll, then raise outposts and a citadel to multiply it.</li>
+        <li>Waygates pay more the more of them you hold, and let you step from one of yours to another.</li>
+        <li>The Fogwall drops you through the Strip into the Mistmarch on its other face. Roll doubles, pay a guide, or raise a Lantern to get out.</li>
+        <li>Sprint and Standard games end after a set number of rounds, and the richest house wins. A Saga runs until one house is left.</li>
+      </ul></details>
+  </main>`;
+  drawWire(app.querySelector('.wire'));
+  const inp = app.querySelector('#table-code');
+  inp.addEventListener('input', () => { inp.value = inp.value.toUpperCase().replace(/[^A-Z]/g, ''); });
+  app.querySelector('#join-form').addEventListener('submit', (e) => { e.preventDefault(); const code = inp.value.trim().toUpperCase(); if (code.length !== 4) { inp.focus(); return; } startPhone(code); });
+  app.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
+    const go = b.dataset.go;
+    if (go === 'host') startHost();
+    else if (go === 'local') startLocal();
+    else if (go === 'resume') (mode === 'local' ? startLocal(saved) : startHost(saved));
+  }));
+}
+
+function shell(cls, html) { app.className = 'app ' + cls; app.innerHTML = html; }
+
+// ---------- host on the big screen ----------
+async function startHost(resume) {
+  endSession();
+  const code = resume ? resume.code : makeCode();
+  shell('at-tv', `<div class="tv" id="tv"><div class="center-msg"><div class="spinner"></div><h2>Opening table ${esc(code)}</h2></div></div>`);
+  const link = await openLink(code);
+  const root = document.getElementById('tv'); root.innerHTML = '';
+  let host = null;
+  const tv = new TV(root, { act: (it) => host.act('#host', it), joinUrl, local: false, linkKind: link.kind, inClaude: inClaude(), online: () => link.online() });
+  host = new Host({ code, link, state: resume || null, onChange: (s) => tv.setState(s) });
+  store.set('gc-mode-' + code, 'host');
+  tv.setState(host.state);
+  const back = document.createElement('button'); back.className = 'tool leave-tv'; back.title = 'Close this table'; back.textContent = '×';
+  back.addEventListener('click', () => { if (back.dataset.sure) home(); else { back.dataset.sure = '1'; back.textContent = 'Close table?'; setTimeout(() => { delete back.dataset.sure; back.textContent = '×'; }, 3000); } });
+  root.querySelector('.tv-tools').appendChild(back);
+  let wasOnline = link.online();
+  const watch = setInterval(() => { const on = link.online(); if (on !== wasOnline) { wasOnline = on; if (on) host.broadcast(); if (host.state.phase === 'lobby') tv.render(); } }, 1500);
+  session = { role: 'host', code, host, tv, stop() { clearInterval(watch); host.stop(); tv.destroy(); link.close(); } };
+  setHash('');
+}
+
+// ---------- one screen: board and controller side by side ----------
+async function startLocal(resume) {
+  endSession();
+  const code = resume ? resume.code : makeCode();
+  shell('at-local', `<div class="split"><div class="tvwrap"><div class="tv" id="tv"></div><button class="tool zoomer" id="zoomer">Follow</button></div><div class="padwrap" id="pad"></div></div>`);
+  const link = new LocalBus(), root = document.getElementById('tv');
+  let host = null, phone = null;
+  const tv = new TV(root, { act: (it) => host.act('#host', it), joinUrl, local: true, linkKind: 'local' });
+  let wasPlaying = false;
+  host = new Host({ code, link, state: resume || null, onChange: (s) => {
+    tv.setState(s); phone && phone.setState(JSON.parse(JSON.stringify(s)));
+    if (s.phase === 'playing' && !wasPlaying && narrow()) setZoom(true);
+    wasPlaying = s.phase === 'playing'; follow();
+  } });
+  store.set('gc-mode-' + code, 'local');
+  phone = new Phone(document.getElementById('pad'), {
+    local: true, code, me: () => null, leave: () => home(),
+    send: async (intent, as) => host.act(as || '#host', intent),
+  });
+  const zoomer = document.getElementById('zoomer');
+  const narrow = () => window.matchMedia('(max-width: 900px)').matches;
+  function follow() {
+    if (!root.classList.contains('zoom') || !host.state.turn) return;
+    const c = tv.board.centerOf(host.state.turn.p); if (!c) return;
+    root.scrollTo({ left: c.x * tv.scale - root.clientWidth / 2, top: c.y * tv.scale - root.clientHeight / 2, behavior: 'smooth' });
+  }
+  const setZoom = (on) => { root.classList.toggle('zoom', on); root.closest('.split').classList.toggle('zoomed', on); zoomer.textContent = on ? 'Whole map' : 'Follow'; tv.fit(); if (on) setTimeout(follow, 60); };
+  zoomer.addEventListener('click', () => setZoom(!root.classList.contains('zoom')));
+  const followTimer = setInterval(follow, 700);
+  tv.setState(host.state); phone.setState(JSON.parse(JSON.stringify(host.state)));
+  session = { role: 'local', code, host, tv, phone, stop() { clearInterval(followTimer); host.stop(); tv.destroy(); phone.destroy(); } };
+}
+
+// ---------- a phone joining someone else's table ----------
+async function startPhone(code) {
+  endSession();
+  code = code.toUpperCase();
+  shell('at-phone', `<div class="padwrap solo" id="pad"></div><div class="offline" hidden>Reconnecting to the table…</div>`);
+  const cid = clientId(), pending = new Map();
+  let state = null, seq = 0, lastHeard = 0, link = null, alive = true;
+  const io = {
+    local: false, code, leave: () => home(),
+    me: () => (state && state.alias && state.alias[cid]) || cid,
+    send: (intent) => new Promise((resolve) => {
+      const n = seq = Math.max(seq + 1, Date.now());
+      const job = { resolve, tries: 0, timer: null };
+      const push = () => {
+        if (!pending.has(n)) return;
+        if (job.tries++ >= 6) { pending.delete(n); return resolve({ ok: false, err: 'No answer from the table. Check that the big screen is still open.' }); }
+        if (link) link.send('up', { t: 'intent', c: cid, n, i: intent });
+        job.timer = setTimeout(push, 1300);
+      };
+      pending.set(n, job); push();
+    }),
+  };
+  const phone = new Phone(document.getElementById('pad'), io);
+  const hello = () => link && link.send('up', { t: 'hello', c: cid });
+  link = await openLink(code);
+  if (!alive) { link.close(); return; }
+  link.onMessage((dir, m) => {
+    if (dir !== 'down' || !m) return;
+    lastHeard = Date.now();
+    if (m.t === 'state' && m.s && m.s.code === code) {
+      if (!state || m.s.v >= state.v || m.s.epoch !== state.epoch) { state = m.s; phone.setState(state); }
+      const ack = (state.acks && state.acks[cid]) || 0;
+      for (const [n, job] of pending) if (n <= ack) { clearTimeout(job.timer); pending.delete(n); job.resolve({ ok: true }); }
+    } else if (m.t === 'beat') { if (!state || m.v !== state.v) hello(); }
+    else if (m.t === 'nack' && m.c === cid) {
+      const job = pending.get(m.n);
+      if (job) { clearTimeout(job.timer); pending.delete(m.n); job.resolve({ ok: false, err: m.err }); } else phone.toast(m.err);
+    }
+  });
+  hello();
+  const started = Date.now(), off = app.querySelector('.offline');
+  const timer = setInterval(() => {
+    if (!state) { hello(); if (Date.now() - started > 11000 && !app.querySelector('.nofind')) { const p = document.createElement('p'); p.className = 'nofind'; p.textContent = `No table ${code} has answered yet. Check the code on the big screen${link.kind === 'tabs' ? '. In this preview, phones can only reach a table open in another tab of the same browser' : ''}.`; (app.querySelector('.center-msg') || app).appendChild(p); } return; }
+    if (off) off.hidden = Date.now() - lastHeard < 9000;
+    if (Date.now() - lastHeard > 5000) hello();
+  }, 1500);
+  session = { role: 'phone', code, stop() { alive = false; clearInterval(timer); phone.destroy(); link && link.close(); } };
+  setHash('join-' + code.toLowerCase());
+}
+
+// ---------- boot ----------
+function route(data) {
+  const m = /^#join-([a-z]{4})$/i.exec(location.hash || '');
+  if (m) return startPhone(m[1]);
+  if (data && data.role === 'phone' && data.code) return startPhone(data.code);
+  if (data && (data.role === 'host' || data.role === 'local') && data.code) {
+    const st = store.get('gc-host-' + data.code);
+    if (st) return data.role === 'local' ? startLocal(st) : startHost(st);
+  }
+  home();
+}
+window.addEventListener('hashchange', () => { const m = /^#join-([a-z]{4})$/i.exec(location.hash || ''); if (m && !(session && session.role === 'phone' && session.code === m[1].toUpperCase())) startPhone(m[1]); });
+window.addEventListener('pagehide', () => { if (session && session.role !== 'phone') try { session.stop(); } catch (e) { /* ignore */ } });
+
+// When a new version of the page is published mid-game, come back to the same table.
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => (session ? { role: session.role, code: session.code } : {}));
+if (hot && hot.ready) hot.ready((d) => route(d || {})); else route((hot && hot.data) || {});
+claudeRoom();
+window.GC = { RULES, get session() { return session; } };

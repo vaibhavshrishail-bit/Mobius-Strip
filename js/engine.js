@@ -1,0 +1,732 @@
+// Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
+// state object and applies intents from players; everyone else renders copies.
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES } from './data.js';
+
+let NOW = 0;
+const ok = (extra) => ({ ok: true, ...extra });
+const err = (msg) => ({ ok: false, err: msg });
+
+// ---------- deterministic randomness (seed lives in the state) ----------
+function rnd(state) {
+  state.seed = (state.seed + 0x6D2B79F5) | 0;
+  let t = state.seed;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const rint = (state, n) => Math.floor(rnd(state) * n);
+function shuffle(state, arr) {
+  for (let i = arr.length - 1; i > 0; i--) { const j = rint(state, i + 1); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+  return arr;
+}
+
+// ---------- state ----------
+export function createGame(code, seed) {
+  if (seed === undefined) seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) | 0;
+  return {
+    v: 1, code, phase: 'lobby', length: 'standard', maxRounds: 0, round: 0, captain: null,
+    players: [], owned: {}, turn: null, auction: null, trades: [], debts: [],
+    decks: { fate: [], favor: [] }, log: [], fx: [], seq: 0, tradeSeq: 0,
+    acks: {}, seed, bank: 0, standings: null, endWhy: null,
+  };
+}
+
+// What travels to phones: everything except the hidden decks and the seed.
+export function publicState(state) {
+  const { decks, seed, ...rest } = state;
+  return { ...rest, log: state.log.slice(-14), fx: state.fx.slice(-12) };
+}
+
+export const getP = (state, id) => state.players.find(p => p.id === id);
+const nameOf = (state, id) => (id === 'bank' ? 'the bank' : (getP(state, id)?.name || 'someone'));
+const alive = (state) => state.players.filter(p => !p.out);
+
+function say(state, text, kind = 'info', p = null) {
+  state.log.push({ n: ++state.seq, text, kind, p });
+  if (state.log.length > 60) state.log.splice(0, state.log.length - 60);
+}
+function fx(state, o) {
+  state.fx.push({ n: ++state.seq, ...o });
+  if (state.fx.length > 30) state.fx.splice(0, state.fx.length - 30);
+}
+
+export function cleanName(s) {
+  return String(s || '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+}
+
+// ---------- queries used by rules and by every screen ----------
+export const mortgageValue = (s) => Math.floor(s.price * RULES.mortgageRate);
+export const unmortgageCost = (s) => Math.ceil(mortgageValue(s) * (1 + RULES.unmortgageFee));
+export const buildCost = (s) => REALMS[s.realm].build;
+export const sellValue = (s) => Math.floor(buildCost(s) * RULES.sellBack);
+export const stopsOf = (state, pid) => OWNABLE.filter(id => state.owned[id] && state.owned[id].o === pid);
+export const ownsRealm = (state, pid, realm) => REALM_STOPS[realm].every(id => state.owned[id] && state.owned[id].o === pid);
+export const hasRealm = (state, pid) => Object.keys(REALM_STOPS).some(r => ownsRealm(state, pid, r));
+export const totalDebt = (state, pid) => state.debts.reduce((a, d) => a + (d.from === pid ? d.amt : 0), 0);
+export const hasDebt = (state, pid) => state.debts.some(d => d.from === pid);
+const diceSum = (t) => (t && t.dice ? t.dice[0] + t.dice[1] : 0);
+
+export function rentFor(state, id, dice = 7) {
+  const s = STOPS[id], o = state.owned[id];
+  if (!o || o.m) return 0;
+  if (s.type === 'hold') {
+    if (o.lv > 0) return s.rent[o.lv];
+    return ownsRealm(state, o.o, s.realm) ? s.rent[0] * 2 : s.rent[0];
+  }
+  if (s.type === 'gate') return RULES.gateRent[GATES.filter(g => state.owned[g] && state.owned[g].o === o.o).length - 1];
+  if (s.type === 'works') return (dice || 7) * RULES.worksMult[WORKS.filter(w => state.owned[w] && state.owned[w].o === o.o).length - 1];
+  return 0;
+}
+
+export function netWorth(state, pid) {
+  const p = getP(state, pid); if (!p) return 0;
+  let w = p.cash;
+  for (const id of stopsOf(state, pid)) {
+    const s = STOPS[id], o = state.owned[id];
+    w += o.m ? mortgageValue(s) : s.price;
+    if (s.type === 'hold') w += o.lv * buildCost(s);
+  }
+  return w - totalDebt(state, pid);
+}
+export function liquidationValue(state, pid) {
+  const p = getP(state, pid); if (!p) return 0;
+  let w = p.cash;
+  for (const id of stopsOf(state, pid)) {
+    const s = STOPS[id], o = state.owned[id];
+    if (!o.m) w += mortgageValue(s);
+    if (s.type === 'hold') w += o.lv * sellValue(s);
+  }
+  return w;
+}
+
+// Timing: when may this player improve, and when may they liquidate?
+export function mayBuild(state, pid) {
+  const t = state.turn;
+  return state.phase === 'playing' && !!t && t.p === pid && (t.stage === 'roll' || t.stage === 'done') && !state.auction && state.debts.length === 0;
+}
+export function mayLiquidate(state, pid) {
+  const t = state.turn;
+  if (state.phase !== 'playing' || !t || state.auction) return false;
+  if (hasDebt(state, pid)) return true;
+  return t.p === pid && (t.stage === 'roll' || t.stage === 'done' || t.stage === 'buy');
+}
+// Each returns null when allowed, or the reason it is not.
+export function whyNotBuild(state, pid, id) {
+  const s = STOPS[id], o = state.owned[id];
+  if (!s || s.type !== 'hold' || !o || o.o !== pid) return 'Not your holding.';
+  if (!ownsRealm(state, pid, s.realm)) return 'Own the whole realm first.';
+  const set = REALM_STOPS[s.realm].map(x => state.owned[x]);
+  if (set.some(x => x.m)) return 'Lift the mortgages in this realm first.';
+  if (o.lv >= RULES.maxLevel) return 'Already a citadel.';
+  if (o.lv > Math.min(...set.map(x => x.lv))) return 'Build evenly across the realm.';
+  if (getP(state, pid).cash < buildCost(s)) return 'Not enough lumens.';
+  return null;
+}
+export function whyNotSell(state, pid, id) {
+  const s = STOPS[id], o = state.owned[id];
+  if (!s || s.type !== 'hold' || !o || o.o !== pid) return 'Not your holding.';
+  if (o.lv <= 0) return 'Nothing built here.';
+  const set = REALM_STOPS[s.realm].map(x => state.owned[x]);
+  if (o.lv < Math.max(...set.map(x => (x && x.o === pid ? x.lv : 0)))) return 'Sell evenly across the realm.';
+  return null;
+}
+export function whyNotMortgage(state, pid, id) {
+  const s = STOPS[id], o = state.owned[id];
+  if (!s || !o || o.o !== pid) return 'Not your holding.';
+  if (o.m) return 'Already mortgaged.';
+  if (s.type === 'hold' && REALM_STOPS[s.realm].some(x => state.owned[x] && state.owned[x].lv > 0)) return 'Sell the buildings in this realm first.';
+  return null;
+}
+export function whyNotUnmortgage(state, pid, id) {
+  const s = STOPS[id], o = state.owned[id];
+  if (!s || !o || o.o !== pid) return 'Not your holding.';
+  if (!o.m) return 'Not mortgaged.';
+  if (getP(state, pid).cash < unmortgageCost(s)) return 'Not enough lumens.';
+  return null;
+}
+
+// Who is the table waiting for right now?
+export function waitingOn(state) {
+  if (state.phase !== 'playing' || !state.turn) return [];
+  if (state.auction) {
+    const a = state.auction;
+    return alive(state).filter(p => p.id !== a.high && !a.passed.includes(p.id) && !hasDebt(state, p.id)).map(p => p.id);
+  }
+  if (state.debts.length) return [...new Set(state.debts.map(d => d.from))];
+  return [state.turn.p];
+}
+
+// ---------- money ----------
+function gain(state, p, amt, why) {
+  if (amt <= 0) return;
+  p.cash += amt; state.bank -= amt;
+  fx(state, { k: 'cash', p: p.id, amt, why });
+}
+function transfer(state, p, to, amt, why) {
+  p.cash -= amt;
+  const q = to === 'bank' ? null : getP(state, to);
+  if (q && !q.out) q.cash += amt; else state.bank += amt;
+  fx(state, { k: 'pay', from: p.id, to: q && !q.out ? q.id : 'bank', amt, why });
+}
+function charge(state, p, to, amt, why) {
+  if (amt <= 0) return true;
+  if (p.cash >= amt && !hasDebt(state, p.id)) { transfer(state, p, to, amt, why); return true; }
+  state.debts.push({ from: p.id, to, amt, why });
+  say(state, `${p.name} owes ${amt} to ${nameOf(state, to)} and must raise funds.`, 'warn', p.id);
+  fx(state, { k: 'debt', p: p.id, amt });
+  return false;
+}
+function settle(state) {
+  for (let i = 0; i < state.debts.length;) {
+    const d = state.debts[i], p = getP(state, d.from);
+    if (p && !p.out && p.cash >= d.amt) {
+      transfer(state, p, d.to, d.amt, d.why);
+      say(state, `${p.name} pays ${d.amt} to ${nameOf(state, d.to)}.`, 'info', p.id);
+      state.debts.splice(i, 1);
+    } else i++;
+  }
+  if (!state.debts.length && state.turn && state.turn.stage === 'debt') proceed(state);
+}
+
+// ---------- movement ----------
+// In a Saga the stipend fades after round 20, so the game always finds an ending.
+export function stipendNow(state) {
+  if (state.length !== 'saga' || state.round <= RULES.fadeFrom) return RULES.stipend;
+  return Math.max(0, RULES.stipend - RULES.fadeStep * (state.round - RULES.fadeFrom));
+}
+function advance(state, p, steps) {
+  const from = p.pos, lap = from + steps >= N;
+  p.pos = (from + steps) % N;
+  fx(state, { k: 'move', p: p.id, from, to: p.pos, steps });
+  if (from < HALF_N && from + steps >= HALF_N && !lap) say(state, `${p.name} rides the twist onto the Underside.`, 'info', p.id);
+  if (lap) {
+    const amt = stipendNow(state);
+    if (amt > 0) { gain(state, p, amt, 'stipend'); say(state, `${p.name} rides the twist home past Lanternhold and collects ${amt}.`, 'good', p.id); }
+    else say(state, `${p.name} rides the twist home past Lanternhold. The stipend has run dry.`, 'info', p.id);
+  }
+}
+function gotoForward(state, p, pos) { advance(state, p, ((pos - p.pos + N) % N) || N); }
+function jump(state, p, pos) {
+  const from = p.pos; p.pos = pos;
+  fx(state, { k: 'move', p: p.id, from, to: pos, jump: true });
+}
+function toMists(state, p) {
+  jump(state, p, MISTS_POS);
+  p.inMists = true; p.mistTurns = 0;
+  if (state.turn && state.turn.p === p.id) { state.turn.again = false; state.turn.doubles = 0; }
+  say(state, `${p.name} is lost in the Mists.`, 'warn', p.id);
+  fx(state, { k: 'mists', p: p.id });
+}
+
+// ---------- turn flow ----------
+function newTurn(state, pid) {
+  state.turn = { p: pid, stage: 'roll', dice: null, doubles: 0, again: false, rolls: 0, offer: null };
+  fx(state, { k: 'turn', p: pid });
+}
+function proceed(state) {
+  const t = state.turn;
+  if (!t || state.phase !== 'playing') return;
+  if (state.debts.length) { t.stage = 'debt'; return; }
+  const p = getP(state, t.p);
+  if (p.out) return nextTurn(state);
+  if (t.again && !p.inMists) { t.again = false; t.stage = 'roll'; return; }
+  t.stage = 'done';
+}
+function nextTurn(state) {
+  const ps = state.players, cur = ps.findIndex(p => p.id === state.turn.p);
+  if (alive(state).length <= 1) return endGame(state, 'last');
+  let idx = cur, wrapped = false;
+  for (let k = 1; k <= ps.length; k++) {
+    idx = (cur + k) % ps.length;
+    if (cur + k >= ps.length) wrapped = true;
+    if (!ps[idx].out) break;
+  }
+  if (wrapped) {
+    state.round++;
+    if (state.maxRounds && state.round > state.maxRounds) { state.round = state.maxRounds; return endGame(state, 'rounds'); }
+    if (state.maxRounds && state.round === state.maxRounds) say(state, 'Final round.', 'warn');
+    if (state.length === 'saga' && state.round === RULES.fadeFrom + 1) say(state, 'Dusk falls on the Strip. The stipend shrinks every round from here.', 'warn');
+  }
+  newTurn(state, ps[idx].id);
+}
+function endGame(state, why) {
+  state.phase = 'ended'; state.endWhy = why;
+  state.auction = null; state.debts = []; state.trades = [];
+  state.standings = state.players
+    .map(p => ({ id: p.id, out: !!p.out, outAt: p.outAt || 0, worth: p.out ? 0 : netWorth(state, p.id) }))
+    .sort((a, b) => (a.out - b.out) || (a.out ? b.outAt - a.outAt : b.worth - a.worth));
+  const w = getP(state, state.standings[0].id);
+  say(state, why === 'last' ? `${w.name} is the last house standing.` : `The final round is over. ${w.name} holds the richest house on the Strip.`, 'good', w.id);
+  fx(state, { k: 'end', p: w.id });
+}
+
+function land(state, p, depth = 0) {
+  const s = STOPS[p.pos], t = state.turn;
+  switch (s.type) {
+    case 'hold': case 'gate': case 'works': {
+      const o = state.owned[s.id];
+      if (!o) { t.stage = 'buy'; t.offer = s.id; return; }
+      if (o.o === p.id) {
+        if (s.type === 'gate' && GATES.filter(g => state.owned[g] && state.owned[g].o === p.id).length >= 2) { t.stage = 'gate'; return; }
+        say(state, `${p.name} stops at ${s.name}, their own holding.`, 'info', p.id);
+        break;
+      }
+      if (o.m) { say(state, `${s.name} is mortgaged. ${p.name} passes free.`, 'info', p.id); break; }
+      const rent = rentFor(state, s.id, diceSum(t));
+      say(state, `${p.name} lands on ${s.name} and owes ${getP(state, o.o).name} a toll of ${rent}.`, 'toll', p.id);
+      fx(state, { k: 'toll', p: p.id, to: o.o, stop: s.id, amt: rent });
+      charge(state, p, o.o, rent, 'toll');
+      break;
+    }
+    case 'levy':
+      say(state, `${p.name} pays the ${s.name}: ${s.amount}.`, 'toll', p.id);
+      charge(state, p, 'bank', s.amount, 'levy');
+      break;
+    case 'fate': case 'favor':
+      return drawCard(state, p, s.type, depth);
+    case 'fogwall':
+      say(state, `${p.name} walks into the Fogwall and falls through to the other face.`, 'warn', p.id);
+      toMists(state, p);
+      break;
+    case 'exchange': {
+      const free = OWNABLE.filter(id => !state.owned[id]);
+      if (free.length) {
+        const id = free[rint(state, free.length)];
+        say(state, `${p.name} rings the bell at the Grand Exchange.`, 'info', p.id);
+        return startAuction(state, id, 'exchange');
+      }
+      gain(state, p, RULES.exchangeBonus, 'exchange');
+      say(state, `Nothing left to sell at the Grand Exchange. ${p.name} collects ${RULES.exchangeBonus}.`, 'good', p.id);
+      break;
+    }
+    case 'mists':
+      say(state, `${p.name} skirts the edge of the Mists.`, 'info', p.id);
+      break;
+    default:
+      break;
+  }
+  proceed(state);
+}
+
+function drawCard(state, p, deck, depth) {
+  if (!state.decks[deck].length) state.decks[deck] = shuffle(state, CARDS[deck].map((_, i) => i));
+  const i = state.decks[deck].shift(), c = CARDS[deck][i], e = c.fx;
+  say(state, `${p.name} draws ${deck === 'fate' ? 'Fate' : 'Favor'}: ${c.text}`, 'card', p.id);
+  fx(state, { k: 'card', p: p.id, deck, i });
+  const chain = depth < 6;
+  switch (e.k) {
+    case 'money':
+      if (e.amt >= 0) gain(state, p, e.amt, 'card'); else charge(state, p, 'bank', -e.amt, 'card');
+      break;
+    case 'each':
+      for (const q of alive(state)) {
+        if (q.id === p.id) continue;
+        if (e.amt > 0) charge(state, q, p.id, e.amt, 'card'); else charge(state, p, q.id, -e.amt, 'card');
+      }
+      break;
+    case 'goto': gotoForward(state, p, e.pos); if (chain) return land(state, p, depth + 1); break;
+    case 'back': {
+      const from = p.pos; p.pos = (from - e.n + N) % N;
+      fx(state, { k: 'move', p: p.id, from, to: p.pos, steps: -e.n });
+      if (chain) return land(state, p, depth + 1);
+      break;
+    }
+    case 'nearest': {
+      const list = e.type === 'gate' ? GATES : WORKS;
+      let pos = list.find(g => g > p.pos); if (pos === undefined) pos = list[0];
+      gotoForward(state, p, pos); if (chain) return land(state, p, depth + 1);
+      break;
+    }
+    case 'again': advance(state, p, diceSum(state.turn) || 7); if (chain) return land(state, p, depth + 1); break;
+    case 'mists': toMists(state, p); break;
+    case 'lantern': p.lanterns++; break;
+    case 'repairs': {
+      let amt = 0;
+      for (const id of stopsOf(state, p.id)) { const lv = state.owned[id].lv; amt += lv >= 5 ? e.citadel : lv * e.outpost; }
+      if (amt) charge(state, p, 'bank', amt, 'card'); else say(state, `${p.name} has nothing to inspect.`, 'info', p.id);
+      break;
+    }
+    case 'perHolding': gain(state, p, stopsOf(state, p.id).length * e.amt, 'card'); break;
+    case 'catchup': gain(state, p, hasRealm(state, p.id) ? e.lo : e.hi, 'card'); break;
+    default: break;
+  }
+  proceed(state);
+}
+
+function doRoll(state, p) {
+  const t = state.turn;
+  const a = 1 + rint(state, 6), b = 1 + rint(state, 6), dbl = a === b;
+  t.dice = [a, b]; t.rolls++;
+  fx(state, { k: 'dice', p: p.id, d: [a, b] });
+  if (p.inMists) {
+    if (dbl) {
+      p.inMists = false; p.mistTurns = 0; t.again = false;
+      say(state, `${p.name} rolls doubles and walks out of the Mists.`, 'good', p.id);
+    } else {
+      p.mistTurns++;
+      if (p.mistTurns < 3) { say(state, `${p.name} rolls ${a} and ${b}. Still lost in the Mists.`, 'info', p.id); t.again = false; t.stage = 'done'; return; }
+      p.inMists = false; p.mistTurns = 0; t.again = false;
+      say(state, `${p.name} pays a guide ${RULES.bail} to be led out of the Mists.`, 'info', p.id);
+      charge(state, p, 'bank', RULES.bail, 'guide');
+    }
+    advance(state, p, a + b);
+    return land(state, p);
+  }
+  if (dbl) {
+    t.doubles++;
+    if (t.doubles >= 3) {
+      say(state, `${p.name} rolls a third double. The fog closes in.`, 'warn', p.id);
+      toMists(state, p); t.stage = 'done'; return;
+    }
+    t.again = true;
+  } else t.again = false;
+  say(state, `${p.name} rolls ${a + b}${dbl ? ' on doubles' : ''}.`, 'info', p.id);
+  advance(state, p, a + b);
+  land(state, p);
+}
+
+// ---------- auctions ----------
+function startAuction(state, stop, from) {
+  state.auction = { stop, high: null, bid: 0, passed: [], ends: NOW + RULES.auctionOpenMs, from };
+  state.turn.stage = 'auction'; state.turn.offer = null;
+  say(state, `${STOPS[stop].name} goes to auction.`, 'auction');
+  fx(state, { k: 'auction', stop });
+}
+function auctionSettled(state) {
+  const a = state.auction;
+  const open = alive(state).filter(p => !a.passed.includes(p.id) && !hasDebt(state, p.id)).map(p => p.id);
+  return a.high ? open.every(id => id === a.high) : open.length === 0;
+}
+function finishAuction(state) {
+  const a = state.auction, s = STOPS[a.stop];
+  state.auction = null;
+  const p = a.high ? getP(state, a.high) : null;
+  if (p && !p.out && p.cash >= a.bid) {
+    transfer(state, p, 'bank', a.bid, 'auction');
+    state.owned[s.id] = { o: p.id, lv: 0, m: false };
+    say(state, `${p.name} wins ${s.name} at auction for ${a.bid}.`, 'good', p.id);
+    fx(state, { k: 'sold', p: p.id, stop: s.id, amt: a.bid });
+  } else {
+    say(state, `No sale. ${s.name} stays unclaimed.`, 'info');
+    fx(state, { k: 'nosale', stop: s.id });
+  }
+  proceed(state);
+}
+// Called by the host on a timer. Returns true when the state changed.
+export function tick(state, now) {
+  NOW = now;
+  if (state.phase === 'playing' && state.auction && now >= state.auction.ends) { finishAuction(state); state.v++; return true; }
+  return false;
+}
+
+// ---------- trades ----------
+function normSide(x) {
+  x = x || {};
+  const stops = [...new Set((Array.isArray(x.stops) ? x.stops : []).map(Number).filter(n => Number.isInteger(n) && STOPS[n] && STOPS[n].price))];
+  return { cash: Math.max(0, Math.floor(Number(x.cash) || 0)), stops, lanterns: Math.max(0, Math.floor(Number(x.lanterns) || 0)) };
+}
+export function tradeProblem(state, aId, bId, tr) {
+  const A = getP(state, aId), B = getP(state, bId);
+  if (!A || !B || A.out || B.out || aId === bId) return 'That house is not in the game.';
+  const side = (P, x, who) => {
+    if (x.cash > P.cash) return `${who} cannot cover ${x.cash}.`;
+    if (x.lanterns > P.lanterns) return `${who} does not hold that many Lanterns.`;
+    for (const id of x.stops) {
+      const o = state.owned[id], s = STOPS[id];
+      if (!o || o.o !== P.id) return `${who} no longer owns ${s.name}.`;
+      if (s.type === 'hold' && REALM_STOPS[s.realm].some(r => state.owned[r] && state.owned[r].lv > 0)) return `Sell the buildings in ${REALMS[s.realm].short} before trading ${s.name}.`;
+    }
+    return null;
+  };
+  const empty = (x) => !x.cash && !x.stops.length && !x.lanterns;
+  if (empty(tr.give) && empty(tr.want)) return 'Add something to the trade.';
+  return side(A, tr.give, A.name) || side(B, tr.want, B.name);
+}
+function doTrade(state, tr) {
+  const A = getP(state, tr.from), B = getP(state, tr.to);
+  A.cash += tr.want.cash - tr.give.cash; B.cash += tr.give.cash - tr.want.cash;
+  A.lanterns += tr.want.lanterns - tr.give.lanterns; B.lanterns += tr.give.lanterns - tr.want.lanterns;
+  for (const id of tr.give.stops) state.owned[id].o = B.id;
+  for (const id of tr.want.stops) state.owned[id].o = A.id;
+  say(state, `${A.name} and ${B.name} strike a trade.`, 'good');
+  fx(state, { k: 'trade', a: A.id, b: B.id });
+}
+
+// ---------- bankruptcy and fundraising ----------
+function sellOne(state, p, id) {
+  const s = STOPS[id]; state.owned[id].lv--; gain(state, p, sellValue(s), 'sell');
+}
+function mortgageOne(state, p, id) {
+  state.owned[id].m = true; gain(state, p, mortgageValue(STOPS[id]), 'mortgage');
+}
+function autoRaise(state, p, need) {
+  let guard = 300;
+  while (p.cash < need && guard-- > 0) {
+    const mine = stopsOf(state, p.id);
+    const can = mine.filter(id => !whyNotMortgage(state, p.id, id)).sort((a, b) => STOPS[a].price - STOPS[b].price);
+    const loose = can.filter(id => STOPS[id].type !== 'hold' || !ownsRealm(state, p.id, STOPS[id].realm));
+    if (loose.length) { mortgageOne(state, p, loose[0]); continue; }
+    const built = mine.filter(id => !whyNotSell(state, p.id, id)).sort((a, b) => buildCost(STOPS[a]) - buildCost(STOPS[b]) || state.owned[b].lv - state.owned[a].lv);
+    if (built.length) { sellOne(state, p, built[0]); continue; }
+    if (can.length) { mortgageOne(state, p, can[0]); continue; }
+    break;
+  }
+}
+function doBankrupt(state, p) {
+  const mine = state.debts.filter(d => d.from === p.id);
+  const creditor = mine.length ? mine[0].to : 'bank';
+  for (const id of stopsOf(state, p.id)) {
+    const o = state.owned[id], s = STOPS[id];
+    if (o.lv > 0) { const back = o.lv * sellValue(s); p.cash += back; state.bank -= back; o.lv = 0; }
+  }
+  const q = creditor === 'bank' ? null : getP(state, creditor);
+  if (q && !q.out) {
+    q.cash += p.cash; q.lanterns += p.lanterns;
+    for (const id of stopsOf(state, p.id)) state.owned[id].o = q.id;
+    say(state, `${p.name} folds. Everything they held passes to ${q.name}.`, 'warn', p.id);
+  } else {
+    state.bank += p.cash;
+    for (const id of stopsOf(state, p.id)) delete state.owned[id];
+    say(state, `${p.name} folds. Their holdings return to the bank.`, 'warn', p.id);
+  }
+  p.cash = 0; p.lanterns = 0; p.out = true; p.outAt = state.seq; p.inMists = false;
+  state.debts = state.debts.filter(d => d.from !== p.id);
+  for (const d of state.debts) if (d.to === p.id) d.to = 'bank';
+  state.trades = state.trades.filter(t => t.from !== p.id && t.to !== p.id);
+  fx(state, { k: 'bankrupt', p: p.id });
+  if (alive(state).length <= 1) return endGame(state, 'last');
+  if (state.turn.p === p.id) state.turn.offer = null;
+  settle(state);
+  if (state.phase === 'playing' && !state.debts.length && state.turn.p === p.id) nextTurn(state);
+}
+
+// ---------- lobby ----------
+function seat(state, { id, name, sigil, bot }) {
+  if (state.players.length >= RULES.maxPlayers) return err('The table is full.');
+  if (state.players.some(p => p.id === id)) return ok();
+  const used = new Set(state.players.map(p => p.sigil));
+  if (!SIGILS.includes(sigil) || used.has(sigil)) sigil = SIGILS.find(s => !used.has(s));
+  name = cleanName(name) || `House ${state.players.length + 1}`;
+  if (state.players.some(p => p.name.toLowerCase() === name.toLowerCase())) name = (name.slice(0, 13) + ' ' + (state.players.length + 1));
+  state.players.push({ id, name, sigil, color: PLAYER_COLORS[SIGILS.indexOf(sigil)], cash: 0, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, bot: !!bot });
+  if (!state.captain && !bot) state.captain = id;
+  return ok();
+}
+function startGame(state) {
+  if (state.players.length < 2) return err('Seat at least two houses to begin.');
+  shuffle(state, state.players);
+  const L = RULES.lengths[state.length];
+  state.maxRounds = L.rounds; state.round = 1;
+  state.owned = {}; state.debts = []; state.trades = []; state.auction = null; state.bank = 0; state.standings = null; state.endWhy = null;
+  state.log = []; state.fx = [];
+  for (const p of state.players) Object.assign(p, { cash: RULES.startCash, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, outAt: 0 });
+  state.decks.fate = shuffle(state, CARDS.fate.map((_, i) => i));
+  state.decks.favor = shuffle(state, CARDS.favor.map((_, i) => i));
+  if (L.deal) {
+    const pool = shuffle(state, OWNABLE.slice());
+    for (let k = 0; k < L.deal; k++) for (const p of state.players) {
+      const id = pool.pop(); if (id === undefined) break;
+      state.owned[id] = { o: p.id, lv: 0, m: false };
+      const half = Math.floor(STOPS[id].price / 2); p.cash -= half; state.bank += half;
+    }
+    say(state, `Each house opens with ${L.deal} holdings, bought at half price.`, 'info');
+  }
+  state.phase = 'playing';
+  say(state, `The Strip opens. ${state.players[0].name} takes the first turn.`, 'good');
+  newTurn(state, state.players[0].id);
+  return ok();
+}
+function lobbyIntent(state, pid, it) {
+  const isCap = pid === state.captain || pid === '#host';
+  switch (it.k) {
+    case 'join': return seat(state, { id: pid, name: it.name, sigil: it.sigil, bot: false });
+    case 'profile': {
+      const p = getP(state, pid); if (!p) return err('Take a seat first.');
+      const nm = cleanName(it.name); if (nm) p.name = nm;
+      if (SIGILS.includes(it.sigil) && !state.players.some(q => q !== p && q.sigil === it.sigil)) { p.sigil = it.sigil; p.color = PLAYER_COLORS[SIGILS.indexOf(it.sigil)]; }
+      return ok();
+    }
+    case 'leave': {
+      const i = state.players.findIndex(p => p.id === pid); if (i < 0) return err('Not seated.');
+      state.players.splice(i, 1);
+      if (state.captain === pid) state.captain = (state.players.find(p => !p.bot) || {}).id || null;
+      return ok();
+    }
+    case 'length': if (!isCap) return err('Only the table captain can change this.'); if (!RULES.lengths[it.v]) return err('Unknown length.'); state.length = it.v; return ok();
+    case 'addRival': {
+      if (!isCap) return err('Only the table captain can add rivals.');
+      const taken = new Set(state.players.map(p => p.name));
+      const nm = RIVAL_NAMES.find(n => !taken.has(n)) || 'House Rival';
+      return seat(state, { id: 'bot-' + (++state.tradeSeq) + '-' + rint(state, 1e6).toString(36), name: nm, bot: true });
+    }
+    case 'removeRival': {
+      if (!isCap) return err('Only the table captain can remove rivals.');
+      const i = state.players.findIndex(p => p.id === it.id && p.bot); if (i < 0) return err('No such rival.');
+      state.players.splice(i, 1); return ok();
+    }
+    case 'start': if (!isCap) return err('Only the table captain can start the game.'); return startGame(state);
+    default: return err('The game has not started yet.');
+  }
+}
+
+// ---------- intents during play ----------
+function playIntent(state, pid, it) {
+  const p = getP(state, pid), t = state.turn;
+  if (!p) return err('You are not seated at this table.');
+  if (it.k === 'auto') {
+    const target = getP(state, it.id || pid);
+    if (!target) return err('No such house.');
+    if (target.id !== pid && pid !== state.captain && pid !== '#host') return err('Only the table captain can do that.');
+    target.bot = !!it.on; return ok();
+  }
+  if (p.out) return err('Your house has folded.');
+  const mine = t.p === pid;
+  switch (it.k) {
+    case 'roll':
+      if (!mine || t.stage !== 'roll') return err('It is not time to roll.');
+      doRoll(state, p); return ok();
+    case 'bail':
+      if (!mine || t.stage !== 'roll' || !p.inMists) return err('You are not lost in the Mists.');
+      if (p.cash < RULES.bail) return err('Not enough lumens for a guide.');
+      transfer(state, p, 'bank', RULES.bail, 'guide'); p.inMists = false; p.mistTurns = 0;
+      say(state, `${p.name} pays a guide ${RULES.bail} and leaves the Mists.`, 'info', p.id); return ok();
+    case 'lantern':
+      if (!mine || t.stage !== 'roll' || !p.inMists) return err('You are not lost in the Mists.');
+      if (p.lanterns < 1) return err('You hold no Lantern.');
+      p.lanterns--; p.inMists = false; p.mistTurns = 0;
+      say(state, `${p.name} raises a Lantern of Passage and leaves the Mists.`, 'good', p.id); return ok();
+    case 'buy': {
+      if (!mine || t.stage !== 'buy') return err('Nothing is on offer.');
+      const s = STOPS[t.offer];
+      if (hasDebt(state, pid)) return err('Settle what you owe first.');
+      if (p.cash < s.price) return err('Not enough lumens. Mortgage something or send it to auction.');
+      transfer(state, p, 'bank', s.price, 'buy');
+      state.owned[s.id] = { o: pid, lv: 0, m: false }; t.offer = null;
+      say(state, `${p.name} claims ${s.name} for ${s.price}.`, 'good', pid);
+      fx(state, { k: 'buy', p: pid, stop: s.id, amt: s.price });
+      proceed(state); return ok();
+    }
+    case 'decline':
+      if (!mine || t.stage !== 'buy') return err('Nothing is on offer.');
+      startAuction(state, t.offer, 'decline'); return ok();
+    case 'bid': {
+      const a = state.auction; if (!a) return err('No auction is running.');
+      if (a.passed.includes(pid)) return err('You have passed on this lot.');
+      if (hasDebt(state, pid)) return err('Settle what you owe first.');
+      if (a.high === pid) return err('You already hold the high bid.');
+      const amt = Math.floor(Number(it.amt)), min = a.high ? a.bid + RULES.bidStep : RULES.minBid;
+      if (!(amt >= min)) return err(`Bid at least ${min}.`);
+      if (amt > p.cash) return err('You cannot cover that bid.');
+      a.high = pid; a.bid = amt; a.ends = NOW + RULES.auctionBidMs;
+      fx(state, { k: 'bid', p: pid, amt });
+      if (auctionSettled(state)) finishAuction(state);
+      return ok();
+    }
+    case 'pass': {
+      const a = state.auction; if (!a) return err('No auction is running.');
+      if (a.high === pid) return err('You hold the high bid.');
+      if (!a.passed.includes(pid)) a.passed.push(pid);
+      if (auctionSettled(state)) finishAuction(state);
+      return ok();
+    }
+    case 'gate': {
+      if (!mine || t.stage !== 'gate') return err('No Waygate is open to you.');
+      const to = Number(it.to);
+      if (!GATES.includes(to) || to === p.pos || !state.owned[to] || state.owned[to].o !== pid) return err('You can only travel to a Waygate you own.');
+      jump(state, p, to);
+      say(state, `${p.name} steps through to the ${STOPS[to].name}.`, 'info', pid);
+      proceed(state); return ok();
+    }
+    case 'stay':
+      if (!mine || t.stage !== 'gate') return err('No Waygate is open to you.');
+      proceed(state); return ok();
+    case 'endTurn':
+      if (!mine || t.stage !== 'done') return err('You cannot end your turn yet.');
+      nextTurn(state); return ok();
+    case 'build': {
+      if (!mayBuild(state, pid)) return err('You can build on your own turn, before rolling or after moving.');
+      const id = Number(it.stop), why = whyNotBuild(state, pid, id); if (why) return err(why);
+      const s = STOPS[id]; transfer(state, p, 'bank', buildCost(s), 'build'); state.owned[id].lv++;
+      say(state, `${p.name} raises ${state.owned[id].lv >= 5 ? 'a citadel' : 'an outpost'} at ${s.name}.`, 'good', pid);
+      fx(state, { k: 'build', p: pid, stop: id, lv: state.owned[id].lv }); return ok();
+    }
+    case 'unmortgage': {
+      if (!mayBuild(state, pid)) return err('You can lift a mortgage on your own turn, before rolling or after moving.');
+      const id = Number(it.stop), why = whyNotUnmortgage(state, pid, id); if (why) return err(why);
+      const s = STOPS[id]; transfer(state, p, 'bank', unmortgageCost(s), 'unmortgage'); state.owned[id].m = false;
+      say(state, `${p.name} lifts the mortgage on ${s.name}.`, 'info', pid); return ok();
+    }
+    case 'sell': {
+      if (!mayLiquidate(state, pid)) return err('You can sell buildings on your own turn or when you owe a debt.');
+      const id = Number(it.stop), why = whyNotSell(state, pid, id); if (why) return err(why);
+      sellOne(state, p, id);
+      say(state, `${p.name} sells a building at ${STOPS[id].name}.`, 'info', pid);
+      fx(state, { k: 'build', p: pid, stop: id, lv: state.owned[id].lv });
+      settle(state); return ok();
+    }
+    case 'mortgage': {
+      if (!mayLiquidate(state, pid)) return err('You can mortgage on your own turn or when you owe a debt.');
+      const id = Number(it.stop), why = whyNotMortgage(state, pid, id); if (why) return err(why);
+      mortgageOne(state, p, id);
+      say(state, `${p.name} mortgages ${STOPS[id].name}.`, 'info', pid);
+      settle(state); return ok();
+    }
+    case 'raise':
+      if (!hasDebt(state, pid)) return err('You owe nothing.');
+      autoRaise(state, p, totalDebt(state, pid)); settle(state); return ok();
+    case 'bankrupt':
+      if (!hasDebt(state, pid)) return err('You can only fold when you owe more than you can pay.');
+      if (liquidationValue(state, pid) >= totalDebt(state, pid)) return err('You can still cover this. Raise funds first.');
+      doBankrupt(state, p); return ok();
+    case 'trade': {
+      if (state.auction) return err('Wait for the auction to finish.');
+      const tr = { give: normSide(it.give), want: normSide(it.want) };
+      const why = tradeProblem(state, pid, it.to, tr); if (why) return err(why);
+      state.trades = state.trades.filter(x => x.from !== pid);
+      state.trades.push({ id: ++state.tradeSeq, from: pid, to: it.to, ...tr });
+      p.offerRound = state.round;
+      say(state, `${p.name} offers ${nameOf(state, it.to)} a trade.`, 'info', pid);
+      fx(state, { k: 'offer', a: pid, b: it.to }); return ok();
+    }
+    case 'tradeAccept': {
+      if (state.auction) return err('Wait for the auction to finish.');
+      const tr = state.trades.find(x => x.id === it.id && x.to === pid); if (!tr) return err('That offer is gone.');
+      state.trades = state.trades.filter(x => x !== tr);
+      const why = tradeProblem(state, tr.from, tr.to, tr);
+      if (why) { state.v++; return err('That trade no longer works. ' + why); }
+      doTrade(state, tr); settle(state); return ok();
+    }
+    case 'tradeDecline': {
+      const tr = state.trades.find(x => x.id === it.id && (x.to === pid || x.from === pid)); if (!tr) return err('That offer is gone.');
+      state.trades = state.trades.filter(x => x !== tr);
+      say(state, tr.to === pid ? `${p.name} turns down ${nameOf(state, tr.from)}'s offer.` : `${p.name} withdraws an offer.`, 'info', pid);
+      return ok();
+    }
+    default: return err('Unknown action.');
+  }
+}
+
+function endedIntent(state, pid, it) {
+  if (it.k !== 'again') return err('The game is over.');
+  if (pid !== state.captain && pid !== '#host') return err('Only the table captain can set up a new game.');
+  state.phase = 'lobby'; state.turn = null; state.owned = {}; state.round = 0; state.standings = null; state.endWhy = null;
+  state.log = []; state.fx = []; state.debts = []; state.trades = []; state.auction = null; state.bank = 0;
+  for (const p of state.players) Object.assign(p, { cash: 0, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, outAt: 0 });
+  return ok();
+}
+
+// The one entry point. pid is a seated player id, or '#host' for the host screen itself.
+export function applyIntent(state, pid, intent, now = Date.now()) {
+  NOW = now;
+  if (!intent || typeof intent.k !== 'string') return err('Unknown action.');
+  let res;
+  try {
+    if (state.phase === 'lobby') res = lobbyIntent(state, pid, intent);
+    else if (state.phase === 'playing') res = playIntent(state, pid, intent);
+    else res = endedIntent(state, pid, intent);
+  } catch (e) {
+    res = err('Something went wrong with that action.'); res.crash = String(e && e.stack || e);
+  }
+  if (res.ok) state.v++;
+  return res;
+}
