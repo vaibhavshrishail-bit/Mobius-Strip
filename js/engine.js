@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText, diceFor } from './data.js?v=ec3e313d';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText, diceFor } from './data.js?v=c29ea22a';
 export { roundsFor };
 
 let NOW = 0;
@@ -604,7 +604,7 @@ function startGame(state) {
   if (state.players.length < RULES.minPlayers) return err('Seat at least three houses to begin. Rival houses count.');
   shuffle(state, state.players);
   const L = RULES.lengths[state.length];
-  state.maxRounds = roundsFor(state.length, state.players.length); state.round = 1;
+  state.maxRounds = roundsFor(state.length, state.players.length); state.round = 1; state.called = null;
   state.owned = {}; state.debts = []; state.trades = []; state.auction = null; state.bank = 0; state.standings = null; state.endWhy = null; state.awards = null; state.due = 0; state.paused = false; state.pausedAt = 0;
   state.log = []; state.fx = [];
   for (const p of state.players) Object.assign(p, { cash: L.cash || RULES.startCash, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, outAt: 0, falls: 0, st: { tolls: 0, paid: 0, top: 0, mists: 0, laps: 0, built: 0 } });
@@ -819,16 +819,46 @@ function playIntent(state, pid, it) {
 function endedIntent(state, pid, it) {
   if (it.k !== 'again') return err('The game is over.');
   if (pid !== state.captain && pid !== '#host') return err('Only the table captain can set up a new game.');
-  state.phase = 'lobby'; state.turn = null; state.owned = {}; state.round = 0; state.standings = null; state.endWhy = null;
+  state.phase = 'lobby'; state.turn = null; state.owned = {}; state.round = 0; state.standings = null; state.endWhy = null; state.called = null;
   state.log = []; state.fx = []; state.debts = []; state.trades = []; state.auction = null; state.bank = 0; state.awards = null; state.due = 0; state.paused = false; state.pausedAt = 0; state.story = null;
   for (const p of state.players) Object.assign(p, { cash: 0, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, outAt: 0, falls: 0, st: null });
   return ok();
+}
+
+// The houses that play after `from`, in order, so the table can see who should get ready. In the last round
+// that is only the houses still to play in it: when the round ends, so does the game.
+export function upNext(state, from = state.turn && state.turn.p, n = 3) {
+  const ps = state.players, cur = ps.findIndex(p => p.id === from), out = []; if (cur < 0 || state.phase !== 'playing') return out;
+  const last = !!state.maxRounds && state.round >= state.maxRounds;
+  for (let k = 1; k < ps.length && out.length < n; k++) { if (last && cur + k >= ps.length) break; const p = ps[(cur + k) % ps.length]; if (!p.out) out.push(p); }
+  return out;
 }
 
 // Is there anything this house could still build or redeem on its turn? If not, the turn can end itself.
 export function canImprove(state, pid) { return stopsOf(state, pid).some(id => !whyNotBuild(state, pid, id) || !whyNotUnmortgage(state, pid, id)); }
 // A line for the chronicle from outside the rules, such as the host's turn clock.
 export function note(state, text, kind = 'info', pid = null) { say(state, text, kind, pid); state.v++; }
+
+// The round the captain may call the last. It makes the round now being played the final one, so every house
+// ends on the same number of turns, and it can be called off again for as long as the game is still running.
+function callLast(state, pid, it) {
+  if (pid !== state.captain && pid !== '#host') return err('Only the table captain can call the last round.');
+  if (state.phase !== 'playing') return err('There is no game to end yet.');
+  if (it.on === false) {
+    if (!state.called) return err('Nobody has called the last round.');
+    state.maxRounds = state.called.was; state.called = null;
+    say(state, state.maxRounds ? `The last round is called off. The game runs to round ${state.maxRounds} again.` : 'The last round is called off. The game has no round limit again.', 'info');
+    fx(state, { k: 'playon', to: state.maxRounds });
+    return ok();
+  }
+  if (state.maxRounds && state.round >= state.maxRounds) return err('This is already the last round.');
+  const who = getP(state, pid);
+  state.called = { was: state.maxRounds || 0, r: state.round };
+  state.maxRounds = state.round;
+  say(state, `${who ? who.name : 'The table'} calls the last round. When every house has had its turn this round, the richest house wins.`, 'warn');
+  fx(state, { k: 'lastcall', r: state.round });
+  return ok();
+}
 
 // Speed and pause belong to the table, not to a turn, so they work in any phase.
 function tableIntent(state, pid, it, now) {
@@ -858,6 +888,7 @@ export function applyIntent(state, pid, intent, now = Date.now()) {
   let res;
   try {
     if (intent.k === 'speed' || intent.k === 'pause') res = tableIntent(state, pid, intent, now);
+    else if (intent.k === 'lastRound') res = callLast(state, pid, intent);
     else if (state.paused && state.phase === 'playing' && intent.k !== 'auto') res = err('The game is paused.');
     else if (state.phase === 'lobby') res = lobbyIntent(state, pid, intent);
     else if (state.phase === 'playing') res = playIntent(state, pid, intent);

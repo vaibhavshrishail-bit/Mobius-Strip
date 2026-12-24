@@ -260,11 +260,12 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 .side-plate.above { color: #1d2038; } .side-plate.below { color: #f4eede; }
 .twist-plate b { display: inline-block; font: 700 17px/1 var(--ui); background: #fbf6e9; color: #1d2038; border: 2px solid #1d2038; border-radius: 5px; padding: 4px 8px 3px; }
 .ribbon { --c: #ccc; position: absolute; height: 24px; }
-.ribbon::before { content: ''; position: absolute; left: 0; right: 0; top: 10px; height: 5px; background: var(--c); border: 1.5px solid #1d2038; border-radius: 3px; }
+.ribbon::before { content: ''; position: absolute; left: 0; right: 0; top: 9px; height: 7px; background: var(--c); border: 2px solid #1d2038; border-radius: 3px; }
 .ribbon i { position: absolute; top: 12px; height: 12px; border-inline: 5px solid var(--c); }
+.ribbon:not(.below) i { filter: drop-shadow(2px 0 0 #1d2038) drop-shadow(-2px 0 0 #1d2038); }
 .ribbon.below i { top: 0; border-inline-color: var(--band-ink, var(--c)); border-inline-color: color-mix(in srgb, var(--c) 50%, var(--band-ink, #f4eede)); }
 .ribbon.below b { border-color: var(--band-ink, #f4eede); }
-.ribbon.below::before { background: var(--band-ink, var(--c)); background: color-mix(in srgb, var(--c) 50%, var(--band-ink, #f4eede)); border-color: #0c0e24; }
+.ribbon.below::before { top: 10px; height: 5px; border-width: 1.5px; background: var(--band-ink, var(--c)); background: color-mix(in srgb, var(--c) 50%, var(--band-ink, #f4eede)); border-color: #0c0e24; }
 .ribbon b { position: absolute; left: 50%; top: 0; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; height: 24px; padding: 1px 10px 0; background: var(--c); color: var(--band-ink, #1d2038); border: 2px solid #1d2038; border-radius: 5px; font: 700 17px/1 var(--ui); }
 
 /* Tokens: flat discs with an ink edge, like wooden pieces. */
@@ -306,13 +307,18 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 .desk .seg { min-height: 38px; padding: 5px 9px; font-size: 18px; }
 .desk .seg.pause { margin-left: auto; background: var(--gold); color: #1d2038; }
 .desk .seg.pause.on { background: #d9482b; color: #fff; }
+.desk .upnext { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; }
+.desk .upnext small { font: 700 18px var(--ui); margin-right: 2px; flex: none; color: var(--text); }
+.desk .upnext .tok { width: 36px; height: 36px; }
+.desk .upnext b { font: 800 23px/1 var(--ui); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desk .upnext i { width: 10px; height: 10px; flex: none; border-top: 3px solid #1d2038; border-right: 3px solid #1d2038; transform: rotate(45deg); opacity: .45; margin: 0 3px 0 -1px; }
 .desk .rejoin { display: flex; align-items: center; gap: 10px; margin-top: auto; }
-.desk .rejoin small { display: block; font: 600 16px/1 var(--ui); } .desk .rejoin b { font: 800 36px/1 var(--display); letter-spacing: .08em; }
+.desk .rejoin small { display: block; font: 600 18px/1 var(--ui); } .desk .rejoin b { font: 800 36px/1 var(--display); letter-spacing: .08em; }
 .qr { background: #fbf6e9; border: 3px solid #1d2038; border-radius: 10px; padding: 8px; line-height: 0; }
 .qr svg { width: 100%; height: 100%; display: block; }
 .qr.sm { width: 62px; height: 62px; padding: 3px; border-width: 2px; border-radius: 6px; }
 .tv-tools { position: absolute; top: 26px; right: 30px; display: flex; gap: 8px; z-index: 60; }
-.tool { min-width: 42px; height: 40px; padding: 0 9px; display: grid; place-items: center; border: 2px solid #1d2038; background: #fbf6e9; color: #1d2038; border-radius: 8px; font: 700 17px var(--ui); box-shadow: 0 3px 0 #1d2038; }
+.tool { min-width: 42px; height: 40px; padding: 0 9px; display: grid; place-items: center; border: 2px solid #1d2038; background: #fbf6e9; color: #1d2038; border-radius: 8px; font: 700 18px var(--ui); box-shadow: 0 3px 0 #1d2038; }
 .tool:active { transform: translateY(2px); box-shadow: 0 1px 0 #1d2038; }
 
 /* Large text, for a couch a long way from the screen. Names switch to a narrower cut of the same face,
@@ -323,6 +329,11 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 [data-phase="playing"] .tv-tools:not(.open) .tool:not(.menu) { display: none; }
 [data-phase="playing"] .tv-tools.open { margin: -8px; padding: 6px; background: var(--bone); border: 2px solid #1d2038; border-radius: 12px; box-shadow: 0 4px 0 #1d2038; }
 [data-phase="playing"] .desk { padding-top: 18px; }
+.tool.last { display: none; }
+[data-phase="playing"] .tv-tools.open { min-width: 388px; justify-content: flex-end; padding-bottom: 58px; }
+[data-phase="playing"] .tv-tools.open .tool.last { display: grid; position: absolute; left: 6px; right: 6px; bottom: 9px; height: 42px; font-size: 19px; white-space: nowrap; }
+.tool.last.armed { background: #d9482b; color: #fff; }
+.tool.last:disabled { opacity: .6; box-shadow: none; }
 .desk .rejoin .seg { margin-left: auto; }
 .qrsheet { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 90; display: grid; place-items: center; background: rgba(13, 15, 36, .78); }
 .qrsheet[hidden] { display: none; }
@@ -331,20 +342,22 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 .qrcard small { display: block; font: 600 26px/1 var(--ui); color: var(--muted); } .qrcard b { display: block; font: 800 120px/1 var(--display); letter-spacing: .08em; margin: 6px 0 18px; }
 .qrcard p { margin: 0 0 30px; font: 600 34px/1.15 var(--ui); max-width: 420px; } .qrcard span { font: 600 22px var(--ui); color: var(--muted); }
 
-.bigtext .stop .name { font: 700 23px/0.98 'Sofia Sans Extra Condensed', var(--ui); letter-spacing: 0; padding-inline: 2px; }
-.bigtext .stop .foot { height: 46px; font-size: 27px; }
-.bigtext .stop .foot .plain { font: 700 19px/1 'Sofia Sans Extra Condensed', var(--ui); opacity: .85; }
-.bigtext .stop .toll small { display: none; } .bigtext .stop .toll.long { font-size: 22px; } .bigtext .stop .toll.words { font: 700 21px 'Sofia Sans Extra Condensed', var(--ui); } .bigtext .stop.owned .foot { padding: 0 4px 0 3px; gap: 2px; } .bigtext .stop .foot em { font: 700 19px 'Sofia Sans Extra Condensed', var(--ui); }
-.bigtext .ribbon b { font-size: 19px; }
-.bigtext .side-plate b { font-size: 36px; } .bigtext .twist-plate b { font-size: 19px; }
+/* The board is read from across a room: nothing on it is set smaller than 18px, and stop names use the narrower face at a larger size. */
+.stage .stop .name { font: 700 23px/0.98 'Sofia Sans Extra Condensed', var(--ui); letter-spacing: 0; padding-inline: 2px; }
+.stage .stop.unheld .name { font-weight: 600; }
+.stage .stop .foot { height: 46px; font-size: 27px; }
+.stage .stop .foot .plain { font: 700 19px/1 'Sofia Sans Extra Condensed', var(--ui); opacity: .85; }
+.stage .stop .toll small { display: none; } .stage .stop .toll.long { font-size: 22px; } .stage .stop .toll.words { font: 700 21px 'Sofia Sans Extra Condensed', var(--ui); } .stage .stop.owned .foot { padding: 0 4px 0 3px; gap: 2px; } .stage .stop .foot em { font: 700 19px 'Sofia Sans Extra Condensed', var(--ui); }
+.stage .ribbon b { font-size: 19px; }
+.stage .side-plate b { font-size: 36px; } .stage .twist-plate b { font-size: 19px; }
 .bigtext .ecard.wide { grid-template-columns: 250px minmax(0, 1fr) auto; }
 .bigtext .ecard.wide .ecard-text { gap: 7px; padding: 10px 18px; }
 .bigtext .ecard-label { font-size: 22px; } .bigtext .ecard.wide h2 { font-size: 54px; } .bigtext .ecard.wide.long h2 { font-size: 37px; line-height: 1.04; }
 .bigtext .ecard-voice { font-size: 27px; line-height: 1.08; } .bigtext .ecard-line { font-size: 31px; } .bigtext .ecard-detail { font-size: 26px; } .bigtext .ecard-amt { font-size: 70px; }
 .bigtext .now .who h2 { font-size: 44px; } .bigtext .now .status { font-size: 27px; } .bigtext .now .who small { font-size: 21px; }
 .bigtext .desk .round b { font-size: 38px; } .bigtext .desk .round span { font-size: 24px; }
-.bigtext .purses .who b { font-size: 28px; } .bigtext .purses .cash { font-size: 44px; } .bigtext .purses .who small { font-size: 20px; }
-.bigtext .purses.n7 .who b, .bigtext .purses.n8 .who b { font-size: 24px; } .bigtext .purses.n7 .cash, .bigtext .purses.n8 .cash { font-size: 36px; } .bigtext .purses.n7 .who small, .bigtext .purses.n8 .who small { font-size: 17px; }
+.stage .purses .who b { font-size: 28px; } .stage .purses .cash { font-size: 44px; } .stage .purses .who small { font-size: 20px; }
+.stage .purses.n7 .who b, .stage .purses.n8 .who b { font-size: 24px; } .stage .purses.n7 .cash, .stage .purses.n8 .cash { font-size: 36px; } .stage .purses.n7 .who small, .stage .purses.n8 .who small { font-size: 18px; }
 
 /* The bottom of the screen: one purse per house. */
 .purses { position: absolute; left: 14px; right: 14px; top: 946px; height: 120px; display: flex; gap: 10px; }
@@ -638,6 +651,8 @@ details.add summary { min-height: 46px; display: flex; align-items: center; font
 .toast.info { background: #1d2038; color: #fbf6e9; border-color: #fbf6e9; }
 .card.auto { background: #cfd3ee; color: #1d2038; --muted: #3d4163; }
 .upnext { margin: 6px 0 0; font: 700 17px/1.1 var(--ui); color: var(--text); }
+.card.wait .upnext b, .card.moving .upnext b { display: inline-block; background: var(--gold); color: #1d2038; border: 2px solid #1d2038; border-radius: 6px; padding: 4px 9px 3px; font: 800 17px/1 var(--ui); }
+.lastctl { margin: 12px 0 0; display: grid; gap: 6px; } .lastctl .hint { margin: 0; }
 .lead.outbid { color: var(--red); font-weight: 700; }
 .whynot { margin: 0; flex-basis: 100%; font: 600 15px/1.25 var(--ui); color: var(--muted); }
 .realm > .realmhint { margin: -2px 0 2px; }

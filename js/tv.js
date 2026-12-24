@@ -1,15 +1,15 @@
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor } from './data.js?v=ec3e313d';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth } from './engine.js?v=ec3e313d';
-import { Board, W, H, miniBoard } from './board.js?v=ec3e313d';
-import { fxTime } from './host.js?v=ec3e313d';
-import { eventCard, cardHtml } from './cards.js?v=ec3e313d';
-import { howStrip } from './howto.js?v=ec3e313d';
-import { Sound, stingOf } from './sound.js?v=ec3e313d';
-import { storyHtml, wireStory } from './story.js?v=ec3e313d';
-import { icon, money, esc, die, lumen } from './icons.js?v=ec3e313d';
+import { STOPS, N, HALF_N, RULES, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor } from './data.js?v=c29ea22a';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext } from './engine.js?v=c29ea22a';
+import { Board, W, H, miniBoard } from './board.js?v=c29ea22a';
+import { fxTime } from './host.js?v=c29ea22a';
+import { eventCard, cardHtml } from './cards.js?v=c29ea22a';
+import { howStrip } from './howto.js?v=c29ea22a';
+import { Sound, stingOf } from './sound.js?v=c29ea22a';
+import { storyHtml, wireStory } from './story.js?v=c29ea22a';
+import { icon, money, esc, die, lumen } from './icons.js?v=c29ea22a';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -33,11 +33,12 @@ export class TV {
       <div class="ending" hidden></div>
       <div class="rulesheet" hidden></div>
       <div class="tv-tools">
-        <button class="tool" data-tool="text" title="Larger text">Aa</button>
+        <button class="tool" data-tool="text" title="Larger text on the cards and panels">Aa</button>
         <button class="tool" data-tool="rules" title="Rules">${icon('book', 20)}</button>
         <button class="tool" data-tool="sound" title="Sound">${icon('sound', 22)}</button>
         <button class="tool" data-tool="full" title="Full screen">${icon('expand', 22)}</button>
         <button class="tool menu" data-tool="menu" title="Tools" aria-expanded="false">Menu</button>
+        <button class="tool last" data-tool="last">Call the last round</button>
       </div>
       <div class="qrsheet" hidden></div>
     </div>`;
@@ -85,6 +86,7 @@ export class TV {
     if (b.dataset.tool === 'full') { const el = document.documentElement; try { (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen()).catch(() => {}); } catch (err) { /* not allowed here */ } return; }
     if (b.dataset.tool === 'menu') return this.toolsOpen(!this.root.querySelector('.tv-tools').classList.contains('open'));
     if (b.dataset.tool === 'qr') return this.showQr();
+    if (b.dataset.tool === 'last') return this.callLast();
     if (b.dataset.tool === 'rules') return this.showRules();
     if (b.dataset.tool === 'text') { const on = this.stage.classList.toggle('bigtext'); b.classList.toggle('on', on); this.board.fitNames(); try { localStorage.setItem('gc-bigtext', on ? 'on' : 'off'); } catch (err) { /* no storage */ } return; }
     if (b.dataset.tool === 'rulestext') { const el = this.root.querySelector('.rulesheet'); el.classList.toggle('text'); b.textContent = el.classList.contains('text') ? 'Back to the pictures' : 'The full rules in words'; return; }
@@ -117,6 +119,25 @@ export class TV {
     const row = this.root.querySelector('.tv-tools'), m = row.querySelector('[data-tool="menu"]');
     row.classList.toggle('open', on); m.textContent = on ? 'Close' : 'Menu'; m.setAttribute('aria-expanded', on ? 'true' : 'false');
     clearTimeout(this.toolsTimer); if (on) this.toolsTimer = setTimeout(() => this.toolsOpen(false), 12000);
+    this.sureLast = 0; this.lastLabel();
+  }
+  // Calling the last round takes two presses, so a stray one cannot end the game. Once called, the same
+  // button calls it off again.
+  callLast() {
+    const s = this.state; if (!s || s.phase !== 'playing') return;
+    clearTimeout(this.toolsTimer); this.toolsTimer = setTimeout(() => this.toolsOpen(false), 12000);
+    const send = (it) => { const res = this.opts.act(it); if (res && !res.ok) this.toast(res.err); this.toolsOpen(false); };
+    if (s.called) return send({ k: 'lastRound', on: false });
+    if (s.maxRounds && s.round >= s.maxRounds) return;
+    if (!(this.sureLast && Date.now() - this.sureLast < 6000)) { this.sureLast = Date.now(); clearTimeout(this.sureTimer); this.sureTimer = setTimeout(() => { this.sureLast = 0; this.lastLabel(); }, 6100); return this.lastLabel(); }
+    if (Date.now() - this.sureLast < 500) return; // a double press is one press
+    send({ k: 'lastRound' });
+  }
+  lastLabel() {
+    const s = this.state, b = this.root.querySelector('[data-tool="last"]'); if (!b || !s) return;
+    const final = !!s.maxRounds && s.round >= s.maxRounds, armed = this.sureLast && Date.now() - this.sureLast < 6000;
+    b.textContent = s.called ? 'Call off the last round' : final ? 'This is the last round' : armed ? 'Press again: the game ends after this round' : 'Call the last round';
+    b.disabled = final && !s.called; b.classList.toggle('armed', !!armed && !s.called && !final);
   }
   // The code to scan, full size, for a phone that is joining late or getting back in.
   showQr() {
@@ -132,6 +153,7 @@ export class TV {
   showRules() {
     const el = this.root.querySelector('.rulesheet'); if (!el) return;
     if (!el.hidden) { el.hidden = true; return; }
+    this.toolsOpen(false); // the open Menu would sit over the sheet's own Close button
     el.classList.remove('text');
     el.innerHTML = `<header><h1>How to play</h1><p>${esc(this.state ? tableLine(this.state) : '')}</p><button class="btn ghost" data-tool="rulestext">The full rules in words</button><button class="btn primary" data-tool="rules">Close</button></header>
       ${howStrip('big')}
@@ -196,9 +218,16 @@ export class TV {
     switch (f.k) {
       case 'open': this.render(); this.showOpening(f); await this.hold(t); this.$opening.hidden = true; return;
       case 'turn': this.dice = null; this.board.focus(-1); this.board.spot(false); this.render(); this.beep('turn'); return wait(t);
-      case 'dice': this.board.spot(true); this.dice = f.d; this.rolling = true; this.renderNow(); this.beep('dice'); await wait(t * 0.6); this.rolling = false; this.renderNow(); return wait(t * 0.4);
+      case 'dice': {
+        this.dice = f.d; this.rolling = true; this.renderNow(); this.beep('dice'); await wait(t * 0.6); this.rolling = false; this.renderNow();
+        // The moment the dice settle, the stop this house is heading for lights up and the rest of the board steps
+        // back. A roll that moves nobody (still lost in the Mist) leaves the board as it is.
+        const go = this.queue[0] && this.queue[0].k === 'move' && this.queue[0].p === f.p ? this.queue[0] : null;
+        if (go) { this.board.spot(true); this.board.focus(go.to); }
+        return wait(t * 0.4);
+      }
       case 'move': {
-        this.renderNow(); this.board.focus(-1);
+        this.renderNow(); this.board.spot(true); this.board.focus(f.to); // lit from the start of the move, wherever it began
         const el = this.board.tokenEls[f.p];
         if (f.jump) { if (el) { el.classList.add('warp'); await wait(420 * x); this.board.setShown(f.p, f.to); await wait(60); el.classList.remove('warp'); } this.board.focus(f.to); return wait(Math.max(0, t - 480 * x)); }
         const n = Math.abs(f.steps), dir = Math.sign(f.steps), wrap = (v) => ((v % N) + N) % N;
@@ -228,6 +257,7 @@ export class TV {
       case 'debt': this.renderNow(); this.beep('bad'); return wait(t);
       case 'trade': this.board.update(s); this.renderHouses(); this.renderNow(); this.beep('claim'); return wait(t);
       case 'notrade': if (t) this.beep('bid'); return wait(t);
+      case 'lastcall': case 'playon': this.renderDesk(); this.beep(f.k === 'lastcall' ? 'bell' : 'favor'); return wait(t);
       default: this.renderNow(); return t ? wait(t) : undefined;
     }
   }
@@ -347,9 +377,16 @@ export class TV {
     const s = this.state; if (!s || s.phase !== 'playing') return;
     const url = this.opts.local ? null : this.opts.joinUrl(s.code);
     const round = s.maxRounds ? `<b>Round ${s.round}</b><span>of ${s.maxRounds}${s.round === s.maxRounds ? ', the last' : ''}</span>` : `<b>Round ${s.round}</b><span>${stipendNow(s) < RULES.stipend ? `Firstlight Stipend ${stipendNow(s)}` : 'no round limit'}</span>`;
+    // Who should get ready. While a move is still being shown, the house whose turn has already begun comes first.
+    const shown = this.shownTurn(), ahead = s.turn && shown !== s.turn.p && getP(s, s.turn.p) ? [getP(s, s.turn.p), ...upNext(s, s.turn.p, 2)] : upNext(s, shown, 3);
+    const final = !!s.maxRounds && s.round >= s.maxRounds;
+    const next = ahead.length ? `<div class="upnext"><small>Next</small><span class="tok" style="--pc:${ahead[0].color}">${icon(ahead[0].sigil, 20)}</span><b>${esc(ahead[0].name)}</b>${ahead.slice(1).map(p => `<i></i><span class="tok" style="--pc:${p.color}" title="${esc(p.name)}">${icon(p.sigil, 20)}</span>`).join('')}</div>`
+      : final ? '<div class="upnext end"><small>Next</small><b>The last turn of the game</b></div>' : '';
     const html = `<div class="round">${round}</div>
       <div class="speed"><span>Speed</span>${Object.entries(RULES.speeds).map(([k, v]) => `<button class="seg ${(s.speed || 'slow') === k ? 'on' : ''}" data-act="speed" data-v="${k}">${v.label}</button>`).join('')}<button class="seg pause ${s.paused ? 'on' : ''}" data-act="pause">${s.paused ? 'Resume' : 'Pause'}</button></div>
+      ${next}
       ${this.opts.local ? '' : `<div class="rejoin"><div><small>Table code</small><b>${esc(s.code)}</b></div>${url ? '<button class="seg" data-tool="qr">Show QR code</button>' : ''}</div>`}`;
+    this.lastLabel();
     if (this.deskHtml === html) return; if (this.pressing) { this.held = true; return; } this.deskHtml = html; this.$desk.innerHTML = html;
   }
 

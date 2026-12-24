@@ -15,6 +15,10 @@ roll, claim, bid, build, mortgage and trade.
 - A calm board: once the dice are rolled the rest of the board steps back and the stop in play stays lit, only the house whose turn it is lights up, and the ten stops nobody can own are drawn in grey with a dashed edge
 - Every house picks one of 24 colours and 24 sigils. The colours are measured to sit apart from every colour the board itself uses
 - During play the big screen keeps its tools behind one Menu button and shows the table code, with the QR code one button away
+- The big screen shows who plays next, and the next player's phone gets a heads-up on whatever tab it is on
+- Need to stop early? The captain can call the last round from a phone or from the Menu: every house finishes the round being played, then the game ends with the usual chart and awards. It can be called off again
+- The stop a house is heading for lights up the moment the dice settle
+- Set for reading across a room: nothing on the board is smaller than 18px, and the Aa switch enlarges the cards and panels as well
 - Slow, Normal and Fast playback (a new table starts at Slow), and a pause any player can use
 - Nothing happens to a house silently: trade offers and their answers, the opening hand and the final round pop up on the phones involved, and a bar on every tab says when the table is waiting on you
 - How to play in eight pictures, with the full rules in words one tap behind, and tips on each phone the first time a player rolls, is offered a stop, bids or can build
