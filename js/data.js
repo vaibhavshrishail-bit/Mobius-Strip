@@ -5,7 +5,7 @@
 // twist and comes back in on the left, so the top becomes the underside and the road is one loop.
 // Stop k and stop k + 18 are twins: the second hangs directly beneath the first.
 
-export const GAME_NAME = 'Möbius Strip';
+export const GAME_NAME = 'Möbius';
 export const TAGLINE = 'One road. Two worlds. One twist.';
 export const TABLE_SIZE = 'For 3 to 8 houses';
 
@@ -89,7 +89,7 @@ function works(name, note) { return { type: 'works', name, price: RULES.worksPri
 
 export const STOPS = [
   // ---- the Above ----
-  { type: 'start', name: 'Lanternhold', note: 'Home city of the Strip. Collect your stipend each time the twist brings you back up.' },
+  { type: 'start', name: 'Lanternhold', note: 'Home city of the Strip. Collect your stipend each time the Twist brings you back up.' },
   hold('fen', 'Heronwick Ferry', 60, 'A rope ferry and a row of eel smokers.'),
   hold('fen', 'Saltreed Market', 80, 'Barge market, open whenever the fog lifts.'),
   { type: 'favor', name: 'Favor', note: 'Draw a Favor card.' },
@@ -106,7 +106,7 @@ export const STOPS = [
   gate('Noon Waygate', 'High arch above the cloud line. The Midnight Waygate stands directly beneath it.'),
   hold('sky', 'Kestrel Aerie', 190, 'Cliff roost of the courier-riders.'),
   hold('sky', 'Zephyr Docks', 200, 'Airship berths and wind brokers.'),
-  hold('sky', 'Stormglass Light', 220, 'Beacon tower that reads the weather. The last stop before the twist.'),
+  hold('sky', 'Stormglass Light', 220, 'Beacon tower that reads the weather. The last stop before the Twist.'),
   // ---- the Below ----
   { type: 'exchange', name: 'The Grand Exchange', note: 'The trading floor under Lanternhold. The auction bell rings for a random unclaimed stop.' },
   hold('forge', 'Khalkos Anvilhold', 240, 'Bronze foundries of the deep clans.'),
@@ -125,7 +125,7 @@ export const STOPS = [
   gate('Midnight Waygate', 'The newest arch, humming with city power. The Noon Waygate stands directly above it.'),
   hold('nadir', 'Keelstone Vault', 400, 'A treasury cut into the keel of the world.'),
   { type: 'levy', name: 'Nadir Tariff', rate: 0.10, min: 50, note: 'Pay 10% of everything your house is worth to the keepers of the deep road. The richer the house, the more it pays.' },
-  hold('nadir', 'The Deep Crown', 450, 'The throne room at the bottom of everything. The last stop before the twist home.'),
+  hold('nadir', 'The Deep Crown', 450, 'The throne room at the bottom of everything. The last stop before the Twist home.'),
 ].map((s, i) => ({ id: i, ...s }));
 
 export const N = STOPS.length;
@@ -135,10 +135,10 @@ export const sideOf = (i) => (i < HALF_N ? 'above' : 'below');
 export const twinOf = (i) => (i + HALF_N) % N;
 export const SIDES = {
   above: { name: 'The Above', short: 'Above', glyph: 'sun', lap: 'top of the strip, in daylight' },
-  below: { name: 'The Below', short: 'Below', glyph: 'moon', lap: 'underside of the strip, after the twist' },
+  below: { name: 'The Below', short: 'Below', glyph: 'moon', lap: 'underside of the strip, after the Twist' },
 };
 // The road between two neighbouring stops is a straight step along the strip, except at the right-hand
-// end, where it rides the twist and comes back in on the left. The board draws these and the host times
+// end, where it rides the Twist and comes back in on the left. The board draws these and the host times
 // them, so both read them from here.
 export function hopKind(a, b) {
   const hi = b === (a + 1) % N ? b : a;
@@ -155,7 +155,7 @@ export function moveMs(from, steps) {
   for (let i = 1; i <= n; i++) ms += hopMs(hopKind(((from + dir * (i - 1)) % N + N) % N, ((from + dir * i) % N + N) % N), n);
   return ms;
 }
-export const speedX = (state) => (RULES.speeds[state && state.speed] || RULES.speeds.normal).x;
+export const speedX = (state) => (RULES.speeds[state && state.speed] || RULES.speeds.slow).x;
 export const MISTS_POS = STOPS.find(s => s.type === 'mists').id;
 export const EXCHANGE_POS = STOPS.find(s => s.type === 'exchange').id;
 export const OWNABLE = STOPS.filter(s => s.price).map(s => s.id);
@@ -244,10 +244,12 @@ export function roundsFor(length, players) {
   return L.rounds[Math.max(RULES.minPlayers, Math.min(RULES.maxPlayers, players)) - RULES.minPlayers];
 }
 // A plain-words description of a game length for the table as it stands now.
-export function lengthBlurb(length, players) {
+export function lengthBlurb(length, players, speed) {
   const n = Math.max(RULES.minPlayers, Math.min(RULES.maxPlayers, players)), rounds = roundsFor(length, n);
   if (!rounds) return 'No round limit. The first house to be ruined ends the game, and the richest house wins. The stipend fades after round 20.';
-  const mins = Math.max(5, Math.round(rounds * n * RULES.secondsPerTurn / 60 / 5) * 5);
+  // A turn is mostly people deciding; the big screen's own show is about ten seconds of it at Normal, and scales with the speed.
+  const perTurn = RULES.secondsPerTurn + ((RULES.speeds[speed] || RULES.speeds.normal).x - 1) * 10;
+  const mins = Math.max(5, Math.round(rounds * n * perTurn / 60 / 5) * 5);
   const L = RULES.lengths[length];
   return `${rounds} rounds, about ${mins} minutes with ${n} houses. ${L.deal ? `Each house starts with ${L.cash.toLocaleString('en-US')} and three stops. ` : ''}Richest house wins.`;
 }
@@ -273,7 +275,7 @@ export const HOWTO = [
   { pic: 'toll',  head: 'Held stop',      text: 'Pay its toll to the holder.' },
   { pic: 'build', head: 'Whole realm',    text: 'All of one colour doubles tolls. Then build.' },
   { pic: 'twin',  head: 'Twins',          text: 'Hold a stop: pay half on the one beneath or above it.' },
-  { pic: 'twist', head: 'The twist',      text: `Off the right edge you swap sides. Coming home pays ${RULES.stipend}.` },
+  { pic: 'twist', head: 'The Twist',      text: `Off the right edge you swap sides. Coming home pays ${RULES.stipend}.` },
   { pic: 'win',   head: 'Richest wins',   text: 'Count up at the last round. Nobody is knocked out.' },
 ];
 
@@ -288,7 +290,7 @@ export const RULEBOOK = [
   ] },
   { title: 'Your turn', lines: [
     'Roll two dice on your phone. Your token moves that many stops, always left to right along the strip.',
-    'Run off the right-hand end and the twist brings you back in on the left, on the other side.',
+    'Run off the right-hand end and the Twist brings you back in on the left, on the other side.',
     'Roll doubles and you go again. A third double in a row sends you to the Mists.',
     'Before you roll and after you move, you may build, mortgage or redeem. You may offer a trade at any time.',
     'A turn with nothing left to decide ends by itself.',
@@ -314,7 +316,7 @@ export const RULEBOOK = [
   { title: 'Money', lines: [
     `Every house starts with ${RULES.startCash.toLocaleString('en-US')}. That is enough for about six average stops; all ${STOPS.filter(x => x.price).length} together cost ${STOPS.reduce((a, x) => a + (x.price || 0), 0).toLocaleString('en-US')}, so no table can buy everything at once.`,
     `In a Sprint every house starts with ${RULES.lengths.sprint.cash.toLocaleString('en-US')} and is dealt three stops, one cheap, one middling and one dear, so every house opens worth about the same.`,
-    `Each time the twist brings you back up to ${STOPS[0].name} you collect a stipend of ${RULES.stipend}.`,
+    `Each time the Twist brings you back up to ${STOPS[0].name} you collect a stipend of ${RULES.stipend}.`,
     `Smaller houses collect more: ${RULES.underdog.last} extra for the house worth least, ${RULES.underdog.low} extra for the rest of the bottom half.`,
     `Mortgage a stop for half its price. It charges no toll until you redeem it for that amount plus ${pct(RULES.unmortgageFee)}%.`,
   ] },
@@ -338,7 +340,7 @@ export const RULEBOOK = [
     'Every screen shows the story of the game: what each house was worth at the end of every round, with the turning points marked.',
   ] },
   { title: 'Speed and pause', lines: [
-    'The big screen plays every move at Slow, Normal or Fast. The captain, or anyone at the big screen, can change it at any time.',
+    'The big screen plays every move at Slow, Normal or Fast. A new table starts at Slow. The captain, or anyone at the big screen, can change it at any time.',
     'Any player can pause the game from the Table tab. Clocks stop until someone resumes.',
   ] },
 ];

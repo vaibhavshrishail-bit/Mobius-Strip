@@ -1,4 +1,4 @@
-# Möbius Strip
+# Möbius
 
 An original trading board game for 3 to 8 players. The big screen is the board; every phone is a controller.
 
@@ -12,7 +12,8 @@ roll, claim, bid, build, mortgage and trade.
 - Eight realms, four on each side. Every stop has its own poster in its realm's colours
 - A card for everything that happens: the big screen shows it in a spotlight above the board, and the phones of the houses involved show it too
 - Rolling, buying, bidding, building and trading happen on the phones
-- Slow, Normal and Fast playback, and a pause any player can use
+- Slow, Normal and Fast playback (a new table starts at Slow), and a pause any player can use
+- Nothing happens to a house silently: trade offers and their answers, the opening hand and the final round pop up on the phones involved, and a bar on every tab says when the table is waiting on you
 - How to play in eight pictures, with the full rules in words one tap behind, and tips on each phone the first time a player rolls, is offered a stop, bids or can build
 - A sound of its own for every realm, made in the browser with no audio files
 - When the game ends, a chart of every house's worth round by round with the turning points marked

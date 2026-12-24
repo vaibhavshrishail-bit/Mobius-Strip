@@ -1,15 +1,15 @@
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor } from './data.js?v=5b175c62';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth } from './engine.js?v=5b175c62';
-import { Board, W, H, miniBoard } from './board.js?v=5b175c62';
-import { fxTime } from './host.js?v=5b175c62';
-import { eventCard, cardHtml } from './cards.js?v=5b175c62';
-import { howStrip } from './howto.js?v=5b175c62';
-import { Sound, stingOf } from './sound.js?v=5b175c62';
-import { storyHtml, wireStory } from './story.js?v=5b175c62';
-import { icon, money, esc, die, lumen } from './icons.js?v=5b175c62';
+import { STOPS, N, HALF_N, RULES, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor } from './data.js?v=eba13f99';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth } from './engine.js?v=eba13f99';
+import { Board, W, H, miniBoard } from './board.js?v=eba13f99';
+import { fxTime } from './host.js?v=eba13f99';
+import { eventCard, cardHtml } from './cards.js?v=eba13f99';
+import { howStrip } from './howto.js?v=eba13f99';
+import { Sound, stingOf } from './sound.js?v=eba13f99';
+import { storyHtml, wireStory } from './story.js?v=eba13f99';
+import { icon, money, esc, die, lumen } from './icons.js?v=eba13f99';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -54,7 +54,7 @@ export class TV {
       root.style.setProperty('--sw', W * s + 'px'); root.style.setProperty('--sh', H * s + 'px');
     };
     this.ro = new ResizeObserver(this.fit); this.ro.observe(root); this.fit();
-    root.addEventListener('click', (e) => this.click(e));
+    root.addEventListener('click', (e) => { clearTimeout(this.pressTimer); this.pressing = false; const out = this.click(e); if (this.held) { this.held = false; this.render(); } return out; });
     // On the host screen the keyboard runs the show: space pauses, 1 2 3 set the speed.
     this.onKey = (e) => {
       const s = this.state; if (!s || e.target.closest('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -65,6 +65,10 @@ export class TV {
     // Sound only starts inside a tap, click or key press, so any of them on this device wakes it (the sound button decides for itself).
     this.onTap = (e) => { if (!(e.target && e.target.closest && e.target.closest('[data-tool="sound"]'))) this.audio(); };
     document.addEventListener('pointerdown', this.onTap, true); document.addEventListener('keydown', this.onTap, true);
+    // A button that is being pressed is not redrawn under the pointer (a phone joining would otherwise swallow a click on Start).
+    const lift = (ms) => { clearTimeout(this.pressTimer); this.pressTimer = setTimeout(() => { this.pressing = false; if (this.held) { this.held = false; this.render(); } }, ms); };
+    root.addEventListener('pointerdown', () => { this.pressing = true; lift(1500); }, true);
+    root.addEventListener('pointerup', () => lift(350), true); root.addEventListener('pointercancel', () => lift(0), true); // some phones send the click a moment after the finger lifts
     if (opts.ac) this.audio();
     this.soundIcon();
     this.raf = () => { this.tickClock(); this.rafId = requestAnimationFrame(this.raf); }; this.rafId = requestAnimationFrame(this.raf);
@@ -205,7 +209,8 @@ export class TV {
       case 'free': this.renderNow(); this.beep('favor'); return wait(t);
       case 'gate': this.renderNow(); this.beep('gate'); return wait(t);
       case 'debt': this.renderNow(); this.beep('bad'); return wait(t);
-      case 'trade': this.renderNow(); this.beep('claim'); return wait(t);
+      case 'trade': this.board.update(s); this.renderHouses(); this.renderNow(); this.beep('claim'); return wait(t);
+      case 'notrade': if (t) this.beep('bid'); return wait(t);
       default: this.renderNow(); return t ? wait(t) : undefined;
     }
   }
@@ -327,9 +332,9 @@ export class TV {
     if (url && this.qrFor !== url) { this.qrFor = url; this.qr = qrSvg(url); }
     const round = s.maxRounds ? `<b>Round ${s.round}</b><span>of ${s.maxRounds}${s.round === s.maxRounds ? ', the last' : ''}</span>` : `<b>Round ${s.round}</b><span>${stipendNow(s) < RULES.stipend ? `stipend ${stipendNow(s)}` : 'no round limit'}</span>`;
     const html = `<div class="round">${round}</div>
-      <div class="speed"><span>Speed</span>${Object.entries(RULES.speeds).map(([k, v]) => `<button class="seg ${(s.speed || 'normal') === k ? 'on' : ''}" data-act="speed" data-v="${k}">${v.label}</button>`).join('')}<button class="seg pause ${s.paused ? 'on' : ''}" data-act="pause">${s.paused ? 'Resume' : 'Pause'}</button></div>
+      <div class="speed"><span>Speed</span>${Object.entries(RULES.speeds).map(([k, v]) => `<button class="seg ${(s.speed || 'slow') === k ? 'on' : ''}" data-act="speed" data-v="${k}">${v.label}</button>`).join('')}<button class="seg pause ${s.paused ? 'on' : ''}" data-act="pause">${s.paused ? 'Resume' : 'Pause'}</button></div>
       ${this.opts.local ? '' : `<div class="rejoin">${url ? `<div class="qr sm">${this.qr}</div>` : ''}<div><small>Table code</small><b>${esc(s.code)}</b></div></div>`}`;
-    if (this.deskHtml === html) return; this.deskHtml = html; this.$desk.innerHTML = html;
+    if (this.deskHtml === html) return; if (this.pressing) { this.held = true; return; } this.deskHtml = html; this.$desk.innerHTML = html;
   }
 
   tickClock() {
@@ -361,15 +366,15 @@ export class TV {
         <div class="panel seats ${s.players.length > 4 ? 'many' : ''}"><h3>Houses at the table <span>${s.players.length} of ${RULES.maxPlayers}</span></h3><div class="seatgrid">${seats || '<p class="empty">No one seated yet.</p>'}</div>
           <button class="btn ghost" data-act="addRival" ${s.players.length >= RULES.maxPlayers ? 'disabled' : ''}>Add a rival house</button></div>
         <div class="panel setup"><h3>Game length</h3>
-          ${Object.entries(L).map(([k, v]) => `<button class="opt ${s.length === k ? 'on' : ''}" data-act="length" data-v="${k}"><b>${v.label}</b><small>${esc(lengthBlurb(k, s.players.length))}</small></button>`).join('')}
+          ${Object.entries(L).map(([k, v]) => `<button class="opt ${s.length === k ? 'on' : ''}" data-act="length" data-v="${k}"><b>${v.label}</b><small>${esc(lengthBlurb(k, s.players.length, s.speed))}</small></button>`).join('')}
           <div class="pace"><span>Turn timer</span>${Object.entries(RULES.paces).map(([k, v]) => `<button class="seg ${(s.pace || 'steady') === k ? 'on' : ''}" data-act="pace" data-v="${k}">${v.label}</button>`).join('')}</div>
-          <div class="pace"><span>Speed</span>${Object.entries(RULES.speeds).map(([k, v]) => `<button class="seg ${(s.speed || 'normal') === k ? 'on' : ''}" data-act="speed" data-v="${k}">${v.label}</button>`).join('')}</div>
+          <div class="pace"><span>Speed</span>${Object.entries(RULES.speeds).map(([k, v]) => `<button class="seg ${(s.speed || 'slow') === k ? 'on' : ''}" data-act="speed" data-v="${k}">${v.label}</button>`).join('')}</div>
           <button class="btn primary big" data-act="start" ${s.players.length < RULES.minPlayers ? 'disabled' : ''}>Start the game</button>
           <small class="${s.players.length < RULES.minPlayers ? 'need' : ''}">${s.players.length < RULES.minPlayers ? `Seat at least three houses to begin: ${RULES.minPlayers - s.players.length} more to go. Rival houses count.` : this.opts.local ? '' : 'The first phone to join is table captain and can also start the game.'}</small>
         </div>
       </div>
       <div class="howrow"><h3>How to play <button class="btn ghost sm" data-tool="rules">Bigger, with the full rules</button></h3>${howStrip()}</div>`;
-    if (this.lobbyHtml === html) return; this.lobbyHtml = html; this.$lobby.innerHTML = html;
+    if (this.lobbyHtml === html) return; if (this.pressing) { this.held = true; return; } this.lobbyHtml = html; this.$lobby.innerHTML = html;
   }
 
   renderEnding() {

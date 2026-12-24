@@ -1,13 +1,13 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, stopColor, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX } from './data.js?v=5b175c62';
-import * as E from './engine.js?v=5b175c62';
-import { fxTime } from './host.js?v=5b175c62';
-import { icon, money, esc, die, lumen } from './icons.js?v=5b175c62';
-import { stopArt } from './art.js?v=5b175c62';
-import { howStrip } from './howto.js?v=5b175c62';
-import { eventCard, cardHtml } from './cards.js?v=5b175c62';
-import { storyHtml, wireStory } from './story.js?v=5b175c62';
+import { STOPS, RULES, REALMS, REALM_STOPS, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, stopColor, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX } from './data.js?v=eba13f99';
+import * as E from './engine.js?v=eba13f99';
+import { fxTime } from './host.js?v=eba13f99';
+import { icon, money, esc, die, lumen } from './icons.js?v=eba13f99';
+import { stopArt } from './art.js?v=eba13f99';
+import { howStrip } from './howto.js?v=eba13f99';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=eba13f99';
+import { storyHtml, wireStory } from './story.js?v=eba13f99';
 
 // Small choices a player makes for their own phone, kept on the phone.
 const ONE_SHOT = ['roll', 'buy', 'decline', 'endTurn', 'bid', 'pass', 'start', 'again', 'join', 'gate', 'stay', 'bail', 'lantern', 'trade', 'tradeAccept', 'tradeDecline', 'raise', 'bankrupt', 'claim', 'leave'];
@@ -35,15 +35,133 @@ export class Phone {
   constructor(root, io) {
     this.root = root; this.io = io; this.state = null; this.tab = 'play'; this.as = null; this.sheet = null;
     this.draft = null; this.lastFx = 0; this.busyUntil = 0; this.form = { name: '', sigil: null, color: null }; this.screen = ''; this.editing = false; this.coached = new Set(); this.motionOn = false;
-    root.innerHTML = `<div class="pad"><div class="pad-body"></div><nav class="tabs" hidden></nav><div class="sheet" hidden></div><div class="toasts"></div></div>`;
-    this.$body = root.querySelector('.pad-body'); this.$tabs = root.querySelector('.tabs'); this.$sheet = root.querySelector('.sheet'); this.$toasts = root.querySelector('.toasts');
-    root.addEventListener('click', (e) => this.click(e));
+    root.innerHTML = `<div class="pad"><div class="pad-body"></div><div class="need" hidden></div><nav class="tabs" hidden></nav><div class="sheet" hidden></div><div class="notice" hidden></div><div class="toasts"></div></div>`;
+    this.$body = root.querySelector('.pad-body'); this.$need = root.querySelector('.need'); this.$tabs = root.querySelector('.tabs'); this.$sheet = root.querySelector('.sheet'); this.$notice = root.querySelector('.notice'); this.$toasts = root.querySelector('.toasts'); this.notices = []; this.noticeSig = null;
+    // While a finger is on the screen the page is not redrawn, or the button under it would be swapped out
+    // mid-tap and the tap would do nothing. The redraw is held and done as soon as the finger lifts.
+    const lift = (ms) => { clearTimeout(this.pressTimer); this.pressTimer = setTimeout(() => this.release(), ms); };
+    root.addEventListener('pointerdown', () => { this.pressing = true; lift(1500); }, true);
+    root.addEventListener('pointerup', () => lift(350), true); root.addEventListener('pointercancel', () => lift(0), true); // some phones send the click a moment after the finger lifts
+    root.addEventListener('click', (e) => { clearTimeout(this.pressTimer); this.pressing = false; const out = this.click(e); if (this.renderHeld) this.release(); return out; });
     root.addEventListener('input', (e) => { if (e.target.id === 'house-name') this.form.name = e.target.value; });
     root.addEventListener('submit', (e) => { e.preventDefault(); this.join(); });
     this.clock = setInterval(() => this.tick(), 200);
     this.render();
   }
-  destroy() { clearInterval(this.clock); clearTimeout(this.wake); if (this.onMotion) window.removeEventListener('devicemotion', this.onMotion); }
+  release() { this.pressing = false; if (this.renderHeld) { this.renderHeld = false; this.render(); } }
+  destroy() { clearInterval(this.clock); clearTimeout(this.wake); clearTimeout(this.pressTimer); clearTimeout(this.sureTimer); if (this.onMotion) window.removeEventListener('devicemotion', this.onMotion); }
+
+  // ---------- nothing happens to a house silently ----------
+  // Money that reaches or leaves this house when it was not the one acting gets a line on any tab, once the
+  // big screen has shown the move. The start of the game and the final round get a popup of their own.
+  later(text, kind) { const wait = Math.max(0, this.busyUntil - Date.now()); setTimeout(() => this.toast(text, kind, 4600), wait + 60); }
+  noteMine(f, state) {
+    if (this.io.local) return; // on one shared screen the big screen's own cards say all of this
+    const me = this.io.me(), mine = E.getP(state, me); if (!mine) return;
+    const name = (id) => (E.getP(state, id) || { name: 'the bank' }).name;
+    if (f.k === 'pay' && f.to === me) {
+      const from = E.getP(state, f.from);
+      this.later(f.why === 'toll' && from ? `+${f.amt} · ${from.name} pays your toll at ${STOPS[from.pos].name}` : f.why === 'ruin' ? `+${f.amt} · all that ${name(f.from)} could pay you` : `+${f.amt} from ${name(f.from)}`, 'good');
+    } else if (f.k === 'pay' && f.from === me && f.to !== 'bank' && state.turn && state.turn.p !== me) {
+      this.later(`−${f.amt} to ${name(f.to)}${f.why === 'card' ? ', by their card' : ''}`, 'bad');
+    } else if (f.k === 'sold' && f.p !== me) {
+      this.later(`${STOPS[f.stop].name} goes to ${name(f.p)} for ${f.amt}`, 'info');
+    } else if (f.k === 'nosale') {
+      this.later(`No bids. ${STOPS[f.stop].name} stays unclaimed.`, 'info');
+    } else if (f.k === 'turn' && f.last && !this.finalShown) {
+      this.finalShown = true; this.notices.push({ k: 'final', f, me });
+    } else if (f.k === 'open') {
+      this.finalShown = false; this.notices.push({ k: 'open', f, me });
+    }
+  }
+  // Things that show up as a change between two states and not as an event.
+  noteChange(prev, state) {
+    if (this.io.local || state.phase !== 'playing') return;
+    const id = this.io.me(), was = E.getP(prev, id), now = E.getP(state, id); if (!was || !now) return;
+    if (prev.phase === 'playing' && !was.bot && now.bot) this.toast('A rival AI is now playing for you.', 'info', 4600);
+    if (prev.phase === 'playing' && was.bot && !now.bot) this.toast('You are back in control.', 'good');
+    // outbid: this house held the high bid a moment ago and no longer does
+    if (prev.auction && state.auction && prev.auction.stop === state.auction.stop && prev.auction.high === id && state.auction.high !== id) { this.outbid = state.auction.stop; this.cue(); }
+    if (!state.auction || state.auction.high === id) this.outbid = null;
+    // the turn clock ran out and the steward moved for this house
+    const seen = this.lastLog || 0; let top = seen;
+    for (const l of state.log) { if (l.n <= seen) continue; top = Math.max(top, l.n); if (seen && l.kind === 'late' && l.p === id) this.later('Time ran out, so your steward made that move.', 'info'); }
+    this.lastLog = top;
+  }
+  // What the table is waiting on this house for, in a few words. Shown on every tab except Play, which already says it.
+  needOf(me) {
+    const s = this.state; if (!me || s.phase !== 'playing' || me.out) return null;
+    if (s.paused) return { text: 'The game is paused', go: 'Resume', tone: 'bad' };
+    if (me.bot && !this.io.local) return { text: 'A rival AI is playing for you', go: 'Take over', tone: 'info' };
+    if (E.hasDebt(s, me.id)) return { text: `You owe ${E.totalDebt(s, me.id)}`, go: 'Settle it', tone: 'bad' };
+    if (Date.now() < this.busyUntil) return null;
+    if (s.auction) { const a = s.auction; return a.high === me.id || a.passed.includes(me.id) ? null : { text: `Auction: ${STOPS[a.stop].name}`, go: 'Bid', tone: 'turn' }; }
+    if (s.turn.p !== me.id) return null;
+    const st = s.turn.stage;
+    if (st === 'done' && !E.canImprove(s, me.id) && !s.trades.some(x => x.to === me.id)) return null; // ends by itself
+    return { text: st === 'roll' ? (me.inMists ? 'Your turn: find your way out of the Mists' : 'Your turn to roll') : st === 'buy' ? `Your turn: ${STOPS[s.turn.offer].name} is unclaimed` : st === 'gate' ? 'Your turn: step through a Waygate?' : 'Your turn: end it when you are ready', go: 'Play', tone: 'turn' };
+  }
+
+  // ---------- trade popups ----------
+  // An offer and its answer pop up on the phone of each house involved, whatever tab it is on, and stay
+  // until tapped. Nobody has to notice a line in the chronicle to learn that a trade went through.
+  myIds() { return this.io.local ? this.localSeats().filter(p => !p.bot && !p.out).map(p => p.id) : [this.io.me()]; }
+  noteTrade(f) {
+    const mine = this.myIds(), has = (id) => mine.includes(id);
+    let me = null;
+    if (f.k === 'offer') me = has(f.b) ? f.b : null;
+    else if (f.k === 'trade') me = has(f.a) ? f.a : has(f.b) ? f.b : null;
+    else if (f.why === 'withdrawn') me = has(f.b) ? f.b : null;
+    else me = has(f.a) ? f.a : f.why === 'broken' && has(f.b) ? f.b : null;
+    if (!me) return;
+    this.notices.push({ k: f.k === 'offer' ? 'offer' : f.k === 'trade' ? 'done' : f.why, f, me });
+    try { if (navigator.vibrate) navigator.vibrate(f.k === 'trade' ? [40, 60, 40] : 60); } catch (e) { /* no buzz on this phone */ }
+  }
+  renderNotice() {
+    const el = this.$notice, s = this.state; if (!el) return;
+    // an offer's popup goes once that offer has been answered, withdrawn or replaced; all go when the game is not being played
+    this.notices = s && s.phase === 'playing' ? this.notices.filter(n => n.k !== 'offer' || s.trades.some(t => t.id === n.f.id)) : [];
+    // A live auction is on a clock and no trade can be answered during one, so a popup waits until the lot is sold.
+    const n = s && !s.auction ? this.notices[0] : null;
+    if (!n) { if (!el.hidden) { el.hidden = true; el.innerHTML = ''; } this.noticeSig = null; return; }
+    const sig = String(n.f.n); if (sig === this.noticeSig) return; this.noticeSig = sig;
+    if (n.k === 'open' || n.k === 'final') { el.innerHTML = this.tableNotice(n); el.hidden = false; return; }
+    const A = E.getP(s, n.f.a) || { name: 'A house', color: '#ccc', sigil: 'coin' }, B = E.getP(s, n.f.b) || { name: 'a house', color: '#ccc', sigil: 'coin' };
+    const iAmA = n.me === n.f.a, meP = iAmA ? A : B, other = iAmA ? B : A;
+    const tok = (p) => `<span class="tok" style="--pc:${p.color}">${icon(p.sigil, 20)}</span>`;
+    const pair = `<div class="notice-who">${tok(A)}${icon('swap', 22)}${tok(B)}</div>`;
+    const rows = (gave, got) => `<dl class="notice-list"><div><dt>You gave</dt><dd>${esc(tradeList(gave))}</dd></div><div><dt>You got</dt><dd>${esc(tradeList(got))}</dd></div></dl>`;
+    const forWho = this.io.local && this.myIds().length > 1 ? `<p class="notice-for">For ${esc(meP.name)}</p>` : '';
+    let tone = 'good', label = '', title = '', body = '', actions = '<button class="btn primary big" data-act="noticeOk">OK</button>';
+    if (n.k === 'done') {
+      label = 'Trade agreed'; title = iAmA ? `${other.name} said yes` : `Trade done with ${other.name}`;
+      body = rows(iAmA ? n.f.give : n.f.want, iAmA ? n.f.want : n.f.give);
+    } else if (n.k === 'declined') {
+      tone = 'bad'; label = 'No deal'; title = `${B.name} said no`; body = '<p>Your offer was turned down. Nothing changed hands.</p>';
+      actions = `<button class="btn primary big" data-act="noticeOk">OK</button><button class="btn ghost big" data-act="noticeAgain" data-id="${esc(B.id)}" data-as="${esc(n.me)}">Make another offer</button>`;
+    } else if (n.k === 'withdrawn') {
+      tone = 'bad'; label = 'Offer withdrawn'; title = `${A.name} took the offer back`; body = '<p>Nothing changed hands.</p>';
+    } else if (n.k === 'broken') {
+      tone = 'bad'; label = 'No deal'; title = 'The trade fell through'; body = `<p>${esc(n.f.note || 'It no longer works.')} Nothing changed hands.</p>`;
+    } else {
+      const tr = s.trades.find(t => t.id === n.f.id);
+      tone = 'offer'; label = 'Trade offer'; title = `${A.name} offers a trade`;
+      body = `<dl class="notice-list"><div><dt>You get</dt><dd>${esc(tradeList(tr.give))}</dd></div><div><dt>You give</dt><dd>${esc(tradeList(tr.want))}</dd></div></dl>`;
+      actions = `<div class="row"><button class="btn primary" data-act="tAccept" data-id="${tr.id}" data-as="${esc(n.me)}">Accept</button><button class="btn ghost" data-act="tDecline" data-id="${tr.id}" data-as="${esc(n.me)}">Turn down</button></div><button class="btn link" data-act="noticeOk">Decide later</button>`;
+    }
+    el.innerHTML = `<div class="notice-back"></div><div class="notice-card tone-${tone}" role="alertdialog" aria-modal="true" aria-labelledby="notice-title"><span class="notice-label">${label}</span>${pair}${forWho}<h2 id="notice-title">${esc(title)}</h2>${body}<div class="notice-actions">${actions}</div></div>`;
+    el.hidden = false;
+  }
+
+  // The two popups that are about the whole table: how this house starts, and that the last round has begun.
+  tableNotice(n) {
+    const s = this.state, me = E.getP(s, n.me) || {}, wrap = (tone, label, title, body) => `<div class="notice-back"></div><div class="notice-card tone-${tone}" role="alertdialog" aria-modal="true" aria-labelledby="notice-title"><span class="notice-label">${label}</span><h2 id="notice-title">${esc(title)}</h2>${body}<div class="notice-actions"><button class="btn primary big" data-act="noticeOk">OK</button></div></div>`;
+    if (n.k === 'final') return wrap('bad', 'Final round', 'This is the last round', `<p>When every house has had its turn, the richest house wins. Stops and buildings count as well as lumens.</p><p class="muted">You are worth ${money(E.netWorth(s, me.id))} now.</p>`);
+    const dealt = (n.f.dealt && n.f.dealt[n.me]) || [], order = s.players.filter(p => !p.out), at = order.findIndex(p => p.id === n.me);
+    const nth = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'][at] || 'later';
+    const stops = dealt.length ? `<dl class="notice-list"><div><dt>Your ${dealt.length} stops to start with</dt><dd>${dealt.map(id => `<span class="nstop" style="--c:${stopColor(STOPS[id])}">${esc(STOPS[id].name)}</span>`).join('')}</dd></div></dl>` : '';
+    return wrap('good', s.length === 'sprint' ? 'Sprint game' : s.length === 'saga' ? 'Saga game' : 'Standard game', `You start with ${Number(n.f.cash).toLocaleString('en-US')} lumens`, `${stops}<p>${at === 0 ? 'You roll first.' : `You roll ${nth}, after ${esc(order[at - 1].name)}.`} ${s.maxRounds ? `The richest house after ${s.maxRounds} rounds wins.` : 'The game ends when the first house is ruined, and the richest house wins.'}</p>`);
+  }
 
   // ---------- tips for new players ----------
   tipsOn() { return pref('gc-tips') !== 'off'; }
@@ -93,9 +211,9 @@ export class Phone {
       for (const [f, at] of [[660, 0], [990, 0.11]]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0, t0 + at); g.gain.linearRampToValueAtTime(0.09, t0 + at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + 0.22); o.connect(g).connect(ac.destination); o.start(t0 + at); o.stop(t0 + at + 0.25); }
     } catch (e) { /* ignore */ }
   }
-  toast(text, kind = 'bad') {
+  toast(text, kind = 'bad', ms = 3200) {
     const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = text;
-    this.$toasts.appendChild(el); setTimeout(() => el.remove(), 3200);
+    this.$toasts.appendChild(el); setTimeout(() => el.remove(), ms);
   }
   async send(intent, as) {
     // A double tap must not act twice: the same one-shot move sent again within a second is dropped quietly.
@@ -135,6 +253,8 @@ export class Phone {
           const who = f.k === 'trade' ? [f.a, f.b] : f.k === 'toll' ? [f.p, f.to] : f.k === 'cash' ? (f.why === 'stipend' ? [f.p] : []) : MINE.has(f.k) ? [f.p] : [];
           for (const id of who) if (id) this.events[id] = f;
           if (f.k === 'turn') delete this.events[f.p];
+          if (f.k === 'offer' || f.k === 'trade' || f.k === 'notrade') this.noteTrade(f);
+          else this.noteMine(f, state);
         }
       }
     }
@@ -145,6 +265,7 @@ export class Phone {
         if (next && next.id !== this.as) { this.as = next.id; this.draft = null; }
       }
     }
+    if (prev) this.noteChange(prev, state);
     if (this.draft && (!E.getP(state, this.draft.to) || E.getP(state, this.draft.to).out)) this.draft = null;
     if (!this.io.local && state.phase === 'playing') {
       const mine = E.waitingOn(state).includes(this.io.me()) && !(state.auction && state.auction.high === this.io.me());
@@ -195,7 +316,7 @@ export class Phone {
       case 'tips': setPref('gc-tips', d.v === 'off' ? 'off' : 'on'); return this.render();
       case 'shake': setPref('gc-shake', d.v === 'on' ? 'on' : 'off'); if (d.v === 'on') this.enableMotion(true).then((ok) => { if (!ok) { setPref('gc-shake', 'off'); this.render(); } }); return this.render();
       case 'tab': this.tab = d.tab; this.sheet = null; return this.render();
-      case 'as': this.as = d.id; this.draft = null; return this.render();
+      case 'as': this.as = d.id; this.draft = null; this.sureAt = 0; return this.render();
       case 'sigil': this.form.sigil = d.sigil; this.form.name = (this.root.querySelector('#house-name') || {}).value || this.form.name; this.screen = ''; return this.render();
       case 'color': this.form.color = d.color; this.form.name = (this.root.querySelector('#house-name') || {}).value || this.form.name; this.screen = ''; return this.render();
       case 'edit': this.editing = true; this.form = { name: me ? me.name : '', sigil: me ? me.sigil : null, color: me ? me.color : null }; this.screen = ''; return this.render();
@@ -218,12 +339,17 @@ export class Phone {
       case 'pause': return this.send({ k: 'pause', on: d.on === '1' }, mine || this.capId());
       case 'bankrupt':
         // Two separate taps, so a double tap cannot give a house away by accident.
-        if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.dataset.at = String(Date.now()); b.textContent = 'Tap again to confirm'; return; }
-        if (Date.now() - Number(b.dataset.at || 0) < 700) return;
-        return this.send({ k: 'bankrupt' }, mine);
+        // The first tap is remembered here, not on the button, so a redraw between the two taps cannot lose it. It lapses after eight seconds.
+        if (!(this.sureAt && Date.now() - this.sureAt < 8000)) { this.sureAt = Date.now(); clearTimeout(this.sureTimer); this.sureTimer = setTimeout(() => this.render(), 8100); return this.render(); }
+        if (Date.now() - this.sureAt < 700) return undefined;
+        this.sureAt = 0; return this.send({ k: 'bankrupt' }, mine);
       case 'bid': return this.send({ k: 'bid', amt: Number(d.amt) }, d.as || mine);
       case 'gate': return this.send({ k: 'gate', to: Number(d.to) }, mine);
-      case 'build': case 'sell': case 'mortgage': case 'unmortgage': return this.send({ k: a, stop: Number(d.stop) }, mine);
+      case 'build': case 'sell': case 'mortgage': case 'unmortgage': {
+        const st = STOPS[Number(d.stop)], o = s.owned[st.id] || {};
+        const done = a === 'build' ? `${o.lv >= 4 ? 'Citadel' : 'Outpost'} built on ${st.name} · −${E.buildCost(st)}` : a === 'sell' ? `Building sold on ${st.name} · +${E.sellValue(st)}` : a === 'mortgage' ? `${st.name} mortgaged · +${E.mortgageValue(st)}. It collects no toll until the mortgage is lifted.` : `Mortgage lifted on ${st.name} · −${E.unmortgageCost(st)}`;
+        return this.send({ k: a, stop: st.id }, mine).then(r => { if (r && r.ok) this.toast(done, 'good', a === 'mortgage' ? 4600 : 3200); });
+      }
       case 'stop': this.sheet = { stop: Number(d.stop) }; return this.renderSheet();
       case 'closeSheet': this.sheet = null; return this.renderSheet();
       case 'tradeWith': this.draft = { to: d.id, give: { cash: 0, stops: [], lanterns: 0 }, want: { cash: 0, stops: [], lanterns: 0 } }; return this.render();
@@ -232,21 +358,26 @@ export class Phone {
       case 'tCash': { const side = this.draft[d.side], max = E.getP(s, d.side === 'give' ? mine : this.draft.to).cash; side.cash = Math.max(0, Math.min(max, side.cash + Number(d.by))); return this.render(); }
       case 'tLantern': { const side = this.draft[d.side], max = E.getP(s, d.side === 'give' ? mine : this.draft.to).lanterns; side.lanterns = Math.max(0, Math.min(max, side.lanterns + Number(d.by))); return this.render(); }
       case 'tSend': return this.send({ k: 'trade', to: this.draft.to, give: this.draft.give, want: this.draft.want }, mine).then(r => { if (r && r.ok) { this.draft = null; this.toast('Offer sent.', 'good'); this.render(); } });
+      case 'noticeOk': this.notices.shift(); this.noticeSig = null; return this.render();
+      case 'noticeAgain': this.notices.shift(); this.noticeSig = null; if (this.io.local && d.as) this.as = d.as; this.tab = 'trade'; this.draft = { to: d.id, give: { cash: 0, stops: [], lanterns: 0 }, want: { cash: 0, stops: [], lanterns: 0 } }; return this.render();
       case 'tAccept': return this.send({ k: 'tradeAccept', id: Number(d.id) }, d.as || mine);
-      case 'tDecline': return this.send({ k: 'tradeDecline', id: Number(d.id) }, d.as || mine);
+      case 'tDecline': { const tr = s.trades.find(x => x.id === Number(d.id)), own = tr && tr.from === (d.as || mine); return this.send({ k: 'tradeDecline', id: Number(d.id) }, d.as || mine).then(r => { if (r && r.ok) this.toast(own ? 'Offer withdrawn.' : 'Offer turned down.', 'good'); }); }
       default: return undefined;
     }
   }
 
   // ---------- render ----------
   render() {
+    if (this.pressing) { this.renderHeld = true; return; }
     const s = this.state;
+    this.renderNotice();
     if (!s) return this.once('wait', () => this.viewConnecting());
     const me = this.actor();
     this.root.dataset.phase = s.phase;
     this.root.querySelector('.pad').classList.toggle('night', !!me && s.phase === 'playing' && sideOf(me.pos) === 'below');
+    if (s.phase !== 'playing' || !me) { this.$need.hidden = true; this.root.querySelector('.pad').classList.remove('has-need'); }
     if (s.phase === 'lobby') {
-      this.$tabs.hidden = true; this.coached.clear();
+      this.$tabs.hidden = true; this.coached.clear(); this.finalShown = false;
       const taken = s.players.map(p => p.sigil + p.color).join(',') + ':' + this.form.sigil + this.form.color;
       if (!this.io.local && !me) return this.once('join:' + taken, () => this.viewJoin());
       if (!this.io.local && this.editing) return this.once('edit:' + taken, () => this.viewEdit(me));
@@ -259,7 +390,10 @@ export class Phone {
     if (!me && s.phase === 'playing') { this.$tabs.hidden = true; return this.put(this.viewSpectator()); }
     this.$tabs.hidden = false;
     const offers = s.trades.filter(t => t.to === me.id).length, owe = E.hasDebt(s, me.id);
-    this.$tabs.innerHTML = TABS.map(([k, label, ic]) => `<button class="${this.tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${icon(ic, 22)}<span>${label}</span>${(k === 'trade' && offers) || (k === 'deeds' && owe) ? '<i class="dot"></i>' : ''}</button>`).join('');
+    const need = this.tab === 'play' ? null : this.needOf(me);
+    this.$tabs.innerHTML = TABS.map(([k, label, ic]) => `<button class="${this.tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${icon(ic, 22)}<span>${label}</span>${(k === 'trade' && offers) || (k === 'deeds' && owe) || (k === 'play' && need) ? '<i class="dot"></i>' : ''}</button>`).join('');
+    const needHtml = need ? `<button class="needbar tone-${need.tone}" data-act="tab" data-tab="play"><span>${esc(need.text)}</span><b>${esc(need.go)}</b></button>` : '';
+    if (this.$need.innerHTML !== needHtml) this.$need.innerHTML = needHtml; this.$need.hidden = !need; this.root.querySelector('.pad').classList.toggle('has-need', !!need);
     const body = this.tab === 'deeds' ? this.viewDeeds(me) : this.tab === 'trade' ? this.viewTrade(me) : this.tab === 'table' ? this.viewTable(me) : this.tab === 'rules' ? this.viewRules() : this.viewPlay(me);
     this.put(this.header(me) + body);
     this.renderSheet(); this.tick();
@@ -311,7 +445,7 @@ export class Phone {
   }
   viewLobby(me) {
     const s = this.state, cap = this.isCaptain(), L = RULES.lengths;
-    const controls = cap ? `<h3>Game length</h3><div class="opts">${Object.entries(L).map(([k, v]) => `<button class="opt ${s.length === k ? 'on' : ''}" data-act="length" data-v="${k}"><b>${v.label}</b><small>${esc(lengthBlurb(k, s.players.length))}</small></button>`).join('')}</div>
+    const controls = cap ? `<h3>Game length</h3><div class="opts">${Object.entries(L).map(([k, v]) => `<button class="opt ${s.length === k ? 'on' : ''}" data-act="length" data-v="${k}"><b>${v.label}</b><small>${esc(lengthBlurb(k, s.players.length, s.speed))}</small></button>`).join('')}</div>
       <h3>Turn timer</h3><div class="segs">${Object.entries(RULES.paces).map(([k, v]) => `<button class="seg ${(s.pace || 'steady') === k ? 'on' : ''}" data-act="pace" data-v="${k}">${v.label}</button>`).join('')}</div><p class="hint">When the timer runs out, that player's steward makes a sensible move for them.</p>
       <h3>Speed of the big screen</h3><div class="segs">${this.speedSegs()}</div>
       <div class="row"><button class="btn ghost" data-act="addRival" ${s.players.length >= RULES.maxPlayers ? 'disabled' : ''}>Add a rival house</button></div>
@@ -330,7 +464,7 @@ export class Phone {
       <button class="btn ghost big" data-act="rulesOpen">${icon('book', 20)} The full rules in words</button>
       <button class="btn link" data-act="leaveSeat">Leave this table</button>`;
   }
-  speedSegs() { const s = this.state; return Object.entries(RULES.speeds).map(([k, v]) => `<button class="seg ${(s.speed || 'normal') === k ? 'on' : ''}" data-act="speed" data-v="${k}">${v.label}</button>`).join(''); }
+  speedSegs() { const s = this.state; return Object.entries(RULES.speeds).map(([k, v]) => `<button class="seg ${(s.speed || 'slow') === k ? 'on' : ''}" data-act="speed" data-v="${k}">${v.label}</button>`).join(''); }
   // The card for the last thing that happened to this house, told from its own side of the table.
   myCard(me) {
     const f = this.events && this.events[me.id]; if (!f || f.n < this.state.seq - 40) return '';
@@ -363,7 +497,7 @@ export class Phone {
       <header class="me" style="--pc:${me.color}">
         <span class="tok lg">${icon(me.sigil, 32)}</span>
         <div class="who"><b>${esc(me.name)}</b><small>${me.out ? 'Folded' : me.inMists ? 'Lost in the Mists' : `${icon(SIDES[sideOf(me.pos)].glyph, 14)}${esc(st.name)}`}</small></div>
-        <div class="purse"><span class="cash">${money(me.cash)}</span><small>${owe ? `<em class="bad">owes ${owe}</em>` : `Round ${s.round}${s.maxRounds ? ' of ' + s.maxRounds : ''}`}${me.lanterns ? ` · ${me.lanterns} ${me.lanterns > 1 ? 'Lanterns' : 'Lantern'}` : ''}</small></div>
+        <div class="purse"><span class="cash">${money(me.cash)}</span><small>${owe ? `<em class="bad">owes ${owe}</em>` : `Round ${s.round}${s.maxRounds ? ' of ' + s.maxRounds + (s.round === s.maxRounds ? ', the last' : '') : ''}`}${me.lanterns ? ` · ${me.lanterns} ${me.lanterns > 1 ? 'Lanterns' : 'Lantern'}` : ''}</small></div>
       </header>`;
   }
 
@@ -407,7 +541,7 @@ export class Phone {
       else if (E.hasDebt(s, p.id)) body = '<p class="muted">Settle your debt first.</p>';
       else {
         const opts = [min, min + 40, min + 90].filter((v, i) => i === 0 || v <= p.cash);
-        body = `${this.coach(p, 'auction')}<div class="bids">${opts.map(v => `<button class="btn ${v === min ? 'primary' : 'ghost'}" data-act="bid" data-amt="${v}" data-as="${esc(p.id)}" ${v > p.cash ? 'disabled' : ''}>Bid ${v}</button>`).join('')}<button class="btn ghost" data-act="pass" data-as="${esc(p.id)}">Pass</button></div>${min > p.cash ? '<p class="muted">You cannot cover the next bid.</p>' : ''}`;
+        body = `${!this.io.local && this.outbid === a.stop && hi ? `<p class="lead outbid">${esc(hi.name)} has outbid you at ${a.bid}.</p>` : ''}${this.coach(p, 'auction')}<div class="bids">${opts.map(v => `<button class="btn ${v === min ? 'primary' : 'ghost'}" data-act="bid" data-amt="${v}" data-as="${esc(p.id)}" ${v > p.cash ? 'disabled' : ''}>Bid ${v}</button>`).join('')}<button class="btn ghost" data-act="pass" data-as="${esc(p.id)}">Pass</button></div>${min > p.cash ? '<p class="muted">You cannot cover the next bid.</p>' : ''}`;
       }
       return `<div class="bidder">${who.length > 1 ? `<h4><span class="tok sm" style="--pc:${p.color}">${icon(p.sigil, 14)}</span>${esc(p.name)} <small>${money(p.cash)}</small></h4>` : ''}${body}</div>`;
     }).join('');
@@ -423,12 +557,13 @@ export class Phone {
     if (s.paused) out.push(`<div class="card paused"><h2>Paused</h2><p class="muted">${s.pausedBy && E.getP(s, s.pausedBy) ? esc(E.getP(s, s.pausedBy).name) + ' paused the game.' : 'The game is paused at the big screen.'} Clocks are stopped.</p><button class="btn big" data-act="pause" data-on="0">Resume the game</button></div>`);
     else if (!moving) { const mineNow = this.myCard(me); if (mineNow) out.push(mineNow); }
 
+    if (me.bot && !this.io.local && !s.paused) out.push(`<div class="card auto"><h2>A rival AI is playing for you</h2><p class="muted">It takes your turns, bids and answers offers until you take over again.</p><button class="btn primary big" data-act="auto" data-id="${esc(me.id)}" data-on="0">Take back control</button></div>`);
     if (s.paused) {
       // Nothing can be decided while the game is paused, so the phone offers only Resume.
     } else if (E.hasDebt(s, me.id)) {
       const owe = E.totalDebt(s, me.id), can = E.liquidationValue(s, me.id), d = s.debts.find(x => x.from === me.id);
       out.push(`<div class="card debt"><small class="eyebrow">Debt</small><h2>You owe ${owe}</h2><p>To ${esc(d.to === 'bank' ? 'the bank' : E.getP(s, d.to).name)}. You hold ${me.cash} and could raise ${can} in all.</p>
-        ${can >= owe ? `<button class="btn primary big" data-act="raise">Raise the funds for me</button><p class="hint">This mortgages and sells the least valuable things first. To choose yourself, use Holdings.</p>` : `<p class="hint">Even selling everything will not cover this. A trade could still save you.</p><button class="btn danger big" data-act="bankrupt">${s.length === 'saga' ? 'Admit ruin and end the game' : 'Hand over your stops and start again'}</button><p class="hint">${s.length === 'saga' ? 'In a Saga the first house to be ruined ends the game, and the richest house wins.' : `The bank buys back your stops to pay what it can. You stay at the table with a grant of ${RULES.grant}.`}</p>`}<p class="hint due" hidden></p></div>`);
+        ${can >= owe ? `<button class="btn primary big" data-act="raise">Raise the funds for me</button><p class="hint">This mortgages and sells the least valuable things first. To choose yourself, use Holdings.</p>` : `<p class="hint">Even selling everything will not cover this. A trade could still save you.</p><button class="btn danger big" data-act="bankrupt">${this.sureAt && Date.now() - this.sureAt < 8000 ? 'Tap again to confirm' : s.length === 'saga' ? 'Admit ruin and end the game' : 'Hand over your stops and start again'}</button><p class="hint">${s.length === 'saga' ? 'In a Saga the first house to be ruined ends the game, and the richest house wins.' : `The bank buys back your stops to pay what it can. You stay at the table with a grant of ${RULES.grant}.`}</p>`}<p class="hint due" hidden></p></div>`);
     } else if (s.auction && !moving) {
       out.push(this.auctionCard(me));
     } else if (moving) {
@@ -454,8 +589,9 @@ export class Phone {
         out.push(`<div class="card wait"><p>Waiting for ${esc(s.debts.map(x => E.getP(s, x.from).name).join(', '))} to raise funds.</p></div>`);
       }
     } else {
+      const order = s.players.filter(p => !p.out), upNext = order.length > 2 && order[(order.findIndex(p => p.id === t.p) + 1) % order.length].id === me.id;
       const what = s.debts.length ? `${esc(s.debts.map(x => E.getP(s, x.from).name).join(', '))} must raise funds` : t.stage === 'buy' ? `Deciding on ${esc(STOPS[t.offer].name)}` : t.stage === 'roll' ? 'About to roll' : 'Wrapping up';
-      out.push(`<div class="card wait"><span class="tok lg" style="--pc:${cur.color}">${icon(cur.sigil, 30)}</span><div><small class="eyebrow">Now playing</small><h2>${esc(cur.name)}</h2><p class="muted">${what}</p></div></div>`);
+      out.push(`<div class="card wait"><span class="tok lg" style="--pc:${cur.color}">${icon(cur.sigil, 30)}</span><div><small class="eyebrow">Now playing</small><h2>${esc(cur.name)}</h2><p class="muted">${what}</p>${upNext ? '<p class="upnext">You are up next.</p>' : ''}</div></div>`);
     }
     if (!s.auction && !(mine && t.stage === 'buy')) out.push(`<button class="here" data-act="stop" data-stop="${me.pos}" style="--c:${stopColor(STOPS[me.pos])}">${icon(stopGlyph(STOPS[me.pos]), 20)}<span>You are at <b>${esc(STOPS[me.pos].name)}</b>, in the ${SIDES[sideOf(me.pos)].short}</span><i>details</i></button>`);
     out.push(`<h3>Chronicle</h3><ul class="log">${s.log.slice(-5).reverse().map(l => `<li class="k-${l.kind}">${esc(l.text)}</li>`).join('')}</ul>`);
@@ -469,15 +605,17 @@ export class Phone {
     for (const [key, realm] of Object.entries(REALMS)) { const ids = REALM_STOPS[key].filter(id => mine.includes(id)); if (ids.length) groups.push({ title: realm.name, color: realm.color, ids, whole: E.ownsRealm(s, me.id, key), size: REALM_STOPS[key].length }); }
     const other = mine.filter(id => STOPS[id].type !== 'hold'); if (other.length) groups.push({ title: 'Waygates and Works', color: '#e9c46a', ids: other });
     const btn = (act, id, label, why, ok) => `<button class="btn sm ${act === 'build' || act === 'unmortgage' ? 'primary' : 'ghost'}" data-act="${act}" data-stop="${id}" ${why || !ok ? 'disabled' : ''} title="${esc(why || '')}">${label}</button>`;
-    return `<p class="worth">Net worth ${money(E.netWorth(s, me.id))} <small>${build ? 'You can build now.' : liq ? 'You can sell and mortgage now.' : 'Build on your own turn.'}</small></p>` + groups.map(g => `<section class="realm" style="--c:${g.color}"><h3>${esc(g.title)}${g.size ? `<small>${g.whole ? 'whole realm' : `${g.ids.length} of ${g.size}`}</small>` : ''}</h3>
+    return `<p class="worth">Net worth ${money(E.netWorth(s, me.id))} <small>${build ? 'You can build now.' : liq ? 'You can sell and mortgage now.' : 'Build on your own turn.'}</small></p>` + groups.map(g => `<section class="realm" style="--c:${g.color}"><h3>${esc(g.title)}${g.size ? `<small>${g.whole ? 'whole realm' : `${g.ids.length} of ${g.size}`}</small>` : ''}</h3>${g.size && !g.whole ? `<p class="whynot realmhint">Hold all ${g.size} stops of ${esc(g.title)} to double their tolls and build on them.</p>` : ''}
       ${g.ids.map(id => {
         const st = STOPS[id], o = s.owned[id];
         const state = o.m ? 'mortgaged' : st.type === 'hold' ? (o.lv ? LEVEL_NAMES[o.lv].toLowerCase() : 'no buildings') : '';
-        const acts = [];
-        if (st.type === 'hold' && g.whole && !o.m) { acts.push(btn('build', id, `Build ${E.buildCost(st)}`, E.whyNotBuild(s, me.id, id), build)); if (o.lv) acts.push(btn('sell', id, `Sell +${E.sellValue(st)}`, E.whyNotSell(s, me.id, id), liq)); }
-        if (o.m) acts.push(btn('unmortgage', id, `Lift ${E.unmortgageCost(st)}`, E.whyNotUnmortgage(s, me.id, id), build));
-        else if (!o.lv) acts.push(btn('mortgage', id, `Mortgage +${E.mortgageValue(st)}`, E.whyNotMortgage(s, me.id, id), liq));
-        return `<div class="deed ${o.m ? 'mort' : ''}"><button class="name" data-act="stop" data-stop="${id}"><b>${esc(st.name)}</b><small>${o.m ? 'no toll' : `toll ${st.type === 'works' ? E.rentFor(s, id, 1) + '× roll' : E.rentFor(s, id)}`}${state ? ' · ' + state : ''}</small></button><div class="acts">${acts.join('')}</div></div>`;
+        const acts = [], whys = [];
+        const add = (act, label, why, ok) => { acts.push(btn(act, id, label, why, ok)); if (ok && why) whys.push(why); };
+        if (st.type === 'hold' && g.whole && !o.m) { add('build', `Build ${E.buildCost(st)}`, E.whyNotBuild(s, me.id, id), build); if (o.lv) add('sell', `Sell +${E.sellValue(st)}`, E.whyNotSell(s, me.id, id), liq); }
+        if (o.m) add('unmortgage', `Lift ${E.unmortgageCost(st)}`, E.whyNotUnmortgage(s, me.id, id), build);
+        else if (!o.lv) add('mortgage', `Mortgage +${E.mortgageValue(st)}`, E.whyNotMortgage(s, me.id, id), liq);
+        const whyOff = (build || liq) ? whys.find(Boolean) : '';
+        return `<div class="deed ${o.m ? 'mort' : ''}"><button class="name" data-act="stop" data-stop="${id}"><b>${esc(st.name)}</b><small>${o.m ? 'no toll' : `toll ${st.type === 'works' ? E.rentFor(s, id, 1) + '× roll' : E.rentFor(s, id)}`}${state ? ' · ' + state : ''}</small></button><div class="acts">${acts.join('')}</div>${whyOff ? `<p class="whynot">${esc(whyOff)}</p>` : ''}</div>`;
       }).join('')}</section>`).join('');
   }
 
@@ -500,7 +638,7 @@ export class Phone {
     };
     const empty = (x) => !x.cash && !x.stops.length && !x.lanterns;
     out.push(`<div class="card composer"><h3>Trade with ${esc(them.name)}<button class="x" data-act="tradeClear" aria-label="Cancel">×</button></h3>${side(me, 'give', 'You give')}${side(them, 'want', 'You get')}
-      <button class="btn primary big" data-act="tSend" ${(empty(d.give) && empty(d.want)) || s.auction ? 'disabled' : ''}>Send the offer</button>${them.bot ? '<p class="hint">Rival houses answer at once. They rarely give away the last stop of a realm cheaply.</p>' : ''}</div>`);
+      <button class="btn primary big" data-act="tSend" ${(empty(d.give) && empty(d.want)) || s.auction ? 'disabled' : ''}>Send the offer</button>${s.auction ? '<p class="hint">Offers wait until the auction is over.</p>' : empty(d.give) && empty(d.want) ? '<p class="hint">Tap a stop or add lumens on either side first.</p>' : ''}${them.bot ? '<p class="hint">Rival houses answer at once. They rarely give away the last stop of a realm cheaply.</p>' : ''}</div>`);
     return out.join('');
   }
 
@@ -510,8 +648,8 @@ export class Phone {
     const houses = s.players.map(p => `<li class="${p.out ? 'out' : ''}"><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 20)}</span><b>${esc(p.name)}</b><small>${p.out ? 'folded' : `${E.stopsOf(s, p.id).length} stops · worth ${E.netWorth(s, p.id)}`}${p.bot && !p.out ? ' · rival' : ''}</small><span>${p.out ? '' : money(p.cash)}</span>${this.isCaptain() && !p.out && !String(p.id).startsWith('bot-') && p.id !== me.id ? `<button class="btn sm ghost" data-act="auto" data-id="${esc(p.id)}" data-on="${p.bot ? '0' : '1'}">${p.bot ? 'Hand back' : 'Autopilot'}</button>` : ''}</li>`).join('');
     const cell = (st) => { const o = s.owned[st.id], owner = o ? E.getP(s, o.o) : null; return `<button class="pstop ${sideOf(st.id)} ${st.id === me.pos ? 'me' : ''}" data-act="stop" data-stop="${st.id}" style="--c:${stopColor(st)}"><i class="bandmark">${icon(stopGlyph(st), 14)}</i><b>${esc(st.name)}</b><span class="own">${(here[st.id] || []).map(p => `<span class="tok sm" style="--pc:${p.color}">${icon(p.sigil, 12)}</span>`).join('')}${owner ? `<span class="tok sm sq" style="--pc:${owner.color}">${icon(owner.sigil, 12)}</span>` : ''}</span></button>`; };
     const road = `<h4 class="lane above">${icon(SIDES.above.glyph, 18)}${SIDES.above.name}</h4><h4 class="lane below">${icon(SIDES.below.glyph, 18)}${SIDES.below.name}</h4>` + STOPS.slice(0, HALF_N).map(st => cell(st) + cell(STOPS[twinOf(st.id)])).join('');
-    const ctl = `<div class="tablectl">${this.isCaptain() ? `<div class="segs"><span>Speed</span>${this.speedSegs()}</div>` : `<p class="hint">Speed of the big screen: ${RULES.speeds[s.speed || 'normal'].label}. The captain can change it.</p>`}<button class="btn ${s.paused ? 'primary' : ''}" data-act="pause" data-on="${s.paused ? '0' : '1'}">${s.paused ? 'Resume the game' : 'Pause the game'}</button></div>`;
-    return `${ctl}<h3>Houses</h3><ul class="seatlist wide">${houses}</ul><h3>The road</h3><p class="hint">Each row is a pair of twins. Play runs down the left column, through the twist, then down the right. Round tokens are houses standing there; a square one holds the stop.</p><div class="pairs">${road}</div>
+    const ctl = `<div class="tablectl">${this.isCaptain() ? `<div class="segs"><span>Speed</span>${this.speedSegs()}</div>` : `<p class="hint">Speed of the big screen: ${RULES.speeds[s.speed || 'slow'].label}. The captain can change it.</p>`}<button class="btn ${s.paused ? 'primary' : ''}" data-act="pause" data-on="${s.paused ? '0' : '1'}">${s.paused ? 'Resume the game' : 'Pause the game'}</button></div>`;
+    return `${ctl}<h3>Houses</h3><ul class="seatlist wide">${houses}</ul><h3>The road</h3><p class="hint">Each row is a pair of twins. Play runs down the left column, through the Twist, then down the right. Round tokens are houses standing there; a square one holds the stop.</p><div class="pairs">${road}</div>
       <div class="row end"><button class="btn link" data-act="auto" data-id="${esc(me.id)}" data-on="${me.bot ? '0' : '1'}">${me.bot ? 'Take back control' : 'Let a rival AI play for me'}</button><button class="btn link" data-act="leave">Leave the table</button></div>`;
   }
 

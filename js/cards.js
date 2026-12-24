@@ -2,14 +2,20 @@
 // phones show the ones that concern their own house. Each card is the poster of the stop involved, a
 // label, a title and one or two plain lines. Everything a card says comes from the event itself, so a
 // card played back a few seconds late still tells the truth about that moment.
-import { STOPS, RULES, CARDS, SIDES, cardVoice, sideOf, twinOf, stopKind, stopColor, MISTS_POS } from './data.js?v=5b175c62';
-import { stopArt } from './art.js?v=5b175c62';
-import { howPic } from './howto.js?v=5b175c62';
-import { icon, esc, lumen } from './icons.js?v=5b175c62';
+import { STOPS, RULES, CARDS, SIDES, cardVoice, sideOf, twinOf, stopKind, stopColor, MISTS_POS } from './data.js?v=eba13f99';
+import { stopArt } from './art.js?v=eba13f99';
+import { howPic } from './howto.js?v=eba13f99';
+import { icon, esc, lumen } from './icons.js?v=eba13f99';
 
 const DECK_STOP = { favor: { above: 3, below: 20 }, fate: { above: 13, below: 25 } };
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const num = (n) => Number(n).toLocaleString('en-US');
+
+// One side of a trade in words: "Dawn Waygate, Coral Lattice and 50 lumens", or "nothing".
+export function tradeList(x) {
+  const parts = [...(x.stops || []).map(id => STOPS[id].name), x.cash ? `${num(x.cash)} lumens` : '', x.lanterns ? `${x.lanterns} Lantern${x.lanterns > 1 ? 's' : ''}` : ''].filter(Boolean);
+  return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0] || 'nothing';
+}
 
 // ctx.pos(pid) says where that house's token is standing on the big screen right now.
 export function eventCard(state, f, ctx = {}) {
@@ -20,7 +26,7 @@ export function eventCard(state, f, ctx = {}) {
       const at = ctx.pos ? ctx.pos(f.p) : null, here = at !== null && at !== undefined ? STOPS[at] : null;
       return { tone: 'turn', label: f.last ? 'Final round' : `Round ${f.r}`, title: `${p.name}'s turn`, line: here ? `Standing at ${here.name}, in the ${SIDES[sideOf(here.id)].short}.` : '', stop: here ? here.id : 0, who: p };
     }
-    case 'twist': return { tone: 'info', label: 'The twist', title: f.down ? 'Down into the Below' : 'Back up to the Above', line: `${p.name} runs off the end of the strip and comes back in on the left, on the other side.`, pic: f.down ? 'twistdown' : 'twistup', who: p };
+    case 'twist': return { tone: 'info', label: 'The Twist', title: f.down ? 'Down into the Below' : 'Back up to the Above', line: `${p.name} runs off the end of the strip and comes back in on the left, on the other side.`, pic: f.down ? 'twistdown' : 'twistup', who: p };
     case 'land': {
       if (f.kind === 'free') return { tone: 'offer', label: 'Unclaimed', title: s.name, line: `${p.name} may claim it for ${num(s.price)}, or send it to auction.`, stop: s.id, who: p, amt: num(s.price), unit: true };
       if (f.kind === 'own') return { tone: 'info', label: 'Home ground', title: s.name, line: `${p.name} holds this stop. Nothing to pay.`, stop: s.id, who: p };
@@ -53,10 +59,19 @@ export function eventCard(state, f, ctx = {}) {
     case 'gate': return { tone: 'info', label: 'Through the Waygate', title: STOPS[f.to].name, line: `${p.name} steps through from the ${STOPS[f.from].name}.`, stop: f.to, who: p };
     case 'cash':
       if (f.why !== 'stipend') return null;
-      return { tone: 'good', label: 'Home again', title: STOPS[0].name, line: `${p.name} comes back up through the twist and collects the stipend.`, detail: f.extra ? `${num(f.amt - f.extra)}, plus ${f.extra} for being ${f.small ? 'the smallest house' : 'one of the smaller houses'}.` : '', stop: 0, who: p, amt: '+' + num(f.amt) };
+      return { tone: 'good', label: 'Home again', title: STOPS[0].name, line: `${p.name} comes back up through the Twist and collects the stipend.`, detail: f.extra ? `${num(f.amt - f.extra)}, plus ${f.extra} for being ${f.small ? 'the smallest house' : 'one of the smaller houses'}.` : '', stop: 0, who: p, amt: '+' + num(f.amt) };
     case 'debt': return { tone: 'bad', label: 'In debt', title: `${p.name} owes ${num(f.amt)}`, line: 'Selling buildings and mortgaging stops to cover it.', stop: ctx.pos ? ctx.pos(f.p) : 0, who: p };
     case 'bankrupt': return { tone: 'bad', label: 'Ruined', title: p.name, line: f.saga ? 'The house cannot pay, and the Saga ends with it.' : `The bank takes back every stop. The house starts again with ${RULES.grant}.`, stop: 18, who: p };
-    case 'trade': return { tone: 'good', label: 'Trade agreed', title: `${P(f.a).name} and ${P(f.b).name}`, line: 'Stops and lumens change hands.', stop: 18, who: P(f.a), to: P(f.b), both: true };
+    case 'trade': {
+      const A = P(f.a), B = P(f.b), gave = f.give ? tradeList(f.give) : '', got = f.want ? tradeList(f.want) : '';
+      return { tone: 'good', label: 'Trade agreed', title: `${A.name} and ${B.name}`, line: f.give ? `${A.name} gives ${gave}.` : 'Stops and lumens change hands.', detail: f.want ? `${B.name} gives ${got}.` : '', stop: 18, who: A, to: B, both: true, long: (A.name + B.name).length > 22 };
+    }
+    case 'notrade': {
+      const A = P(f.a), B = P(f.b);
+      if (f.why === 'withdrawn') return null;
+      if (f.why === 'broken') return { tone: 'bad', label: 'No deal', title: 'The trade fell through', line: `${A.name}'s offer to ${B.name} no longer works.`, detail: f.note || '', stop: 18, who: A, to: B, both: true };
+      return { tone: 'bad', label: 'No deal', title: `${B.name} says no`, line: `${B.name} turns down ${A.name}'s offer. Nothing changes hands.`, stop: 18, who: B, long: B.name.length > 12 };
+    }
     default: return null;
   }
 }

@@ -1,9 +1,9 @@
 // The host screen owns the game. It applies intents from phones, runs rival houses and
 // auction clocks, and sends the latest state back out.
-import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=5b175c62';
-import { botIntent, stewardIntent } from './bot.js?v=5b175c62';
-import { store, claudeDb } from './net.js?v=5b175c62';
-import { moveMs, RULES, speedX } from './data.js?v=5b175c62';
+import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=eba13f99';
+import { botIntent, stewardIntent } from './bot.js?v=eba13f99';
+import { store, claudeDb } from './net.js?v=eba13f99';
+import { moveMs, RULES, speedX } from './data.js?v=eba13f99';
 
 // How long each event plays on the big screen at Normal speed. Rivals wait for these before acting,
 // and phones use them to know when the big screen has caught up.
@@ -25,7 +25,8 @@ export function fxBase(f) {
     case 'stuck': case 'free': case 'gate': return 1600;
     case 'cash': return f.why === 'stipend' ? 2200 : f.why === 'exchange' ? 1600 : 0;
     case 'debt': return 2000;
-    case 'trade': return 2200;
+    case 'trade': return 3400;
+    case 'notrade': return f.why === 'withdrawn' ? 0 : 2000;
     case 'bankrupt': return 3400;
     default: return 0;
   }
@@ -122,7 +123,7 @@ export class Host {
       for (const id of waitingOn(s)) {
         const p = getP(s, id), it = p && !p.bot ? stewardIntent(s, id, this.late) : null;
         if (!it) continue;
-        note(s, `Time is up. ${p.name}'s steward makes the move.`, 'info', id);
+        note(s, `Time is up. ${p.name}'s steward makes the move.`, 'late', id);
         if (applyIntent(s, id, it, now).ok) { this.away[id] = (this.away[id] || 0) + 1; moved = true; }
       }
       if (moved) return this.changed();

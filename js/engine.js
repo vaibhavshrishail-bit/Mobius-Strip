@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText } from './data.js?v=5b175c62';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText } from './data.js?v=eba13f99';
 export { roundsFor };
 
 let NOW = 0;
@@ -28,7 +28,7 @@ export function createGame(code, seed) {
     v: 1, code, phase: 'lobby', length: 'standard', pace: 'steady', maxRounds: 0, round: 0, captain: null,
     players: [], owned: {}, turn: null, auction: null, trades: [], debts: [],
     decks: { fate: [], favor: [] }, log: [], fx: [], seq: 0, tradeSeq: 0,
-    acks: {}, seed, bank: 0, standings: null, endWhy: null, awards: null, due: 0, speed: 'normal', paused: false, pausedAt: 0, story: null,
+    acks: {}, seed, bank: 0, standings: null, endWhy: null, awards: null, due: 0, speed: 'slow', paused: false, pausedAt: 0, story: null,
   };
 }
 
@@ -236,14 +236,14 @@ function advance(state, p, steps) {
   const from = p.pos, lap = from + steps >= N;
   p.pos = (from + steps) % N;
   fx(state, { k: 'move', p: p.id, from, to: p.pos, steps });
-  if (from < HALF_N && from + steps >= HALF_N && !lap) say(state, `${p.name} takes the twist down into the Below.`, 'info', p.id);
+  if (from < HALF_N && from + steps >= HALF_N && !lap) say(state, `${p.name} takes the Twist down into the Below.`, 'info', p.id);
   if (lap) {
     const base = stipendNow(state), bonus = underdogBonus(state, p.id), extra = Math.round(bonus * base / RULES.stipend / 5) * 5;
     if (p.st) p.st.laps++;
     if (base > 0) {
       gain(state, p, base + extra, 'stipend', { extra, small: bonus === RULES.underdog.last });
-      say(state, `${p.name} takes the twist back up to the Above and collects ${base}${extra ? `, plus ${extra} as ${bonus === RULES.underdog.last ? 'the smallest house' : 'one of the smaller houses'}` : ''}.`, 'good', p.id);
-    } else say(state, `${p.name} takes the twist back up to the Above. The stipend has run dry.`, 'info', p.id);
+      say(state, `${p.name} takes the Twist back up to the Above and collects ${base}${extra ? `, plus ${extra} as ${bonus === RULES.underdog.last ? 'the smallest house' : 'one of the smaller houses'}` : ''}.`, 'good', p.id);
+    } else say(state, `${p.name} takes the Twist back up to the Above. The stipend has run dry.`, 'info', p.id);
   }
 }
 function gotoForward(state, p, pos) { advance(state, p, ((pos - p.pos + N) % N) || N); }
@@ -523,7 +523,8 @@ function doTrade(state, tr) {
   for (const id of tr.want.stops) state.owned[id].o = A.id;
   say(state, `${A.name} and ${B.name} strike a trade.`, 'good');
   noteRealm(state, A.id); noteRealm(state, B.id);
-  fx(state, { k: 'trade', a: A.id, b: B.id });
+  // What changed hands travels with the event, so every screen can say it: give is what A handed over, want what A received.
+  fx(state, { k: 'trade', a: A.id, b: B.id, give: tr.give, want: tr.want });
 }
 
 // ---------- bankruptcy and fundraising ----------
@@ -786,20 +787,21 @@ function playIntent(state, pid, it) {
       state.trades.push({ id: ++state.tradeSeq, from: pid, to: it.to, ...tr });
       p.offerRound = state.round;
       say(state, `${p.name} offers ${nameOf(state, it.to)} a trade.`, 'info', pid);
-      fx(state, { k: 'offer', a: pid, b: it.to }); return ok();
+      fx(state, { k: 'offer', a: pid, b: it.to, id: state.tradeSeq }); return ok();
     }
     case 'tradeAccept': {
       if (state.auction) return err('Wait for the auction to finish.');
       const tr = state.trades.find(x => x.id === it.id && x.to === pid); if (!tr) return err('That offer is gone.');
       state.trades = state.trades.filter(x => x !== tr);
       const why = tradeProblem(state, tr.from, tr.to, tr);
-      if (why) { state.v++; return err('That trade no longer works. ' + why); }
+      if (why) { say(state, `${nameOf(state, tr.from)}'s offer to ${p.name} falls through.`, 'info', pid); fx(state, { k: 'notrade', a: tr.from, b: tr.to, why: 'broken', note: why }); state.v++; return err('That trade no longer works. ' + why); }
       doTrade(state, tr); settle(state); return ok();
     }
     case 'tradeDecline': {
       const tr = state.trades.find(x => x.id === it.id && (x.to === pid || x.from === pid)); if (!tr) return err('That offer is gone.');
       state.trades = state.trades.filter(x => x !== tr);
       say(state, tr.to === pid ? `${p.name} turns down ${nameOf(state, tr.from)}'s offer.` : `${p.name} withdraws an offer.`, 'info', pid);
+      fx(state, { k: 'notrade', a: tr.from, b: tr.to, why: tr.to === pid ? 'declined' : 'withdrawn' });
       return ok();
     }
     default: return err('Unknown action.');

@@ -3,10 +3,10 @@
 // At the right-hand end the strip makes its half twist: a token riding the top goes off the edge and
 // comes back in on the left along the underside, and the other way round.
 // An SVG holds the two skies and the strip, so it stays sharp at any size. Tiles and tokens are DOM.
-import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, stopColor, stopGlyph } from './data.js?v=5b175c62';
-import { rentFor } from './engine.js?v=5b175c62';
-import { icon, lumen, esc } from './icons.js?v=5b175c62';
-import { stopArt } from './art.js?v=5b175c62';
+import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, stopColor, stopGlyph } from './data.js?v=eba13f99';
+import { rentFor } from './engine.js?v=eba13f99';
+import { icon, lumen, esc } from './icons.js?v=eba13f99';
+import { stopArt } from './art.js?v=eba13f99';
 
 export const W = 1920, H = 1080;
 const X0 = 34, PITCH = 98, TILE_W = 92;       // eighteen columns, one per pair of twins
@@ -118,7 +118,7 @@ export class Board {
       root.appendChild(el);
     }
     const tw = document.createElement('div'); tw.className = 'twist-plate'; tw.style.cssText = `left:${TWIST_X + 4}px;top:${ROAD_Y - LANE - 34}px;width:${W - TWIST_X - 8}px`;
-    tw.innerHTML = '<b>the twist</b>'; root.appendChild(tw);
+    tw.innerHTML = '<b>The Twist</b>'; root.appendChild(tw);
 
     // A ribbon over each realm, so the group can be read as one thing: its name, and a tick over every member.
     const ribbons = document.createElement('div'); ribbons.className = 'ribbons'; root.appendChild(ribbons);
