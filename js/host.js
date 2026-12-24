@@ -1,9 +1,9 @@
 // The host screen owns the game. It applies intents from phones, runs rival houses and
 // auction clocks, and sends the latest state back out.
-import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=519db34a';
-import { botIntent, stewardIntent } from './bot.js?v=519db34a';
-import { store, claudeDb } from './net.js?v=519db34a';
-import { moveMs, RULES, speedX } from './data.js?v=519db34a';
+import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=e0d5548f';
+import { botIntent, stewardIntent } from './bot.js?v=e0d5548f';
+import { store, claudeDb } from './net.js?v=e0d5548f';
+import { moveMs, RULES, speedX } from './data.js?v=e0d5548f';
 
 // How long each event plays on the big screen at Normal speed. Rivals wait for these before acting,
 // and phones use them to know when the big screen has caught up.

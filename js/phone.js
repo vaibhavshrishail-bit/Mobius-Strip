@@ -1,13 +1,13 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor } from './data.js?v=519db34a';
-import * as E from './engine.js?v=519db34a';
-import { fxTime } from './host.js?v=519db34a';
-import { icon, money, esc, die, lumen } from './icons.js?v=519db34a';
-import { stopArt } from './art.js?v=519db34a';
-import { howStrip } from './howto.js?v=519db34a';
-import { eventCard, cardHtml, tradeList } from './cards.js?v=519db34a';
-import { storyHtml, wireStory } from './story.js?v=519db34a';
+import { STOPS, RULES, REALMS, REALM_STOPS, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor } from './data.js?v=e0d5548f';
+import * as E from './engine.js?v=e0d5548f';
+import { fxTime } from './host.js?v=e0d5548f';
+import { icon, money, esc, die, lumen } from './icons.js?v=e0d5548f';
+import { stopArt } from './art.js?v=e0d5548f';
+import { howStrip } from './howto.js?v=e0d5548f';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=e0d5548f';
+import { storyHtml, wireStory } from './story.js?v=e0d5548f';
 
 // Small choices a player makes for their own phone, kept on the phone.
 const ONE_SHOT = ['roll', 'buy', 'decline', 'endTurn', 'bid', 'pass', 'start', 'again', 'join', 'gate', 'stay', 'bail', 'lantern', 'trade', 'tradeAccept', 'tradeDecline', 'raise', 'bankrupt', 'claim', 'leave'];
@@ -643,16 +643,13 @@ export class Phone {
     return out.join('');
   }
 
+  // The Table tab: the big screen's speed and pause, and every house's standing. The board itself is on the big
+  // screen, so the phone does not repeat it.
   viewTable(me) {
-    const s = this.state, here = {};
-    for (const p of s.players) if (!p.out) (here[p.pos] || (here[p.pos] = [])).push(p);
+    const s = this.state;
     const houses = s.players.map(p => `<li class="${p.out ? 'out' : ''}"><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 20)}</span><b>${esc(p.name)}</b><small>${p.out ? 'folded' : `${E.stopsOf(s, p.id).length} stops · worth ${E.netWorth(s, p.id)}`}${p.bot && !p.out ? ' · rival' : ''}</small><span>${p.out ? '' : money(p.cash)}</span>${this.isCaptain() && !p.out && !String(p.id).startsWith('bot-') && p.id !== me.id ? `<button class="btn sm ghost" data-act="auto" data-id="${esc(p.id)}" data-on="${p.bot ? '0' : '1'}">${p.bot ? 'Hand back' : 'Autopilot'}</button>` : ''}</li>`).join('');
-    // More than three houses on one stop (everyone at the start): two tokens and a count, so the name stays whole.
-    const crowd = (hs) => hs.length > 3 ? [...hs.filter(p => p.id === me.id), ...hs.filter(p => p.id !== me.id)].slice(0, 2) : hs;
-    const cell = (st) => { const o = s.owned[st.id], owner = o ? E.getP(s, o.o) : null; return `<button class="pstop ${sideOf(st.id)} ${st.id === me.pos ? 'me' : ''}" data-act="stop" data-stop="${st.id}" style="${bandStyle(st)}"><i class="bandmark">${icon(stopGlyph(st), 14)}</i><b>${esc(st.name)}</b><span class="own">${crowd(here[st.id] || []).map(p => `<span class="tok sm" style="--pc:${p.color}">${icon(p.sigil, 12)}</span>`).join('')}${(here[st.id] || []).length > 3 ? `<span class="more">+${here[st.id].length - 2}</span>` : ''}${owner ? `<span class="tok sm sq" style="--pc:${owner.color}">${icon(owner.sigil, 12)}</span>` : ''}</span></button>`; };
-    const road = `<h4 class="lane above">${icon(SIDES.above.glyph, 18)}${SIDES.above.name}</h4><h4 class="lane below">${icon(SIDES.below.glyph, 18)}${SIDES.below.name}</h4>` + STOPS.slice(0, HALF_N).map(st => cell(st) + cell(STOPS[twinOf(st.id)])).join('');
     const ctl = `<div class="tablectl">${this.isCaptain() ? `<div class="segs"><span>Speed</span>${this.speedSegs()}</div>` : `<p class="hint">Speed of the big screen: ${RULES.speeds[s.speed || 'slow'].label}. The captain can change it.</p>`}<button class="btn ${s.paused ? 'primary' : ''}" data-act="pause" data-on="${s.paused ? '0' : '1'}">${s.paused ? 'Resume the game' : 'Pause the game'}</button></div>`;
-    return `${ctl}<h3>Houses</h3><ul class="seatlist wide">${houses}</ul><h3>The road</h3><p class="hint">Each row is a pair of twins. Play runs down the left column, through the Twist, then down the right. Round tokens are houses standing there; a square one holds the stop.</p><div class="pairs">${road}</div>
+    return `${ctl}<h3>Houses</h3><ul class="seatlist wide">${houses}</ul>
       <div class="row end"><button class="btn link" data-act="auto" data-id="${esc(me.id)}" data-on="${me.bot ? '0' : '1'}">${me.bot ? 'Take back control' : 'Let a rival AI play for me'}</button><button class="btn link" data-act="leave">Leave the table</button></div>`;
   }
 

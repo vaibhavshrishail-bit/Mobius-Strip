@@ -576,18 +576,6 @@ details.add summary { min-height: 46px; display: flex; align-items: center; font
 .stepper { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .stepper span { flex: 1; color: var(--muted); }
 .stepper b { min-width: 58px; text-align: center; font: 800 22px var(--display); justify-content: center; }
-.pairs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 5px 0; }
-.pairs h4.lane { margin: 0 0 3px; padding: 8px 10px; border: var(--edge); font: 800 19px var(--display); display: flex; align-items: center; gap: 7px; }
-.pairs h4.lane.above { background: var(--road-day); color: #1d2038; border-radius: 8px 0 0 8px; border-right-width: 1.5px; }
-.pairs h4.lane.below { background: var(--road-night); color: #f4eede; border-radius: 0 8px 8px 0; border-left-width: 1.5px; }
-.pstop { --c: #ccc; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; min-height: 46px; padding: 4px 8px; text-align: left; border: 2px solid #1d2038; background: var(--bone); color: #1d2038; }
-.pstop.above { border-radius: 8px 0 0 8px; border-right: 12px solid var(--c); padding-right: 6px; }
-.pstop.below { border-radius: 0 8px 8px 0; border-left: 12px solid var(--c); background: var(--night-card); color: #f4eede; border-color: #0c0e24; border-left-color: var(--c); }
-.pstop .bandmark { display: none; }
-.pstop b { font: 700 15.5px/1.05 var(--ui); overflow-wrap: anywhere; }
-.pstop .own { display: inline-flex; gap: 3px; }
-.pstop .more { align-self: center; font: 700 13px/1 var(--ui); opacity: .8; }
-.pstop.me { box-shadow: inset 0 0 0 3px #d9482b; }
 .coach { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left; background: #1d2038; color: #fbf6e9; border-radius: 10px; padding: 10px 12px; font: 600 16.5px/1.25 var(--ui); position: relative; }
 .coach::after { content: ''; position: absolute; left: 28px; bottom: -8px; border: 9px solid transparent; border-top-color: #1d2038; border-bottom: 0; }
 .night .coach { background: #fbf6e9; color: #1d2038; } .night .coach::after { border-top-color: #fbf6e9; }
