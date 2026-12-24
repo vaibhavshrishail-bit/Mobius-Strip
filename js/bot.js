@@ -1,6 +1,6 @@
 // Rival houses: a simple, readable AI that plays by the same intents as people.
-import { STOPS, RULES, REALMS, OWNABLE, GATES, WORKS, REALM_STOPS, twinOf } from './data.js?v=569fc939';
-import { getP, hasDebt, totalDebt, liquidationValue, stopsOf, whyNotBuild, whyNotUnmortgage, unmortgageCost, buildCost, tradeProblem } from './engine.js?v=569fc939';
+import { STOPS, RULES, REALMS, OWNABLE, GATES, WORKS, REALM_STOPS, twinOf } from './data.js?v=519db34a';
+import { getP, hasDebt, totalDebt, liquidationValue, stopsOf, whyNotBuild, whyNotUnmortgage, unmortgageCost, buildCost, tradeProblem } from './engine.js?v=519db34a';
 
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; }
 
@@ -49,6 +49,10 @@ function manage(state, p) {
   return best ? { k: 'build', stop: best.id } : null;
 }
 
+// A whole realm is priced by what it can do, not only by what its stops cost: a pair of dear stops is cheap
+// to finish and cheap to build on, so its last stop is worth about half its citadel toll to either side.
+const topToll = (r) => Math.max(...REALM_STOPS[r].map(id => STOPS[id].rent[5]));
+
 // Once every few rounds a rival tries to buy the last stop of a realm it nearly holds.
 function proposal(state, p) {
   if (state.trades.some(t => t.from === p.id || t.to === p.id)) return null;
@@ -60,7 +64,7 @@ function proposal(state, p) {
     if (!o || set.some(id => state.owned[id] && state.owned[id].lv > 0)) continue;
     const owner = getP(state, o.o); if (!owner || owner.out) continue;
     const total = set.reduce((a, id) => a + STOPS[id].price, 0);
-    const cash = Math.ceil((STOPS[want].price * 1.4 + total * 0.95 + 30) / 10) * 10;
+    const cash = Math.ceil((STOPS[want].price * 1.4 + Math.max(total * 0.95, topToll(r) * 0.58) + 30) / 10) * 10;
     if (p.cash - cash >= 100) return { k: 'trade', to: owner.id, give: { cash, stops: [], lanterns: 0 }, want: { cash: 0, stops: [want], lanterns: 0 } };
   }
   return null;
@@ -74,7 +78,7 @@ function judgeTrade(state, me, tr) {
   const realms = new Set(tr.want.stops.filter(id => STOPS[id].type === 'hold').map(id => STOPS[id].realm));
   for (const r of realms) {
     const after = REALM_STOPS[r].every(id => tr.want.stops.includes(id) || (state.owned[id] && state.owned[id].o === tr.from));
-    if (after) gain -= REALM_STOPS[r].reduce((a, id) => a + STOPS[id].price, 0) * 0.9;
+    if (after) gain -= Math.max(REALM_STOPS[r].reduce((a, id) => a + STOPS[id].price, 0) * 0.9, topToll(r) * 0.55);
   }
   return gain >= 25;
 }

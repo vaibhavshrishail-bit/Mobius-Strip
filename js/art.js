@@ -3,7 +3,7 @@
 // in four or five inks. All original. Landmarks are lists of shapes on a 120 x 64 field with the ground at
 // the bottom; a shape may carry holes (windows, doors) as extra outlines inside it. The scene around them is
 // 120 x 80, so every landmark gets sixteen units of sky above it.
-import { STOPS, REALMS } from './data.js?v=569fc939';
+import { STOPS, REALMS } from './data.js?v=519db34a';
 
 const R = (x, y, w, h) => `M${x} ${y}h${w}v${h}h${-w}z`;
 const RR = (x, y, w, h, r) => `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}z`;
@@ -22,7 +22,7 @@ const tower = (x, y, w, h, cols) => {
   for (let yy = y + 4; yy < 58 && yy < y + h - 5; yy += 6) for (let c = 0; c < cols; c++) d += R(x + 2 + c * cw + 1, yy, cw - 2, 2.6);
   return d;
 };
-// The four Waygates share one arch; the sky behind it tells the hour.
+// The four Waygates share one arch; the scene around it tells the season.
 const gate = (...sky) => [A(38, 8, 44, 56) + A(47, 19, 26, 45), R(30, 58, 60, 6), R(34, 24, 6, 34), R(80, 24, 6, 34), ...sky];
 const rays = (cx, cy, r0, r1, from, to, n) => { const out = []; for (let i = 0; i < n; i++) { const a = from + (to - from) * i / (n - 1), c = Math.cos(a), s = Math.sin(a), w = 1.1; out.push(`M${(cx + c * r0 - s * w).toFixed(1)} ${(cy + s * r0 + c * w).toFixed(1)}L${(cx + c * r1 - s * w).toFixed(1)} ${(cy + s * r1 + c * w).toFixed(1)}L${(cx + c * r1 + s * w).toFixed(1)} ${(cy + s * r1 - c * w).toFixed(1)}L${(cx + c * r0 + s * w).toFixed(1)} ${(cy + s * r0 - c * w).toFixed(1)}z`); } return out; };
 const coins = (x, n) => { const out = []; for (let i = 0; i < n; i++) out.push(RR(x, 56 - i * 7, 26, 5.4, 2.6)); return out; };
@@ -39,7 +39,7 @@ const ART = {
   2: [keep(22, 22, 15), keep(73, 16, 16), T(18, 22, 23, 12), T(69, 16, 24, 12), R(37, 33, 36, 31) + A(47, 39, 16, 25), 'M0 64l22-16v16zM89 45l31 16v3H89z', R(38, 29, 6, 4), R(51, 29, 6, 4), R(65, 29, 6, 4)],
   3: FAVOR,
   4: [keep(21, 18, 17), keep(79, 23, 18), R(18, 13, 23, 5), R(76, 18, 24, 5), R(38, 33, 41, 31) + A(49, 38, 19, 26), R(26, 1, 2, 12), 'M28 1l18 3-18 5z', GROUND],
-  5: gate(D(19, 58, 11), ...rays(19, 58, 14.5, 20, -Math.PI * 0.86, -Math.PI * 0.14, 5), R(0, 58, 32, 2.4)),
+  5: gate(),
   6: ['M31 60l21-9 3-17-19-6-9-12 14 8 13 2 3-18 5 17 14-7 6-10-3 13-14 12 2 17 23 10-30-5z' + R(58, 37, 4, 8), E(60, 62, 38, 2)],
   7: [...coins(10, 4), ...coins(44, 6), ...coins(78, 3), RR(101, 16, 12, 18, 3) + R(104.5, 20, 5, 9), R(105.5, 6, 3, 10), 'M100 16l7-5 7 5z', R(102, 34, 10, 3)],
   8: [keep(13, 26, 14), keep(28, 16, 18), keep(48, 28, 19), keep(69, 8, 18), keep(88, 34, 16), T(24, 16, 26, 13), T(9, 26, 22, 12), R(66, 3, 24, 5), R(8, 59, 102, 5)],
@@ -48,7 +48,7 @@ const ART = {
   11: [T(8, 64, 24, 44) + T(13, 62, 14, 26), C(20, 17, 4.4), T(48, 64, 26, 56) + T(54, 62, 14, 30), C(61, 6, 4.6), T(90, 64, 22, 40) + T(95, 62, 12, 22), C(101, 21, 4), 'M43 4L31 26h8l-5 16 15-22h-8l6-16z', 'M84 14l-8 15h5.4l-3.4 11 10.4-15h-5.6l4-11z'],
   12: [D(32, 56, 18) + A(27, 44, 10, 12), D(62, 56, 12), R(10, 56, 68, 8), R(31, 32, 2.2, 7), R(61, 39, 2, 6), 'M92 64c-2.4-14-.4-24 3.6-34h3.2c-3.2 10-5.2 20-3.2 34z', 'M97 30c-10-9-19-7-25-.6 8.6-2 17-.6 25 2.6z', 'M97 30c10-9 18-7 23-.6-8-2-15.4-.6-23 2.6z', 'M97 30c-4.4-11-13-13-19.6-11 8.6 2.4 15 6.6 19.6 13z', 'M97 30c4.4-11 12-13 18-11-7.6 2.4-13.6 6.6-18 13z', R(0, 61, 120, 3)],
   13: FATE,
-  14: gate(C(104, 14, 8.5), ...rays(104, 14, 11.5, 16.5, 0, Math.PI * 1.75, 8)),
+  14: gate(),
   15: ['M0 64V26l12-7 10 4 9 13 14 2 7 13 16 4 12 9z', R(3, 8, 9, 14), T(1, 8, 13, 7), 'M26 34q7 7 14 0z', 'M30 31l4.4-5 4.4 5-4.4 3z', 'M66 14q6.5-6.5 11 0 4.5-6.5 11 0-5.5-2-11 3.4-5.5-5.4-11-3.4z', 'M92 32q4.5-4.5 7.6 0 3.2-4.5 7.6 0-3.8-1.4-7.6 2.4-3.8-3.8-7.6-2.4z', 'M50 28q3.6-3.6 6 0 2.6-3.6 6 0-3-1.1-6 1.9-3-3-6-1.9z'],
   16: [T(16, 24, 88, 20) + C(60, 16, 4), R(20, 24, 80, 4), ...[24, 37, 50, 65, 78, 91].map(x => R(x, 28, 5, 26)), R(20, 54, 80, 4), R(14, 59, 92, 5)],
   17: ['M40 42V9l10 9L60 0l10 18 10-9v33z' + 'M61 10l-11 17h9l-4 12 15-19h-9z', R(34, 42, 52, 7), R(28, 49, 64, 7), R(20, 56, 80, 8), R(28, 31, 10, 11), R(82, 31, 10, 11)],
@@ -58,7 +58,7 @@ const ART = {
   20: FAVOR,
   21: [tower(10, 33, 17, 31, 2), tower(29, 20, 19, 44, 2), tower(50, 8, 20, 56, 3), tower(72, 23, 17, 41, 2), tower(91, 35, 19, 29, 2), T(50, 8, 20, 8)],
   22: ['M10 64V26L30 6h13v10l-17 17v31zM110 64V26L90 6H77v10l17 17v31z', E(60, 29, 19, 20) + E(60, 29, 15, 16), 'M35 54h50l7 10H28z', E(60, 52, 17, 2)],
-  23: gate(D(101, 58, 11), ...rays(101, 58, 14.5, 20, -Math.PI * 0.86, -Math.PI * 0.14, 5), R(88, 58, 32, 2.4)),
+  23: gate(),
   24: ['M3 6h32l9 10H18v37h26L34 64H3zM117 6H85l-9 10h26v37H76l10 11h31z', R(18, 27, 17, 5), R(85, 27, 17, 5), R(18, 40, 22, 4), R(80, 40, 22, 4), S(60, 32, 13, 5, 4)],
   25: FATE,
   26: [R(16, 5, 88, 59) + A(24, 12, 32, 44) + A(64, 12, 32, 44), R(12, 56, 96, 8), R(34, 43, 12, 13), R(74, 43, 12, 13), 'M34 24h12l-3 5q13 8-3 14-16-6-3-14z', S(80, 33, 9, 4, 5)],
@@ -67,7 +67,7 @@ const ART = {
   29: ['M8 64l5.4-34h15.2l5.4 34z', 'M86 64l5-30h14l5 30z', C(60, 34, 21) + C(60, 34, 15), S(60, 34, 10.5, 4.2, 4), C(21, 22, 5.4), C(28, 13, 4.2), C(98, 26, 5), C(105, 17, 3.6), R(0, 60, 120, 4)],
   30: [spire(26, 17), spire(42, 11), spire(60, -4), spire(78, 11), spire(94, 17), 'M23 44h74l17 20H6z' + R(31, 49, 58, 4) + R(55, 55, 10, 9)],
   31: ['M24 26h56q10 0 16-8v10q-2 12-18 14h-6l4 12h10v10H34V54h10l4-12h-8q-14-2-16-16z', R(4, 6, 20, 10), R(12, 16, 3.6, 24), C(104, 10, 2.2), C(111, 20, 1.7), C(100, 30, 1.5), S(108, 34, 4, 1.6, 4)],
-  32: gate('M24 6a12.5 12.5 0 1 0 12 17.5A10.5 10.5 0 0 1 24 6z', S(100, 12, 5, 2, 4), S(110, 30, 3.4, 1.4, 4), S(92, 30, 2.6, 1.1, 4), S(12, 40, 3, 1.2, 4)),
+  32: gate(),
   33: ['M0 5h32v21l14 11v27H0zM120 5H88v21L74 37v27h46z', 'M32 26h56v4q-28 3-56 0z', R(14, 1, 7, 4), R(99, 1, 7, 4)],
   34: [...coins(4, 3), ...coins(35, 6), ...coins(66, 4), 'M108 48l-9-13h5.6V12h6.8v23H117z'],
   35: ['M13 64l9-39L36 9l11 12L60 0l13 21L84 9l14 16 9 39z' + 'M34 64V36l26-18 26 18v28z', 'M42 64V40l18-13 18 13v24z' + R(53, 45, 14, 19), S(60, 37, 7, 3, 4)],
@@ -94,17 +94,17 @@ const INK = {
   fateB: { sky: '#2b1031', band: '#3b1744', sun: '#3b1744', far: '#4d1f58', rim: '#ffc4df', body: '#ff7fb9', win: '#2b1031', floor: '#1d0a22', spark: '#ffd45e' },
   levyA: { sky: '#e3e9f1', band: '#f1f4f8', sun: '#ffffff', far: '#c2cddd', rim: '#8ea2c2', body: '#43577a', win: '#ffe08a', floor: '#c2cddd', spark: '#f2b632' },
   levyB: { sky: '#141a2f', band: '#1c2440', sun: '#d9e2f1', far: '#263055', rim: '#e3eaf5', body: '#a9b8d1', win: '#f6c74f', floor: '#0d1222', spark: '#f6c74f' },
-  dawn:  { sky: '#fbcfbd', band: '#fde2cf', sun: '#fff3cf', far: '#f0a995', rim: '#d99a35', body: '#7b4f12', win: '#fff3cf', floor: '#c9836a', spark: '#fff3cf' },
-  noon:  { sky: '#cbe6f9', band: '#e6f4fc', sun: '#fffdf0', far: '#a2cdec', rim: '#e0ad3d', body: '#8a6415', win: '#fffdf0', floor: '#8fbf8f', spark: '#f5c64c' },
-  dusk:  { sky: '#3b2352', band: '#5a2f63', sun: '#ff8f5a', far: '#2a1a3d', rim: '#f6d27a', body: '#d6a43a', win: '#ff8f5a', floor: '#1c1230', spark: '#ffd76a' },
-  midnight: { sky: '#0f1435', band: '#18204c', sun: '#f3e9c2', far: '#1f2a60', rim: '#f6d27a', body: '#d6a43a', win: '#8fa8ff', floor: '#090c22', spark: '#f3e9c2' },
+  spring: { sky: '#fbe3ea', band: '#fdf1f4', sun: '#fff7e0', far: '#a9d6a0', rim: '#d99a35', body: '#7b4f12', win: '#fff7e0', floor: '#6fb878', spark: '#f29bb8' },
+  summer: { sky: '#aedcfb', band: '#dcf0fd', sun: '#fff3b0', far: '#8fcf8a', rim: '#e0ad3d', body: '#8a6415', win: '#fffdf0', floor: '#3f9a5c', spark: '#f5c64c' },
+  fall:   { sky: '#3a1d2e', band: '#5c2a33', sun: '#ff9a4d', far: '#2a1522', rim: '#f6d27a', body: '#d6a43a', win: '#ff9a4d', floor: '#1d0f1a', spark: '#f08a33' },
+  winter: { sky: '#101a3a', band: '#18274f', sun: '#f1f4ff', far: '#2a3a6b', rim: '#eef3ff', body: '#9db4e8', win: '#8fa8ff', floor: '#e8eefb', spark: '#ffffff' },
   storm: { sky: '#c9dedb', band: '#e0eeec', sun: '#f3f9f8', far: '#9fc4be', rim: '#35a698', body: '#165f57', win: '#ffe08a', floor: '#6fa89f', spark: '#f2b632' },
   reactor: { sky: '#0d2531', band: '#143746', sun: '#b6f3e9', far: '#1b4c5c', rim: '#c2f6ee', body: '#63d9c7', win: '#fff3a6', floor: '#081a23', spark: '#fff3a6' },
   mists: { sky: '#e3e7ee', band: '#f2f4f7', sun: '#ffffff', far: '#c3cbd8', rim: '#97a5ba', body: '#566580', win: '#fff', floor: '#c3cbd8', spark: '#fff' },
   fogwall: { sky: '#1c2035', band: '#272c48', sun: '#3a4164', far: '#30365a', rim: '#eef2f8', body: '#bcc8dd', win: '#1c2035', floor: '#12152a', spark: '#eef2f8' },
   exchange: { sky: '#2b2011', band: '#3d2e17', sun: '#ffd45e', far: '#4f3b1c', rim: '#ffe9a6', body: '#f5c33f', win: '#2b2011', floor: '#1b1409', spark: '#ffe9a6' },
 };
-const SPECIAL = { 0: 'start', 3: 'favorA', 20: 'favorB', 13: 'fateA', 25: 'fateB', 7: 'levyA', 34: 'levyB', 5: 'dawn', 14: 'noon', 23: 'dusk', 32: 'midnight', 11: 'storm', 29: 'reactor', 9: 'mists', 27: 'fogwall', 18: 'exchange' };
+const SPECIAL = { 0: 'start', 3: 'favorA', 20: 'favorB', 13: 'fateA', 25: 'fateB', 7: 'levyA', 34: 'levyB', 5: 'spring', 14: 'summer', 23: 'fall', 32: 'winter', 11: 'storm', 29: 'reactor', 9: 'mists', 27: 'fogwall', 18: 'exchange' };
 // Iron, silver and gold mark the progression through the last realm.
 const METALS = {
   31: { ...INK.nadir, body: '#737681', far: '#554339' },
@@ -181,10 +181,22 @@ function scenery(id, k) {
       back += P(burst(60, 48, 12), k.band); break;
     case 'levyA': case 'levyB':
       back += P(R(0, 50, 120, 30), k.band) + P(roll(72, 3, r), k.floor) + (key === 'levyB' ? P(twinkles(r, 6, 4, 30), k.spark) : P(cloud(8, 12, 26) + cloud(70, 8, 22), k.sun)); break;
-    case 'dawn': case 'noon':
-      back += P(R(0, 46, 120, 34), k.band) + (key === 'noon' ? P(cloud(6, 16, 26) + cloud(30, 34, 20), k.sun) : '') + P(roll(66, 8, r), k.far) + P(roll(74, 3, r), k.floor); break;
-    case 'dusk': case 'midnight':
-      back += P(R(0, 50, 120, 30), k.band) + (key === 'midnight' ? P(specks(r, 16, 2, 44, 0.6), k.spark) : '') + P(roll(66, 8, r), k.far) + P(roll(74, 3, r), k.floor); break;
+    // The four seasons round the Waygates. Round trees carry the season: blossom, full leaf, turning leaf, bare under snow.
+    case 'spring':
+      back += P(R(0, 46, 120, 34), k.band) + sun(98, 18, 7) + P(roll(64, 8, r), k.far) + P(roll(74, 3, r), k.floor)
+        + P(R(13, 52, 3, 24) + R(103, 56, 2.6, 20), k.body) + P(C(14.5, 44, 12) + C(104.3, 50, 9), '#f4a6c0') + P(C(10, 40, 4) + C(19, 47, 3) + C(102, 47, 3) + C(107, 52, 2.4), '#fbd3e0');
+      front = P(specks(r, 12, 18, 74, 0.9), k.spark); break;
+    case 'summer':
+      back += P(R(0, 46, 120, 34), k.band) + sun(100, 16, 10) + P(cloud(4, 14, 26) + cloud(26, 30, 18), '#ffffff') + P(roll(64, 8, r), k.far) + P(roll(74, 3, r), k.floor)
+        + P(R(13, 54, 3, 22) + R(104, 58, 2.6, 18), k.body) + P(C(14.5, 44, 13) + C(105.3, 50, 10), '#2f8a55') + P(C(10, 40, 4.4) + C(102, 47, 3.2), '#55b477'); break;
+    case 'fall':
+      back += P(R(0, 50, 120, 30), k.band) + sun(100, 54, 9) + P(roll(66, 8, r), k.far) + P(roll(74, 3, r), k.floor)
+        + P(R(13, 52, 3, 24) + R(103, 56, 2.6, 20), '#7a4a2a') + P(C(14.5, 44, 12) + C(104.3, 48, 9), '#e2702a') + P(C(10, 40, 4) + C(19, 47, 3) + C(102, 45, 3), '#f6b04a');
+      front = P(specks(r, 10, 20, 74, 1), k.spark); break;
+    case 'winter':
+      back += P(R(0, 50, 120, 30), k.band) + P('M24 6a12.5 12.5 0 1 0 12 17.5A10.5 10.5 0 0 1 24 6z', k.sun) + P(roll(64, 8, r), k.far) + P(roll(72, 4, r), k.floor)
+        + P(R(13.4, 46, 2.2, 28) + 'M14.5 54l-7-8 1.2-1 6.4 6.6zM14.5 50l7-9 1.3 1-6.9 9.4z' + R(103.6, 52, 2, 22) + 'M104.6 60l-6-7 1.1-.9 5.5 5.7zM104.6 57l6-8 1.2.9-5.9 8.4z', '#8ea3d6');
+      front = P(specks(r, 22, 4, 70, 0.8), k.spark); break;
     case 'storm':
       back += P(cloud(0, 12, 44) + cloud(50, 8, 40) + cloud(86, 16, 40) + R(0, 0, 120, 8), k.far) + P(crag(70, 8, r, 6), k.floor); break;
     case 'reactor':

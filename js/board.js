@@ -3,10 +3,10 @@
 // At the right-hand end the strip makes its half twist: a token riding the top goes off the edge and
 // comes back in on the left along the underside, and the other way round.
 // An SVG holds the two skies and the strip, so it stays sharp at any size. Tiles and tokens are DOM.
-import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=569fc939';
-import { rentFor } from './engine.js?v=569fc939';
-import { icon, lumen, esc } from './icons.js?v=569fc939';
-import { stopArt } from './art.js?v=569fc939';
+import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=519db34a';
+import { rentFor } from './engine.js?v=519db34a';
+import { icon, lumen, esc } from './icons.js?v=519db34a';
+import { stopArt } from './art.js?v=519db34a';
 
 export const W = 1920, H = 1080;
 const X0 = 34, PITCH = 98, TILE_W = 92;       // eighteen columns, one per pair of twins
@@ -90,7 +90,7 @@ export function miniBoard(ids = [1, 4, 8, 10, 12, 15, 16, 17]) {
 }
 
 // ---------- board DOM ----------
-const FOOT = { start: `collect ${RULES.stipend}`, favor: 'draw a card', fate: 'draw a card', mists: 'just passing', exchange: 'rings an auction', fogwall: 'up to the Mists' };
+const FOOT = { start: `collect ${RULES.stipend}`, favor: 'draw a card', fate: 'draw a card', mists: 'just passing', exchange: 'rings an auction', fogwall: 'up to the Mist' };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // Where up to eight tokens stand inside one cell of the road.
 const SPOTS = [
@@ -157,7 +157,7 @@ export class Board {
       for (let pass = 0; pass < 4 && room > 0; pass++) {
         let widest = 0; words.forEach((w) => { widest = Math.max(widest, w.offsetWidth); });
         if (widest <= room - 1) break;
-        size = Math.max(10, size * (room - 1.5) / widest); name.style.fontSize = size.toFixed(2) + 'px';
+        size = Math.max(10, size * (room - 3.5) / widest); name.style.fontSize = size.toFixed(2) + 'px';   // a little under, so it is not on the edge
       }
     }
   }

@@ -49,7 +49,9 @@ export const RULES = {
   // so a full table of eight does not run twice as long as a table of four.
   secondsPerTurn: 40,
   lengths: {
-    sprint:   { label: 'Sprint',   rounds: [14, 12, 12, 10, 8, 8], deal: 3, cash: 1000 },
+    // A Sprint starts like any other game. It is short because every house rolls three dice, so the road goes
+    // by half as fast again, and there are about half as many rounds.
+    sprint:   { label: 'Sprint',   rounds: [12, 10, 10, 8, 7, 6], deal: 0, dice: 3 },
     standard: { label: 'Standard', rounds: [26, 24, 24, 20, 16, 16], deal: 0 },
     saga:     { label: 'Saga',     rounds: null, deal: 0 },
   },
@@ -113,42 +115,42 @@ function works(name, note) { return { type: 'works', name, price: RULES.worksPri
 
 export const STOPS = [
   // ---- the Above ----
-  { type: 'start', name: 'Lanternhold', note: 'Home city of the Strip. Collect your stipend each time the Twist brings you back up.' },
+  { type: 'start', name: 'Firstlight', note: 'Home city of the Strip. Collect the Firstlight Stipend each time the Twist brings you back up.' },
   hold('fen', 'Crookback Bog', 60, 'A plank path crosses black water through reeds and crooked trees.'),
   hold('fen', 'Crow\'s Perch', 80, 'A timber bridge leads to the Baron’s hilltop fort above the marsh.'),
   { type: 'favor', name: 'Favor', note: 'Draw a Favor card.' },
   hold('wood', 'Castle Black', 100, 'The Night’s Watch guards a tunnel through the sheer ice of the Wall.'),
-  gate('Dawn Waygate', 'Old arch of the gate network. The Dusk Waygate stands directly beneath it.'),
+  gate('Spring Waygate', 'Old arch of the gate network, in blossom all year. The Fall Waygate stands directly beneath it.'),
   hold('wood', 'The Godswood', 110, 'A red-leaved weirwood stands beside a black pool inside the castle walls.'),
-  { type: 'levy', name: 'Lantern Tithe', rate: 0.07, min: 50, note: 'Pay 7% of everything your house is worth toward the road lanterns. The richer the house, the more it pays.' },
+  { type: 'levy', name: 'Light Tithe', rate: 0.07, min: 50, note: 'Pay 7% of everything your house is worth toward the road lanterns. The richer the house, the more it pays.' },
   hold('wood', 'Winterfell', 130, 'Steam rises from the hot springs beneath the Stark stronghold.'),
-  { type: 'mists', name: 'The Mistmarch', note: 'Just passing, unless the fog has you. The Fogwall lies directly beneath.' },
+  { type: 'mists', name: 'The Mist', note: 'Just passing, unless the fog has you. Mistgate lies directly beneath.' },
   hold('glass', 'The Great Flat', 150, 'A spice harvester leaves a dark trail across the open desert.'),
-  works('Stormcatch Array', 'Lightning farm on the high ridge.'),
+  works('Thunderfield', 'Lightning farm on the high ridge.'),
   hold('glass', 'Arrakeen Gardens', 170, 'Palms grow behind sealed glass as a sandstorm lashes the city.'),
   { type: 'fate', name: 'Fate', note: 'Draw a Fate card.' },
-  gate('Noon Waygate', 'High arch above the cloud line. The Midnight Waygate stands directly beneath it.'),
+  gate('Summer Waygate', 'High arch in the long light. The Winter Waygate stands directly beneath it.'),
   hold('sky', 'Hermes’ Outpost', 190, 'Winged couriers carry messages from a cliff above the clouds.'),
   hold('sky', 'Oracle of Delphi', 200, 'Pilgrims climb the steps of Apollo’s sanctuary to hear the oracle.'),
   hold('sky', 'Throne of Zeus', 220, 'Lightning arcs above a golden throne. The Twist opens beneath the clouds.'),
   // ---- the Below ----
-  { type: 'exchange', name: 'The Grand Exchange', note: 'The trading floor under Lanternhold. The auction bell rings for a random unclaimed stop.' },
+  { type: 'exchange', name: 'Grand Market', note: 'The trading floor under Firstlight. The auction bell rings for a random unclaimed stop.' },
   hold('forge', 'Lykos', 240, 'A Helldiver cuts through the rock beneath Darrow’s mining colony.'),
   { type: 'favor', name: 'Favor', note: 'Draw a Favor card.' },
   hold('forge', 'Tinos', 260, 'The tunnel opens onto a hidden city lit by thousands of rebel lights.'),
   hold('tide', 'The Silent Cartographer', 280, 'A ramp beneath an island leads to a glowing map of the ring.'),
-  gate('Dusk Waygate', 'Tidal arch, open at low water. The Dawn Waygate stands directly above it.'),
+  gate('Fall Waygate', 'An arch under falling leaves. The Spring Waygate stands directly above it.'),
   hold('tide', 'The Library', 290, 'A shaft of light rises through dark galleries around the Index.'),
   { type: 'fate', name: 'Fate', note: 'Draw a Fate card.' },
   hold('neon', 'Luthen’s Gallery', 310, 'A single spotlight catches an antiquity behind curved glass.'),
-  { type: 'fogwall', name: 'The Fogwall', note: 'Walk into it and you surface in the Mistmarch, directly above.' },
+  { type: 'fogwall', name: 'Mistgate', note: 'Walk into it and you surface in the Mist, directly above.' },
   hold('neon', 'Imperial Senate', 330, 'Tiers of landing platforms encircle the dome above the floodlit plaza.'),
-  works('Starwell Reactor', 'Fusion heart of the undercity.'),
+  works('Dynamo', 'The great engine that powers the Below.'),
   hold('neon', 'Jedi Temple', 340, 'Five spires rise above the violet haze, their edges lit in pearl white.'),
   hold('nadir', 'The Iron Hills', 360, 'Dáin’s smiths hammer iron beneath low, smoke-stained vaults.'),
-  gate('Midnight Waygate', 'The newest arch, humming with city power. The Noon Waygate stands directly above it.'),
+  gate('Winter Waygate', 'The coldest arch, rimed with frost. The Summer Waygate stands directly above it.'),
   hold('nadir', 'Khazad-dûm', 400, 'A narrow stone bridge crosses a chasm beneath the Misty Mountains.'),
-  { type: 'levy', name: 'Nadir Tariff', rate: 0.10, min: 50, note: 'Pay 10% of everything your house is worth to the keepers of the deep road. The richer the house, the more it pays.' },
+  { type: 'levy', name: 'Dark Tithe', rate: 0.10, min: 50, note: 'Pay 10% of everything your house is worth to the keepers of the deep road. The richer the house, the more it pays.' },
   hold('nadir', 'Erebor', 450, 'The Arkenstone lights the King’s Hall under the Lonely Mountain. The Twist leads home.'),
 ].map((s, i) => ({ id: i, ...s }));
 
@@ -204,7 +206,7 @@ export function stopGlyph(s) {
 }
 export function stopKind(s) {
   if (s.type === 'hold') return REALMS[s.realm].name;
-  return { start: 'Home city', favor: 'Card', fate: 'Card', levy: 'Levy', gate: 'Waygate', works: 'Works', mists: 'The Mists', exchange: 'Auction', fogwall: 'Hazard' }[s.type];
+  return { start: 'Home city', favor: 'Card', fate: 'Card', levy: 'Tithe', gate: 'Waygate', works: 'Works', mists: 'The Mist', exchange: 'Auction', fogwall: 'Hazard' }[s.type];
 }
 
 // House sigils and colours. Each player picks one of each; no two houses share either.
@@ -225,24 +227,24 @@ export const RIVAL_NAMES = ['House Vesper', 'House Orrin', 'House Kessa', 'House
 //  money: +/- from the bank          each: +/- with every other house
 //  goto: move forward to a stop      back: move back n stops
 //  nearest: forward to next gate/works      again: move forward by your last roll once more
-//  mists: go to the Mistmarch        lantern: keep; leaves the Mists once
-//  repairs: pay per outpost/citadel  perHolding: collect per stop you own
+//  mists: go to the Mist             lantern: keep; leaves the Mist once
+//  repairs: pay per lodge/citadel    perHolding: collect per stop you own
 //  catchup: collect hi with no complete realm, lo otherwise
 const HOME = STOPS[0].name, FOG = STOPS[MISTS_POS].name;
-const toHome = `Advance to ${HOME} and collect your stipend.`, toFog = `Go to ${FOG}. You are lost in the Mists.`, keepLantern = 'Keep this card. Use it once to walk out of the Mists.';
+const toHome = `Advance to ${HOME} and collect the Firstlight Stipend.`, toFog = `Go to ${FOG}. You are lost in the Mist.`, keepLantern = 'Keep this card. Use it once to walk out of the Mist.';
 export const CARDS = {
   fate: [
     { tag: 'courier drone home', fx: { k: 'goto', pos: 0 }, does: toHome, above: 'Trumpets on the high road! The city calls its own.', below: 'Recall notice 7-C. You are wanted upstairs.' },
     { tag: STOPS[16].name, fx: { k: 'goto', pos: 16 }, does: `Advance to ${STOPS[16].name}.`, above: 'The oracle has an answer for you.', below: 'Your appointment at Delphi is earlier than predicted.' },
     { tag: STOPS[31].name, fx: { k: 'goto', pos: 31 }, does: `Advance to ${STOPS[31].name}.`, above: 'A summons arrives from the Iron Hills.', below: 'Follow the ringing of the hammers.' },
-    { tag: 'Grand Exchange', fx: { k: 'goto', pos: 18 }, does: `Advance to ${STOPS[18].name}.`, above: 'Hark! The auction bell rings across two worlds.', below: 'The bell again. Somebody is always selling something.' },
+    { tag: 'Grand Market', fx: { k: 'goto', pos: 18 }, does: `Advance to ${STOPS[18].name}.`, above: 'Hark! The auction bell rings across two worlds.', below: 'The bell again. Somebody is always selling something.' },
     { tag: 'next Waygate', fx: { k: 'nearest', type: 'gate' }, does: 'Move forward to the next Waygate.', above: 'An arch of light opens on the road ahead.', below: 'The next gate is open. For once.' },
     { tag: 'next Works', fx: { k: 'nearest', type: 'works' }, does: 'Move forward to the next Works.', above: 'Lightning leaps the wires and carries you with it.', below: 'Power surge on the line. You are the surge.' },
     { tag: 'optimist back three', fx: { k: 'back', n: 3 }, does: 'Go back three stops.', above: 'Alas, your map was drawn by an optimist.', below: 'Wrong tunnel. It happens.' },
     { tag: 'Tailwind again', fx: { k: 'again' }, does: 'Move forward by your last roll once more.', above: 'The wind is at your back. Ride on!', below: 'The walkway is moving today. Stay on it.' },
     { tag: 'fog early', fx: { k: 'mists' }, does: toFog, above: 'The fog rolls in like a grey sea and swallows the road.', below: 'Visibility: none. Estimated delay: unknown.' },
-    { tag: 'Lantern of Passage', fx: { k: 'lantern' }, does: keepLantern, above: 'A Lantern of Passage, lit at the first fire.', below: 'One lantern, standard issue. Sign here.' },
-    { tag: 'Road wardens', fx: { k: 'repairs', outpost: 25, citadel: 100 }, does: 'Pay 25 for each outpost and 100 for each citadel.', above: 'The road wardens ride out to inspect your works.', below: 'Building inspection. They found everything.' },
+    { tag: 'The Lantern', fx: { k: 'lantern' }, does: keepLantern, above: 'A Lantern, lit at the first fire.', below: 'One lantern, standard issue. Sign here.' },
+    { tag: 'Road wardens', fx: { k: 'repairs', outpost: 25, citadel: 100 }, does: 'Pay 25 for each lodge and 100 for each citadel.', above: 'The road wardens ride out to inspect your works.', below: 'Building inspection. They found everything.' },
     { tag: 'salvage', fx: { k: 'money', amt: 50 }, does: 'Collect 50.', above: "A rival's caravan throws a wheel. Fortune favours the swift.", below: 'Salvage rights, clause four. Finders keepers.' },
     { tag: 'Toll dispute', fx: { k: 'each', amt: -30 }, does: 'Pay every other house 30.', above: 'A quarrel at the border, settled the old way: with your purse.', below: 'Toll dispute. You lost. Everyone gets a cut.' },
     { tag: 'without papers', fx: { k: 'money', amt: -60 }, does: 'Pay 60.', above: 'Caught on the open road without papers!', below: 'Papers, please. No papers. That will be 60.' },
@@ -256,9 +258,9 @@ export const CARDS = {
     { tag: 'cousin', fx: { k: 'money', amt: 120 }, does: 'Collect 120.', above: 'A distant cousin remembers you kindly, and richly.', below: 'An aunt you never met left you something. Sad. Collect.' },
     { tag: 'Charter dividend', fx: { k: 'perHolding', amt: 15 }, does: 'Collect 15 for every stop you hold.', above: 'Your charter pays a dividend, and the bells ring for it.', below: 'Dividend day. The form is in triplicate; the money is real.' },
     { tag: 'Stargazer', fx: { k: 'catchup', hi: 200, lo: 50 }, does: 'Collect 200 if you hold no whole realm, otherwise 50.', above: 'A stargazer names a star for the humblest house.', below: 'Hardship fund. You qualify, or you nearly do.' },
-    { tag: 'Lantern of Passage', fx: { k: 'lantern' }, does: keepLantern, above: 'A Lantern of Passage, left on your doorstep by a friend.', below: 'Somebody left a lantern in lost property. It is yours now.' },
+    { tag: 'The Lantern', fx: { k: 'lantern' }, does: keepLantern, above: 'A Lantern, left on your doorstep by a friend.', below: 'Somebody left a lantern in lost property. It is yours now.' },
     { tag: 'recalls you', fx: { k: 'goto', pos: 0 }, does: toHome, above: 'The Council recalls you with honours and a small parade.', below: 'Mandatory fun at head office. Attendance is paid.' },
-    { tag: 'Storm season', fx: { k: 'repairs', outpost: 30, citadel: 90 }, does: 'Pay 30 for each outpost and 90 for each citadel.', above: 'Storm season! Every roof you own sings in the rain.', below: 'The damp got in. It always gets in.' },
+    { tag: 'Storm season', fx: { k: 'repairs', outpost: 30, citadel: 90 }, does: 'Pay 30 for each lodge and 90 for each citadel.', above: 'Storm season! Every roof you own sings in the rain.', below: 'The damp got in. It always gets in.' },
     { tag: 'Healer', fx: { k: 'money', amt: -50 }, does: 'Pay 50.', above: 'A rough crossing. The healer is kind, and not cheap.', below: 'You slipped on the stairs. There are a lot of stairs.' },
     { tag: 'apprentice', fx: { k: 'money', amt: -60 }, does: 'Pay 60.', above: 'You sponsor a guild apprentice who eats like three.', below: 'You have been volunteered as a mentor.' },
     { tag: 'papers lost', fx: { k: 'mists' }, does: toFog, above: 'Your papers blow away, and you chase them into the fog.', below: 'Your papers are in the fog. So, now, are you.' },
@@ -269,6 +271,8 @@ export const cardVoice = (deck, i, side) => CARDS[deck][i][side === 'below' ? 'b
 export const cardText = (deck, i, side) => `${cardVoice(deck, i, side)} ${CARDS[deck][i].does}`;
 
 // Round limit for a game length at a given table size (0 means no limit).
+// How many dice a house rolls: two, or three in a Sprint.
+export const diceFor = (length) => (RULES.lengths[length] || {}).dice || 2;
 export function roundsFor(length, players) {
   const L = RULES.lengths[length]; if (!L || !L.rounds) return 0;
   return L.rounds[Math.max(RULES.minPlayers, Math.min(RULES.maxPlayers, players)) - RULES.minPlayers];
@@ -276,21 +280,21 @@ export function roundsFor(length, players) {
 // A plain-words description of a game length for the table as it stands now.
 export function lengthBlurb(length, players, speed) {
   const n = Math.max(RULES.minPlayers, Math.min(RULES.maxPlayers, players)), rounds = roundsFor(length, n);
-  if (!rounds) return 'No round limit. The first house to be ruined ends the game, and the richest house wins. The stipend fades after round 20.';
+  if (!rounds) return 'No round limit. The first house to be ruined ends the game, and the richest house wins. The Firstlight Stipend fades after round 20.';
   // A turn is mostly people deciding; the big screen's own show is about ten seconds of it at Normal, and scales with the speed.
   const perTurn = RULES.secondsPerTurn + ((RULES.speeds[speed] || RULES.speeds.normal).x - 1) * 10;
   const mins = Math.max(5, Math.round(rounds * n * perTurn / 60 / 5) * 5);
   const L = RULES.lengths[length];
-  return `${rounds} rounds, about ${mins} minutes with ${n} houses. ${L.deal ? `Each house starts with ${L.cash.toLocaleString('en-US')} and three stops. ` : ''}Richest house wins.`;
+  return `${rounds} rounds, about ${mins} minutes with ${n} houses. ${L.dice === 3 ? 'Three dice every turn. ' : ''}Richest house wins.`;
 }
 
-export const LEVEL_NAMES = ['No buildings', '1 outpost', '2 outposts', '3 outposts', '4 outposts', 'Citadel'];
+export const LEVEL_NAMES = ['No buildings', '1 lodge', '2 lodges', '3 lodges', '4 lodges', 'Citadel'];
 
 // End-of-game awards, in the order they are considered. Up to four are given out.
 export const AWARDS = {
   tolls: { name: 'Toll Baron', line: (n) => `collected ${n.toLocaleString('en-US')} in tolls` },
   top:   { name: 'Boldest Bid', line: (n) => `paid ${n.toLocaleString('en-US')} for one stop at auction` },
-  mists: { name: 'Friend of the Fog', line: (n) => `lost in the Mists ${n === 1 ? 'once' : n + ' times'}` },
+  mists: { name: 'Friend of the Fog', line: (n) => `lost in the Mist ${n === 1 ? 'once' : n + ' times'}` },
   built: { name: 'Master Builder', line: (n) => `raised ${n} ${n === 1 ? 'building' : 'buildings'}` },
   laps:  { name: 'Road Runner', line: (n) => `came home ${n === 1 ? 'once' : n + ' times'}` },
   paid:  { name: 'Generous Guest', line: (n) => `paid ${n.toLocaleString('en-US')} in tolls` },
@@ -315,13 +319,14 @@ const pct = (x) => Math.round(x * 100);
 const LEVIES = STOPS.filter(x => x.type === 'levy');
 export const RULEBOOK = [
   { title: 'The goal', lines: [
-    'Be the richest house when the game ends. Your worth is your lumens plus the value of your stops and buildings.',
+    'Be the richest house when the game ends. Your worth is your Lumens plus the value of your stops and buildings.',
     'Sprint and Standard games end after a set number of rounds. A Saga has no round limit: it ends the moment any house is ruined.',
   ] },
   { title: 'Your turn', lines: [
-    'Roll two dice on your phone. Your token moves that many stops, always left to right along the strip.',
+    'Roll the dice on your phone: two dice, or three in a Sprint. Your token moves that many stops, always left to right along the strip.',
     'Run off the right-hand end and the Twist brings you back in on the left, on the other side.',
-    'Roll doubles and you go again. A third double in a row sends you to the Mists.',
+    'Roll doubles and you go again. A third double in a row sends you to the Mist.',
+    'With three dice, all three must match to go again, and any two the same walk you out of the Mist.',
     'Before you roll and after you move, you may build, mortgage or redeem. You may offer a trade at any time.',
     'A turn with nothing left to decide ends by itself.',
   ] },
@@ -329,13 +334,13 @@ export const RULEBOOK = [
     'A free stop: claim it at its price, or pass and every phone bids for it.',
     'A stop another house holds: pay its toll. A mortgaged stop charges nothing.',
     'Fate or Favor: draw a card. Its last sentence says exactly what happens.',
-    `A levy: pay ${LEVIES.map(x => `${pct(x.rate)}% at the ${x.name}`).join(' or ')}, of everything your house is worth. Never less than ${LEVIES[0].min}.`,
+    `A tithe: pay ${LEVIES.map(x => `${pct(x.rate)}% at the ${x.name}`).join(' or ')}, of everything your house is worth. Never less than ${LEVIES[0].min}.`,
     `${STOPS[EXCHANGE_POS].name}: a random free stop goes to auction.`,
-    `${STOPS.find(x => x.type === 'fogwall').name}: go to ${STOPS[MISTS_POS].name}, lost in the Mists.`,
+    `${STOPS.find(x => x.type === 'fogwall').name}: go to ${STOPS[MISTS_POS].name}, lost in the fog.`,
   ] },
   { title: 'Tolls and building', lines: [
     'Hold every stop in a realm and its bare tolls double. Then you may build there.',
-    'Build evenly across the realm: up to four outposts on a stop, then a citadel. Every building raises the toll, and each stop lists its tolls.',
+    'Build evenly across the realm: up to four lodges on a stop, then a citadel. Every building raises the toll, and each stop lists its tolls.',
     `Waygates charge ${RULES.gateRent.join(', ')} for one, two, three or four held. Land on your own and you may step through to another you hold.`,
     `Works charge ${RULES.worksMult[0]} times the dice roll, or ${RULES.worksMult[1]} times if you hold both.`,
   ] },
@@ -345,13 +350,13 @@ export const RULEBOOK = [
   ] },
   { title: 'Money', lines: [
     `Every house starts with ${RULES.startCash.toLocaleString('en-US')}. That is enough for about six average stops; all ${STOPS.filter(x => x.price).length} together cost ${STOPS.reduce((a, x) => a + (x.price || 0), 0).toLocaleString('en-US')}, so no table can buy everything at once.`,
-    `In a Sprint every house starts with ${RULES.lengths.sprint.cash.toLocaleString('en-US')} and is dealt three stops, one cheap, one middling and one dear, so every house opens worth about the same.`,
-    `Each time the Twist brings you back up to ${STOPS[0].name} you collect a stipend of ${RULES.stipend}.`,
+    'A Sprint starts the same way, with no stops in hand. It is short because every house rolls three dice and there are about half as many rounds.',
+    `Each time the Twist brings you back up to ${STOPS[0].name} you collect the Firstlight Stipend of ${RULES.stipend}.`,
     `Smaller houses collect more: ${RULES.underdog.last} extra for the house worth least, ${RULES.underdog.low} extra for the rest of the bottom half.`,
     `Mortgage a stop for half its price. It charges no toll until you redeem it for that amount plus ${pct(RULES.unmortgageFee)}%.`,
   ] },
-  { title: 'The Mists', lines: [
-    `Lost in the Mists, you do not move. Roll doubles to walk out, pay a guide ${RULES.bail}, or use a Lantern.`,
+  { title: 'The Mist', lines: [
+    `Lost in the Mist, you do not move. Roll doubles to walk out, pay a guide ${RULES.bail}, or use a Lantern.`,
     'After three tries you pay the guide and move on.',
   ] },
   { title: 'Auctions', lines: [
@@ -361,7 +366,7 @@ export const RULEBOOK = [
   { title: 'Debt and ruin', lines: [
     'If you cannot pay, sell buildings for half their cost and mortgage stops until you can.',
     'If even that is not enough, your house is ruined. The bank buys back your stops, pays what it can to whoever you owe, and the stops go back on the market.',
-    `Nobody is knocked out. A ruined house starts again with ${RULES.grant} and plays on. In a Saga, the first ruin ends the game.`,
+    `Nobody is knocked out. A ruined house starts again with a Second Wind of ${RULES.grant} and plays on. In a Saga, the first ruin ends the game.`,
   ] },
   { title: 'The turn timer', lines: [
     'With the timer on, a player who runs out of time has the move made by their steward: it rolls, decides on the stop on offer, or ends the turn. It never trades or builds.',
@@ -379,5 +384,5 @@ export function tableLine(state) {
   const L = RULES.lengths[state.length] || RULES.lengths.standard, n = Math.max(state.players.length, RULES.minPlayers), rounds = state.maxRounds || roundsFor(state.length, n);
   const pace = RULES.paces[state.pace] || RULES.paces.steady;
   const cash = (L.cash || RULES.startCash).toLocaleString('en-US');
-  return `${L.label} game${rounds ? `, ${rounds} rounds` : ', no round limit'}. Start with ${cash}${L.deal ? ' and three stops' : ''}. Turn timer: ${pace.secs ? pace.label : 'off'}.`;
+  return `${L.label} game${rounds ? `, ${rounds} rounds` : ', no round limit'}${L.dice === 3 ? ', three dice' : ''}. Start with ${cash}. Turn timer: ${pace.secs ? pace.label : 'off'}.`;
 }

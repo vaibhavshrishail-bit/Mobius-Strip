@@ -19,13 +19,14 @@ roll, claim, bid, build, mortgage and trade.
 - When the game ends, a chart of every house's worth round by round with the turning points marked
 - Shake a phone to roll (off until a player turns it on), and a large-text switch on the big screen
 - Live auctions on every phone when a stop is declined
-- Rules that keep the table close: hold a stop and you pay half toll on its twin; the two levies take a share of what a house is worth; smaller houses collect a bigger stipend
-- Nobody is knocked out. A house that cannot pay hands its stops back to the bank, starts again with a grant and plays on
+- Rules that keep the table close: hold a stop and you pay half toll on its twin; the two tithes take a share of what a house is worth; smaller houses collect a bigger Firstlight Stipend
+- Nobody is knocked out. A house that cannot pay hands its stops back to the bank, starts again with a Second Wind and plays on
 - A turn with nothing left to decide ends by itself, and an optional turn timer has a steward make the move for anyone who takes too long
 - Three to eight houses at a table. Rival AI houses can fill empty seats, so one or two people can still play
 - A one-screen mode for passing a single device around, and a seat on the host screen for anyone showing the board from their own phone
 - Sprint and Standard games end after a set number of rounds, which shrinks as the table grows. A Saga has no round limit and ends the moment any house is ruined
-- Every house starts with 1,500 lumens (1,000 and three dealt stops in a Sprint), and the opening screen shows exactly what each house has
+- Every house starts with 1,500 Lumens, and the opening screen shows exactly what each house has
+- A Sprint is the short game: three dice every turn and about a third as many rolls as a Standard game
 
 ## How it is built
 

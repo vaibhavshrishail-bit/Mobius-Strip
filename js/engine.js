@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText } from './data.js?v=569fc939';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText, diceFor } from './data.js?v=519db34a';
 export { roundsFor };
 
 let NOW = 0;
@@ -66,9 +66,13 @@ export const ownsRealm = (state, pid, realm) => REALM_STOPS[realm].every(id => s
 export const hasRealm = (state, pid) => Object.keys(REALM_STOPS).some(r => ownsRealm(state, pid, r));
 export const totalDebt = (state, pid) => state.debts.reduce((a, d) => a + (d.from === pid ? d.amt : 0), 0);
 export const hasDebt = (state, pid) => state.debts.some(d => d.from === pid);
-const diceSum = (t) => (t && t.dice ? t.dice[0] + t.dice[1] : 0);
+const diceSum = (t) => (t && t.dice ? t.dice.reduce((a, b) => a + b, 0) : 0);
+// Two dice a turn, or three in a Sprint. An average roll is seven, or ten and a half.
+export const diceCount = (state) => diceFor(state.length);
+const usualRoll = (state) => Math.round(3.5 * diceCount(state));
+const spoken = (d) => d.slice(0, -1).join(', ') + ' and ' + d[d.length - 1];
 
-export function rentFor(state, id, dice = 7) {
+export function rentFor(state, id, dice) {
   const s = STOPS[id], o = state.owned[id];
   if (!o || o.m) return 0;
   if (s.type === 'hold') {
@@ -76,7 +80,7 @@ export function rentFor(state, id, dice = 7) {
     return ownsRealm(state, o.o, s.realm) ? s.rent[0] * 2 : s.rent[0];
   }
   if (s.type === 'gate') return RULES.gateRent[GATES.filter(g => state.owned[g] && state.owned[g].o === o.o).length - 1];
-  if (s.type === 'works') return (dice || 7) * RULES.worksMult[WORKS.filter(w => state.owned[w] && state.owned[w].o === o.o).length - 1];
+  if (s.type === 'works') return (dice || usualRoll(state)) * RULES.worksMult[WORKS.filter(w => state.owned[w] && state.owned[w].o === o.o).length - 1];
   return 0;
 }
 
@@ -143,7 +147,7 @@ export function whyNotBuild(state, pid, id) {
   if (set.some(x => x.m)) return 'Lift the mortgages in this realm first.';
   if (o.lv >= RULES.maxLevel) return 'Already a citadel.';
   if (o.lv > Math.min(...set.map(x => x.lv))) return 'Build evenly across the realm.';
-  if (getP(state, pid).cash < buildCost(s)) return 'Not enough lumens.';
+  if (getP(state, pid).cash < buildCost(s)) return 'Not enough Lumens.';
   return null;
 }
 export function whyNotSell(state, pid, id) {
@@ -165,7 +169,7 @@ export function whyNotUnmortgage(state, pid, id) {
   const s = STOPS[id], o = state.owned[id];
   if (!s || !o || o.o !== pid) return 'Not your holding.';
   if (!o.m) return 'Not mortgaged.';
-  if (getP(state, pid).cash < unmortgageCost(s)) return 'Not enough lumens.';
+  if (getP(state, pid).cash < unmortgageCost(s)) return 'Not enough Lumens.';
   return null;
 }
 
@@ -243,7 +247,7 @@ function advance(state, p, steps) {
     if (base > 0) {
       gain(state, p, base + extra, 'stipend', { extra, small: bonus === RULES.underdog.last });
       say(state, `${p.name} takes the Twist back up to the Above and collects ${base}${extra ? `, plus ${extra} as ${bonus === RULES.underdog.last ? 'the smallest house' : 'one of the smaller houses'}` : ''}.`, 'good', p.id);
-    } else say(state, `${p.name} takes the Twist back up to the Above. The stipend has run dry.`, 'info', p.id);
+    } else say(state, `${p.name} takes the Twist back up to the Above. The Firstlight Stipend has run dry.`, 'info', p.id);
   }
 }
 function gotoForward(state, p, pos) { advance(state, p, ((pos - p.pos + N) % N) || N); }
@@ -256,7 +260,7 @@ function toMists(state, p, why = 'card') {
   jump(state, p, MISTS_POS);
   p.inMists = true; p.mistTurns = 0;
   if (state.turn && state.turn.p === p.id) { state.turn.again = false; state.turn.doubles = 0; }
-  say(state, `${p.name} is lost in the Mists.`, 'warn', p.id);
+  say(state, `${p.name} is lost in the Mist.`, 'warn', p.id);
   fx(state, { k: 'mists', p: p.id, why });
 }
 
@@ -288,7 +292,7 @@ function nextTurn(state) {
     state.round++;
     if (state.maxRounds && state.round > state.maxRounds) { state.round = state.maxRounds; return endGame(state, 'rounds'); }
     if (state.maxRounds && state.round === state.maxRounds) say(state, 'Final round.', 'warn');
-    if (state.length === 'saga' && state.round === RULES.fadeFrom + 1) say(state, 'Dusk falls on the Strip. The stipend shrinks every round from here.', 'warn');
+    if (state.length === 'saga' && state.round === RULES.fadeFrom + 1) say(state, 'Dusk falls on the Strip. The Firstlight Stipend shrinks every round from here.', 'warn');
   }
   newTurn(state, ps[idx].id);
 }
@@ -347,24 +351,24 @@ function land(state, p, depth = 0) {
     case 'fate': case 'favor':
       return drawCard(state, p, s.type, depth);
     case 'fogwall':
-      say(state, `${p.name} walks into the Fogwall and surfaces in the Mists, straight above.`, 'warn', p.id);
+      say(state, `${p.name} walks through Mistgate and surfaces in the Mist, straight above.`, 'warn', p.id);
       toMists(state, p, 'fogwall');
       break;
     case 'exchange': {
       const free = OWNABLE.filter(id => !state.owned[id]);
       if (free.length) {
         const id = free[rint(state, free.length)];
-        say(state, `${p.name} rings the bell at the Grand Exchange.`, 'info', p.id);
+        say(state, `${p.name} rings the bell at Grand Market.`, 'info', p.id);
         fx(state, { k: 'land', p: p.id, stop: s.id, kind: 'exchange' });
         return startAuction(state, id, 'exchange');
       }
       fx(state, { k: 'land', p: p.id, stop: s.id, kind: 'exchange-empty' });
       gain(state, p, RULES.exchangeBonus, 'exchange');
-      say(state, `Nothing left to sell at the Grand Exchange. ${p.name} collects ${RULES.exchangeBonus}.`, 'good', p.id);
+      say(state, `Nothing left to sell at Grand Market. ${p.name} collects ${RULES.exchangeBonus}.`, 'good', p.id);
       break;
     }
     case 'mists':
-      say(state, `${p.name} skirts the edge of the Mists.`, 'info', p.id);
+      say(state, `${p.name} skirts the edge of the Mist.`, 'info', p.id);
       fx(state, { k: 'land', p: p.id, stop: s.id, kind: 'pass' });
       break;
     default:
@@ -404,7 +408,7 @@ function drawCard(state, p, deck, depth) {
       gotoForward(state, p, pos); if (chain) return land(state, p, depth + 1);
       break;
     }
-    case 'again': advance(state, p, diceSum(state.turn) || 7); if (chain) return land(state, p, depth + 1); break;
+    case 'again': advance(state, p, diceSum(state.turn) || usualRoll(state)); if (chain) return land(state, p, depth + 1); break;
     case 'mists': toMists(state, p, 'card'); break;
     case 'lantern': p.lanterns++; break;
     case 'repairs': {
@@ -421,36 +425,40 @@ function drawCard(state, p, deck, depth) {
 }
 
 function doRoll(state, p) {
-  const t = state.turn;
-  const a = 1 + rint(state, 6), b = 1 + rint(state, 6), dbl = a === b;
-  t.dice = [a, b]; t.rolls++;
-  fx(state, { k: 'dice', p: p.id, d: [a, b] });
+  const t = state.turn, n = diceCount(state), d = [];
+  for (let i = 0; i < n; i++) d.push(1 + rint(state, 6));
+  const sum = d.reduce((x, y) => x + y, 0), kinds = new Set(d).size;
+  // With two dice, doubles do both jobs. With three (a Sprint), all three must match to go again,
+  // and any two the same walk a house out of the Mist.
+  const dbl = kinds === 1, pair = kinds < n;
+  t.dice = d; t.rolls++;
+  fx(state, { k: 'dice', p: p.id, d });
   if (p.inMists) {
-    if (dbl) {
+    if (pair) {
       p.inMists = false; p.mistTurns = 0; t.again = false;
-      say(state, `${p.name} rolls doubles and walks out of the Mists.`, 'good', p.id);
+      say(state, `${p.name} rolls ${n === 2 ? 'doubles' : 'a pair'} and walks out of the Mist.`, 'good', p.id);
       fx(state, { k: 'free', p: p.id, how: 'doubles' });
     } else {
       p.mistTurns++;
-      if (p.mistTurns < 3) { say(state, `${p.name} rolls ${a} and ${b}. Still lost in the Mists.`, 'info', p.id); fx(state, { k: 'stuck', p: p.id, n: p.mistTurns }); t.again = false; t.stage = 'done'; return; }
+      if (p.mistTurns < 3) { say(state, `${p.name} rolls ${spoken(d)}. Still lost in the Mist.`, 'info', p.id); fx(state, { k: 'stuck', p: p.id, n: p.mistTurns }); t.again = false; t.stage = 'done'; return; }
       p.inMists = false; p.mistTurns = 0; t.again = false;
-      say(state, `${p.name} pays a guide ${RULES.bail} to be led out of the Mists.`, 'info', p.id);
+      say(state, `${p.name} pays a guide ${RULES.bail} to be led out of the Mist.`, 'info', p.id);
       fx(state, { k: 'free', p: p.id, how: 'guide' });
       charge(state, p, 'bank', RULES.bail, 'guide');
     }
-    advance(state, p, a + b);
+    advance(state, p, sum);
     return land(state, p);
   }
   if (dbl) {
     t.doubles++;
     if (t.doubles >= 3) {
-      say(state, `${p.name} rolls a third double. The fog closes in.`, 'warn', p.id);
+      say(state, `${p.name} rolls a third ${n === 2 ? 'double' : 'triple'}. The fog closes in.`, 'warn', p.id);
       toMists(state, p, 'doubles'); t.stage = 'done'; return;
     }
     t.again = true;
   } else t.again = false;
-  say(state, `${p.name} rolls ${a + b}${dbl ? ' on doubles' : ''}.`, 'info', p.id);
-  advance(state, p, a + b);
+  say(state, `${p.name} rolls ${sum}${dbl ? (n === 2 ? ' on doubles' : ' on triples') : ''}.`, 'info', p.id);
+  advance(state, p, sum);
   land(state, p);
 }
 
@@ -572,7 +580,7 @@ function doBankrupt(state, p) {
     say(state, `${p.name} is ruined, and the Saga ends with it.`, 'warn', p.id);
     return endGame(state, 'ruin');
   }
-  say(state, `${p.name} is ruined. Its stops go back on the market, and the house starts again with a grant of ${RULES.grant}.`, 'warn', p.id);
+  say(state, `${p.name} is ruined. Its stops go back on the market, and the house starts again with a Second Wind of ${RULES.grant}.`, 'warn', p.id);
   gain(state, p, RULES.grant, 'grant');
   // A ruined house finishes its turn where it stands. A stop still on offer stays on offer: the grant may cover it.
   if (state.turn.p === p.id) { state.turn.again = false; if (state.turn.stage === 'gate') state.turn.stage = 'done'; }
@@ -623,7 +631,7 @@ function startGame(state) {
     }
     for (const pid of ids) { dealt[pid] = best.hand[pid]; for (const id of best.hand[pid]) state.owned[id] = { o: pid, lv: 0, m: false }; }
     say(state, `Each house opens with ${(L.cash || RULES.startCash).toLocaleString('en-US')} and ${L.deal} stops: one cheap, one middling, one dear.`, 'info');
-  } else say(state, `Each house opens with ${RULES.startCash.toLocaleString('en-US')}. Coming home to ${STOPS[0].name} pays ${RULES.stipend}.`, 'info');
+  } else say(state, `Each house opens with ${RULES.startCash.toLocaleString('en-US')}. Coming home to ${STOPS[0].name} pays ${RULES.stipend}.${diceCount(state) === 3 ? ' A Sprint: three dice every turn.' : ''}`, 'info');
   state.story = { hist: [], toll: null, bid: null, realm: null, ruins: [], lead: null }; snapshot(state, 0);
   fx(state, { k: 'open', cash: L.cash || RULES.startCash, dealt });
   state.phase = 'playing';
@@ -683,22 +691,22 @@ function playIntent(state, pid, it) {
       if (!mine || t.stage !== 'roll') return err('It is not time to roll.');
       doRoll(state, p); return ok();
     case 'bail':
-      if (!mine || t.stage !== 'roll' || !p.inMists) return err('You are not lost in the Mists.');
-      if (p.cash < RULES.bail) return err('Not enough lumens for a guide.');
+      if (!mine || t.stage !== 'roll' || !p.inMists) return err('You are not lost in the Mist.');
+      if (p.cash < RULES.bail) return err('Not enough Lumens for a guide.');
       fx(state, { k: 'free', p: p.id, how: 'guide' });
       transfer(state, p, 'bank', RULES.bail, 'guide'); p.inMists = false; p.mistTurns = 0;
-      say(state, `${p.name} pays a guide ${RULES.bail} and leaves the Mists.`, 'info', p.id); return ok();
+      say(state, `${p.name} pays a guide ${RULES.bail} and leaves the Mist.`, 'info', p.id); return ok();
     case 'lantern':
-      if (!mine || t.stage !== 'roll' || !p.inMists) return err('You are not lost in the Mists.');
+      if (!mine || t.stage !== 'roll' || !p.inMists) return err('You are not lost in the Mist.');
       if (p.lanterns < 1) return err('You hold no Lantern.');
       p.lanterns--; p.inMists = false; p.mistTurns = 0;
       fx(state, { k: 'free', p: p.id, how: 'lantern' });
-      say(state, `${p.name} raises a Lantern of Passage and leaves the Mists.`, 'good', p.id); return ok();
+      say(state, `${p.name} raises the Lantern and leaves the Mist.`, 'good', p.id); return ok();
     case 'buy': {
       if (!mine || t.stage !== 'buy') return err('Nothing is on offer.');
       const s = STOPS[t.offer];
       if (hasDebt(state, pid)) return err('Settle what you owe first.');
-      if (p.cash < s.price) return err('Not enough lumens. Mortgage something or send it to auction.');
+      if (p.cash < s.price) return err('Not enough Lumens. Mortgage something or send it to auction.');
       transfer(state, p, 'bank', s.price, 'buy');
       state.owned[s.id] = { o: pid, lv: 0, m: false }; t.offer = null;
       noteRealm(state, pid);
@@ -748,7 +756,7 @@ function playIntent(state, pid, it) {
       if (!mayBuild(state, pid)) return err('You can build on your own turn, before rolling or after moving.');
       const id = Number(it.stop), why = whyNotBuild(state, pid, id); if (why) return err(why);
       const s = STOPS[id]; transfer(state, p, 'bank', buildCost(s), 'build'); state.owned[id].lv++; if (p.st) p.st.built++;
-      say(state, `${p.name} raises ${state.owned[id].lv >= 5 ? 'a citadel' : 'an outpost'} at ${s.name}.`, 'good', pid);
+      say(state, `${p.name} raises ${state.owned[id].lv >= 5 ? 'a citadel' : 'a lodge'} at ${s.name}.`, 'good', pid);
       fx(state, { k: 'build', p: pid, stop: id, lv: state.owned[id].lv }); return ok();
     }
     case 'unmortgage': {
