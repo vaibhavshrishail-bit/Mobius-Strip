@@ -124,7 +124,7 @@ button:disabled { cursor: not-allowed; }
 @keyframes stamp { from { transform: rotate(-12deg) scale(2.2); opacity: 0; } }
 .ecard-pips { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 5px; background: var(--bone); border: 2.5px solid #1d2038; border-radius: 6px; padding: 5px 7px; color: #1d2038; }
 .ecard-pips i { width: 16px; height: 16px; background: #1d2038; clip-path: polygon(0 100%, 0 45%, 50% 0, 100% 45%, 100% 100%); }
-.ecard.wide { grid-template-columns: 340px minmax(0, 1fr) auto; height: 100%; }
+.ecard.wide { grid-template-columns: 348px minmax(0, 1fr) auto; height: 100%; }
 .ecard.wide .ecard-pic { border-right: 3px solid #1d2038; }
 .ecard.wide .ecard-text { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 9px; padding: 14px 20px; min-width: 0; }
 .ecard.wide .ecard-amt { padding: 0 26px 0 6px; }
@@ -133,7 +133,8 @@ button:disabled { cursor: not-allowed; }
 @keyframes deal { from { transform: translateY(-26px) rotate(-1.2deg); opacity: 0; } }
 .ecard.wide .clock { width: 100%; }
 .ecard.tall { grid-template-columns: minmax(0, 1fr) auto; box-shadow: 0 5px 0 var(--ink); }
-.ecard.tall .ecard-pic { grid-column: 1 / -1; height: 150px; border-bottom: 3px solid #1d2038; }
+.ecard.tall .ecard-pic { grid-column: 1 / -1; height: 150px; border-bottom: 3px solid #1d2038; display: flex; justify-content: center; }
+.ecard.tall .ecard-pic .poster { width: auto; height: 100%; flex: none; aspect-ratio: 3 / 2; border-inline: 3px solid #1d2038; }
 .ecard.tall .ecard-text { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; padding: 12px 14px 14px; min-width: 0; }
 .ecard.tall h2 { font-size: 27px; } .ecard.tall.long h2 { font-size: 21px; }
 .ecard.tall .ecard-label { font-size: 15px; }
@@ -151,7 +152,7 @@ button:disabled { cursor: not-allowed; }
 .howpics.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
 .miniboard { display: grid; gap: 5px; }
 .mb-row { display: flex; gap: 6px; }
-.mb-tile { flex: 1 1 0; aspect-ratio: 3 / 2; border: var(--edge); border-radius: 5px; overflow: hidden; min-width: 0; }
+.mb-tile { flex: 1 1 0; aspect-ratio: 3 / 2; box-sizing: content-box; border: var(--edge); border-radius: 5px; overflow: hidden; min-width: 0; }
 .mb-strip { display: grid; grid-template-rows: 1fr 1fr; height: 22px; border-block: 2.5px solid #1d2038; margin-inline: -12px; }
 .mb-strip i:first-child { background: var(--road-day); border-bottom: 2.5px solid #1d2038; } .mb-strip i:last-child { background: var(--road-night); }
 
@@ -209,7 +210,9 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
    colour band on the road, so the two rows mirror each other across the strip. */
 .stop { --c: #ccc; position: absolute; display: flex; flex-direction: column; background: var(--bone); color: #1d2038; border: 2.5px solid #1d2038; border-radius: 7px; overflow: hidden; transition: transform .2s; }
 .stop.below { background: var(--night-card); color: #f4eede; }
-.stop .pic { height: 70px; flex: none; border-bottom: 2.5px solid #1d2038; }
+/* A picture is always shown whole: its box takes the picture's own shape, three to two. */
+.stop .pic { flex: none; border-bottom: 2.5px solid #1d2038; }
+.stop .pic .poster { height: auto; aspect-ratio: 3 / 2; }
 .stop.below .pic { border-bottom: 0; border-top: 2.5px solid #1d2038; }
 .stop .name { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; padding: 2px 3px 0; font: 700 18.5px/1.02 var(--ui); min-width: 0; }
 .stop .name .nm { display: block; max-width: 100%; text-wrap: balance; }
@@ -302,7 +305,7 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 /* Large text, for a couch a long way from the screen. Names switch to a narrower cut of the same face,
    so taller letters still fit the tile, and the posters give up some height to the words. */
 .tool.on { background: var(--gold); }
-.bigtext .stop .pic { height: 54px; }
+
 .bigtext .stop .name { font: 700 23px/0.98 'Sofia Sans Extra Condensed', var(--ui); letter-spacing: 0; padding-inline: 2px; }
 .bigtext .stop .foot { height: 46px; font-size: 27px; }
 .bigtext .stop .foot .plain { font: 700 19px/1 'Sofia Sans Extra Condensed', var(--ui); opacity: .85; }
@@ -452,7 +455,7 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
   .hostpad .card { padding: 10px; gap: 8px; }
   .hostpad .btn.roll { min-height: 76px; flex-direction: row; font-size: 26px; }
   .hostpad .tabs button { min-height: 44px; padding: 4px; } .hostpad .tabs button span { display: none; }
-  .hostpad .stopcard .banner, .hostpad .ecard.tall .ecard-pic, .hostpad .card.auction .lotpic { height: 70px; }
+  .hostpad .stopcard .banner .poster, .hostpad .ecard.tall .ecard-pic, .hostpad .card.auction .lotpic .poster { height: 70px; }
 }
 
 /* ---------- controller ----------
@@ -526,7 +529,9 @@ details.add summary { min-height: 46px; display: flex; align-items: center; font
 .card.auction .high { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .card.auction .amt { font: 800 46px/1 var(--display); }
 .card.auction .amt .lumen { width: 24px; height: 24px; }
-.card.auction .lotpic { height: 120px; height: min(120px, 13vh); margin: -16px -16px 0; border-bottom: var(--edge); border-radius: 9px 9px 0 0; overflow: hidden; }
+.card.auction .lotpic, .stopcard .banner { display: flex; justify-content: center; }
+.card.auction .lotpic .poster, .stopcard .banner .poster { width: auto; max-width: 100%; flex: none; aspect-ratio: 3 / 2; border: var(--edge); border-radius: 8px; box-shadow: 0 3px 0 var(--ink); }
+.card.auction .lotpic .poster { height: 120px; height: min(120px, 13vh); }
 .bids { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .bidder h4 { display: flex; align-items: center; gap: 8px; margin: 6px 0 8px; font-size: 18px; }
 .lead { color: var(--green); font-weight: 700; }
@@ -535,7 +540,8 @@ details.add summary { min-height: 46px; display: flex; align-items: center; font
 .here { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; text-align: left; border-radius: 10px; border: 2px solid var(--ink); background: var(--card); background: color-mix(in srgb, var(--c) 28%, var(--card)); color: var(--text); padding: 10px 14px; min-height: 52px; }
 .here i { font-style: normal; color: var(--muted); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
 .stopcard { --c: #ccc; border-radius: 12px; border: var(--edge); background: var(--card); padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 5px 0 var(--ink); overflow: hidden; }
-.stopcard .banner { height: 170px; height: min(170px, 21vh); margin: -14px -16px 2px; border-bottom: var(--edge); overflow: hidden; }
+.stopcard .banner { margin: 0 0 4px; }
+.stopcard .banner .poster { height: 170px; height: min(170px, 21vh); }
 .stopcard .top { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 10px; align-items: center; color: var(--panel-ink, inherit); background: var(--realm-panel, transparent); border-radius: 8px; }
 .stopcard .top > div { overflow-wrap: anywhere; }
 .stopcard .chip { max-width: 100%; }
@@ -644,14 +650,14 @@ details.add summary { min-height: 46px; display: flex; align-items: center; font
   .me { grid-template-columns: 44px 1fr auto; padding: 7px 12px; }
   .me .tok.lg { width: 44px; height: 44px; } .me .cash { font-size: 29px; } .me .who b { font-size: 21px; }
   .card { padding: 12px; gap: 9px; } .card h2 { font-size: 24px; }
-  .stopcard { padding: 12px 14px 14px; gap: 8px; } .stopcard .banner { margin: -12px -14px 0; } .stopcard .top b { font-size: 22px; }
-  .card.auction .lotpic { margin: -12px -12px 0; } .card.auction .amt { font-size: 38px; }
+  .stopcard { padding: 12px 14px 14px; gap: 8px; } .stopcard .top b { font-size: 22px; }
+  .card.auction .amt { font-size: 38px; }
   .coach { padding: 8px 10px; font-size: 15.5px; }
   .btn.roll { min-height: 120px; }
   .tabs button { min-height: 54px; padding: 6px 4px; }
 }
 @media (max-height: 590px) {
-  .stopcard .banner { height: 15vh; } .card.auction .lotpic { height: 9vh; }
+  .stopcard .banner .poster { height: 15vh; } .card.auction .lotpic .poster { height: 9vh; }
   .btn { min-height: 44px; } .btn.roll { min-height: 96px; }
   .card.auction .muted { display: none; }
 }
