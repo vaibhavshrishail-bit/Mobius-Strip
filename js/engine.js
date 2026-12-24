@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText } from './data.js?v=eba13f99';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText } from './data.js?v=569fc939';
 export { roundsFor };
 
 let NOW = 0;
@@ -507,7 +507,7 @@ export function tradeProblem(state, aId, bId, tr) {
     for (const id of x.stops) {
       const o = state.owned[id], s = STOPS[id];
       if (!o || o.o !== P.id) return `${who} no longer owns ${s.name}.`;
-      if (s.type === 'hold' && REALM_STOPS[s.realm].some(r => state.owned[r] && state.owned[r].lv > 0)) return `Sell the buildings in ${REALMS[s.realm].short} before trading ${s.name}.`;
+      if (s.type === 'hold' && REALM_STOPS[s.realm].some(r => state.owned[r] && state.owned[r].lv > 0)) return `Sell the buildings in ${REALMS[s.realm].name} before trading ${s.name}.`;
     }
     return null;
   };

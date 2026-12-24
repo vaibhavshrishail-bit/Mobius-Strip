@@ -2,10 +2,10 @@
 // phones show the ones that concern their own house. Each card is the poster of the stop involved, a
 // label, a title and one or two plain lines. Everything a card says comes from the event itself, so a
 // card played back a few seconds late still tells the truth about that moment.
-import { STOPS, RULES, CARDS, SIDES, cardVoice, sideOf, twinOf, stopKind, stopColor, MISTS_POS } from './data.js?v=eba13f99';
-import { stopArt } from './art.js?v=eba13f99';
-import { howPic } from './howto.js?v=eba13f99';
-import { icon, esc, lumen } from './icons.js?v=eba13f99';
+import { STOPS, RULES, CARDS, SIDES, cardVoice, sideOf, twinOf, stopKind, bandStyle, MISTS_POS } from './data.js?v=569fc939';
+import { stopArt } from './art.js?v=569fc939';
+import { howPic } from './howto.js?v=569fc939';
+import { icon, esc, lumen } from './icons.js?v=569fc939';
 
 const DECK_STOP = { favor: { above: 3, below: 20 }, fate: { above: 13, below: 25 } };
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -80,11 +80,11 @@ const tok = (p, size = 22, cls = '') => `<span class="tok ${cls}" style="--pc:${
 // The card as markup. Wide cards put the poster on the left; tall cards put it on top.
 export function cardHtml(c, shape = 'wide') {
   if (!c) return '';
-  const side = c.stop !== undefined && c.stop !== null ? sideOf(c.stop) : 'above', color = c.stop !== undefined && c.stop !== null ? stopColor(STOPS[c.stop]) : '#f2b632';
+  const side = c.stop !== undefined && c.stop !== null ? sideOf(c.stop) : 'above';
   const pic = c.pic ? howPic(c.pic) : stopArt(c.stop || 0, 'poster');
   const pips = c.pips ? `<span class="ecard-pips">${c.pips >= 5 ? icon('tower', 26) : '<i></i>'.repeat(c.pips)}</span>` : '';
   const people = c.who ? `<span class="ecard-who">${tok(c.who)}${c.to ? `<i class="to ${c.both ? 'both' : ''}"></i>${tok(c.to)}` : ''}</span>` : '';
-  return `<article class="ecard ${shape} tone-${c.tone} ${side}${c.long ? ' long' : ''}" style="--c:${color}">
+  return `<article class="ecard ${shape} tone-${c.tone} ${side}${c.long ? ' long' : ''}" style="${bandStyle(STOPS[c.stop])}">
     <div class="ecard-pic">${pic}${c.stamp ? `<span class="ecard-stamp" style="--pc:${c.stamp.color}">${icon(c.stamp.sigil, 34)}</span>` : ''}${pips}</div>
     <div class="ecard-text"><span class="ecard-label">${esc(c.label)}</span>
       ${c.voice ? `<p class="ecard-voice">${esc(c.voice)}</p>` : ''}<h2>${esc(c.title)}</h2>
