@@ -1,13 +1,13 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, stopColor, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX } from './data.js?v=eba13f99';
-import * as E from './engine.js?v=eba13f99';
-import { fxTime } from './host.js?v=eba13f99';
-import { icon, money, esc, die, lumen } from './icons.js?v=eba13f99';
-import { stopArt } from './art.js?v=eba13f99';
-import { howStrip } from './howto.js?v=eba13f99';
-import { eventCard, cardHtml, tradeList } from './cards.js?v=eba13f99';
-import { storyHtml, wireStory } from './story.js?v=eba13f99';
+import { STOPS, RULES, REALMS, REALM_STOPS, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX } from './data.js?v=569fc939';
+import * as E from './engine.js?v=569fc939';
+import { fxTime } from './host.js?v=569fc939';
+import { icon, money, esc, die, lumen } from './icons.js?v=569fc939';
+import { stopArt } from './art.js?v=569fc939';
+import { howStrip } from './howto.js?v=569fc939';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=569fc939';
+import { storyHtml, wireStory } from './story.js?v=569fc939';
 
 // Small choices a player makes for their own phone, kept on the phone.
 const ONE_SHOT = ['roll', 'buy', 'decline', 'endTurn', 'bid', 'pass', 'start', 'again', 'join', 'gate', 'stay', 'bail', 'lantern', 'trade', 'tradeAccept', 'tradeDecline', 'raise', 'bankrupt', 'claim', 'leave'];
@@ -159,7 +159,7 @@ export class Phone {
     if (n.k === 'final') return wrap('bad', 'Final round', 'This is the last round', `<p>When every house has had its turn, the richest house wins. Stops and buildings count as well as lumens.</p><p class="muted">You are worth ${money(E.netWorth(s, me.id))} now.</p>`);
     const dealt = (n.f.dealt && n.f.dealt[n.me]) || [], order = s.players.filter(p => !p.out), at = order.findIndex(p => p.id === n.me);
     const nth = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'][at] || 'later';
-    const stops = dealt.length ? `<dl class="notice-list"><div><dt>Your ${dealt.length} stops to start with</dt><dd>${dealt.map(id => `<span class="nstop" style="--c:${stopColor(STOPS[id])}">${esc(STOPS[id].name)}</span>`).join('')}</dd></div></dl>` : '';
+    const stops = dealt.length ? `<dl class="notice-list"><div><dt>Your ${dealt.length} stops to start with</dt><dd>${dealt.map(id => `<span class="nstop" style="${bandStyle(STOPS[id])}">${esc(STOPS[id].name)}</span>`).join('')}</dd></div></dl>` : '';
     return wrap('good', s.length === 'sprint' ? 'Sprint game' : s.length === 'saga' ? 'Saga game' : 'Standard game', `You start with ${Number(n.f.cash).toLocaleString('en-US')} lumens`, `${stops}<p>${at === 0 ? 'You roll first.' : `You roll ${nth}, after ${esc(order[at - 1].name)}.`} ${s.maxRounds ? `The richest house after ${s.maxRounds} rounds wins.` : 'The game ends when the first house is ruined, and the richest house wins.'}</p>`);
   }
 
@@ -521,7 +521,7 @@ export class Phone {
       const me = this.actor(), mine = me && s.owned[tw] && s.owned[tw].o === me.id && !s.owned[tw].m, theirs = me && o && o.o === me.id;
       rows += `<p class="fine twin">${icon('swap', 15)}<span>Twin: <b>${esc(twin.name)}</b>, directly ${where}. ${mine && !theirs ? 'You hold it, so you pay half toll here.' : theirs ? `Holding this stop, you pay half toll at ${esc(twin.name)}.` : 'Whoever holds the twin pays half toll here.'}</span></p>`;
     }
-    return `<div class="stopcard" style="--c:${stopColor(st)}"><div class="banner ${sideOf(id)}">${stopArt(id, 'poster')}</div><div class="top"><span class="glyph">${icon(stopGlyph(st), 26)}</span><div><span class="chip">${esc(stopKind(st))}</span><span class="side ${sideOf(id)}">${icon(SIDES[sideOf(id)].glyph, 14)}${SIDES[sideOf(id)].name}</span><b>${esc(st.name)}</b></div>${st.price ? `<span class="price">${money(st.price)}</span>` : ''}</div>
+    return `<div class="stopcard" style="${bandStyle(st)}"><div class="banner ${sideOf(id)}">${stopArt(id, 'poster')}</div><div class="top"><span class="glyph">${icon(stopGlyph(st), 26)}</span><div><span class="chip">${esc(stopKind(st))}</span><span class="side ${sideOf(id)}">${icon(SIDES[sideOf(id)].glyph, 14)}${SIDES[sideOf(id)].name}</span><b>${esc(st.name)}</b></div>${st.price ? `<span class="price">${money(st.price)}</span>` : ''}</div>
       ${extra}<p class="note">${esc(st.note || '')}</p>${owner ? `<p class="owner"><span class="tok sm" style="--pc:${owner.color}">${icon(owner.sigil, 14)}</span>Held by ${esc(owner.name)}${o.m ? ', mortgaged' : ''}</p>` : ''}${rows}</div>`;
   }
 
@@ -545,7 +545,7 @@ export class Phone {
       }
       return `<div class="bidder">${who.length > 1 ? `<h4><span class="tok sm" style="--pc:${p.color}">${icon(p.sigil, 14)}</span>${esc(p.name)} <small>${money(p.cash)}</small></h4>` : ''}${body}</div>`;
     }).join('');
-    return `<div class="card auction" style="--c:${stopColor(st)}"><div class="lotpic">${stopArt(st.id, 'poster')}</div><small class="eyebrow">Auction</small><h2>${esc(st.name)}</h2><p class="muted">${esc(stopKind(st))} · list price ${st.price}</p>
+    return `<div class="card auction" style="${bandStyle(st)}"><div class="lotpic">${stopArt(st.id, 'poster')}</div><small class="eyebrow">Auction</small><h2>${esc(st.name)}</h2><p class="muted">${esc(stopKind(st))} · list price ${st.price}</p>
       <div class="high"><span class="amt">${a.high ? money(a.bid) : 'No bids yet'}</span><span>${hi ? `led by ${esc(hi.name)}` : `opening bid ${RULES.minBid}`}</span></div>
       <div class="clock"><i></i></div>${rows}<button class="btn link" data-act="stop" data-stop="${st.id}">See the tolls</button></div>`;
   }
@@ -593,7 +593,7 @@ export class Phone {
       const what = s.debts.length ? `${esc(s.debts.map(x => E.getP(s, x.from).name).join(', '))} must raise funds` : t.stage === 'buy' ? `Deciding on ${esc(STOPS[t.offer].name)}` : t.stage === 'roll' ? 'About to roll' : 'Wrapping up';
       out.push(`<div class="card wait"><span class="tok lg" style="--pc:${cur.color}">${icon(cur.sigil, 30)}</span><div><small class="eyebrow">Now playing</small><h2>${esc(cur.name)}</h2><p class="muted">${what}</p>${upNext ? '<p class="upnext">You are up next.</p>' : ''}</div></div>`);
     }
-    if (!s.auction && !(mine && t.stage === 'buy')) out.push(`<button class="here" data-act="stop" data-stop="${me.pos}" style="--c:${stopColor(STOPS[me.pos])}">${icon(stopGlyph(STOPS[me.pos]), 20)}<span>You are at <b>${esc(STOPS[me.pos].name)}</b>, in the ${SIDES[sideOf(me.pos)].short}</span><i>details</i></button>`);
+    if (!s.auction && !(mine && t.stage === 'buy')) out.push(`<button class="here" data-act="stop" data-stop="${me.pos}" style="${bandStyle(STOPS[me.pos])}">${icon(stopGlyph(STOPS[me.pos]), 20)}<span>You are at <b>${esc(STOPS[me.pos].name)}</b>, in the ${SIDES[sideOf(me.pos)].short}</span><i>details</i></button>`);
     out.push(`<h3>Chronicle</h3><ul class="log">${s.log.slice(-5).reverse().map(l => `<li class="k-${l.kind}">${esc(l.text)}</li>`).join('')}</ul>`);
     return out.join('');
   }
@@ -602,10 +602,10 @@ export class Phone {
     const s = this.state, mine = E.stopsOf(s, me.id), build = E.mayBuild(s, me.id), liq = E.mayLiquidate(s, me.id);
     if (!mine.length) return `<div class="center-msg small"><h2>No holdings yet</h2><p>Land on an unclaimed stop to claim it, or win one at auction.</p></div>`;
     const groups = [];
-    for (const [key, realm] of Object.entries(REALMS)) { const ids = REALM_STOPS[key].filter(id => mine.includes(id)); if (ids.length) groups.push({ title: realm.name, color: realm.color, ids, whole: E.ownsRealm(s, me.id, key), size: REALM_STOPS[key].length }); }
+    for (const [key, realm] of Object.entries(REALMS)) { const ids = REALM_STOPS[key].filter(id => mine.includes(id)); if (ids.length) groups.push({ title: realm.name, ids, whole: E.ownsRealm(s, me.id, key), size: REALM_STOPS[key].length }); }
     const other = mine.filter(id => STOPS[id].type !== 'hold'); if (other.length) groups.push({ title: 'Waygates and Works', color: '#e9c46a', ids: other });
     const btn = (act, id, label, why, ok) => `<button class="btn sm ${act === 'build' || act === 'unmortgage' ? 'primary' : 'ghost'}" data-act="${act}" data-stop="${id}" ${why || !ok ? 'disabled' : ''} title="${esc(why || '')}">${label}</button>`;
-    return `<p class="worth">Net worth ${money(E.netWorth(s, me.id))} <small>${build ? 'You can build now.' : liq ? 'You can sell and mortgage now.' : 'Build on your own turn.'}</small></p>` + groups.map(g => `<section class="realm" style="--c:${g.color}"><h3>${esc(g.title)}${g.size ? `<small>${g.whole ? 'whole realm' : `${g.ids.length} of ${g.size}`}</small>` : ''}</h3>${g.size && !g.whole ? `<p class="whynot realmhint">Hold all ${g.size} stops of ${esc(g.title)} to double their tolls and build on them.</p>` : ''}
+    return `<p class="worth">Net worth ${money(E.netWorth(s, me.id))} <small>${build ? 'You can build now.' : liq ? 'You can sell and mortgage now.' : 'Build on your own turn.'}</small></p>` + groups.map(g => `<section class="realm" style="${g.size ? bandStyle(STOPS[g.ids[0]]) : `--c:${g.color}`}"><h3>${esc(g.title)}${g.size ? `<small>${g.whole ? 'whole realm' : `${g.ids.length} of ${g.size}`}</small>` : ''}</h3>${g.size && !g.whole ? `<p class="whynot realmhint">Hold all ${g.size} stops of ${esc(g.title)} to double their tolls and build on them.</p>` : ''}
       ${g.ids.map(id => {
         const st = STOPS[id], o = s.owned[id];
         const state = o.m ? 'mortgaged' : st.type === 'hold' ? (o.lv ? LEVEL_NAMES[o.lv].toLowerCase() : 'no buildings') : '';
@@ -631,7 +631,7 @@ export class Phone {
     const d = this.draft, them = E.getP(s, d.to);
     const side = (who, key, title) => {
       const ids = E.stopsOf(s, who.id), x = d[key];
-      const chips = ids.map(id => { const st = STOPS[id], o = s.owned[id], locked = st.type === 'hold' && REALM_STOPS[st.realm].some(r => s.owned[r] && s.owned[r].lv > 0); return `<button class="tchip ${x.stops.includes(id) ? 'on' : ''}" style="--c:${stopColor(st)}" data-act="tStop" data-side="${key}" data-stop="${id}" ${locked ? 'disabled title="Sell the buildings in this realm first."' : ''}>${esc(st.name)}${o.m ? ' (mortgaged)' : ''}</button>`; }).join('') || '<p class="muted">No holdings.</p>';
+      const chips = ids.map(id => { const st = STOPS[id], o = s.owned[id], locked = st.type === 'hold' && REALM_STOPS[st.realm].some(r => s.owned[r] && s.owned[r].lv > 0); return `<button class="tchip ${x.stops.includes(id) ? 'on' : ''}" style="${bandStyle(st)}" data-act="tStop" data-side="${key}" data-stop="${id}" ${locked ? 'disabled title="Sell the buildings in this realm first."' : ''}>${esc(st.name)}${o.m ? ' (mortgaged)' : ''}</button>`; }).join('') || '<p class="muted">No holdings.</p>';
       return `<section class="tside"><h4>${title}</h4><div class="tchips">${chips}</div>
         <div class="stepper"><span>Lumens</span><button class="btn sm ghost" data-act="tCash" data-side="${key}" data-by="-50">−50</button><b class="num">${x.cash}</b><button class="btn sm ghost" data-act="tCash" data-side="${key}" data-by="10">+10</button><button class="btn sm ghost" data-act="tCash" data-side="${key}" data-by="50">+50</button><button class="btn sm ghost" data-act="tCash" data-side="${key}" data-by="200">+200</button></div>
         ${who.lanterns ? `<div class="stepper"><span>Lanterns</span><button class="btn sm ghost" data-act="tLantern" data-side="${key}" data-by="-1">−</button><b class="num">${x.lanterns}</b><button class="btn sm ghost" data-act="tLantern" data-side="${key}" data-by="1">+</button></div>` : ''}</section>`;
@@ -646,7 +646,7 @@ export class Phone {
     const s = this.state, here = {};
     for (const p of s.players) if (!p.out) (here[p.pos] || (here[p.pos] = [])).push(p);
     const houses = s.players.map(p => `<li class="${p.out ? 'out' : ''}"><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 20)}</span><b>${esc(p.name)}</b><small>${p.out ? 'folded' : `${E.stopsOf(s, p.id).length} stops · worth ${E.netWorth(s, p.id)}`}${p.bot && !p.out ? ' · rival' : ''}</small><span>${p.out ? '' : money(p.cash)}</span>${this.isCaptain() && !p.out && !String(p.id).startsWith('bot-') && p.id !== me.id ? `<button class="btn sm ghost" data-act="auto" data-id="${esc(p.id)}" data-on="${p.bot ? '0' : '1'}">${p.bot ? 'Hand back' : 'Autopilot'}</button>` : ''}</li>`).join('');
-    const cell = (st) => { const o = s.owned[st.id], owner = o ? E.getP(s, o.o) : null; return `<button class="pstop ${sideOf(st.id)} ${st.id === me.pos ? 'me' : ''}" data-act="stop" data-stop="${st.id}" style="--c:${stopColor(st)}"><i class="bandmark">${icon(stopGlyph(st), 14)}</i><b>${esc(st.name)}</b><span class="own">${(here[st.id] || []).map(p => `<span class="tok sm" style="--pc:${p.color}">${icon(p.sigil, 12)}</span>`).join('')}${owner ? `<span class="tok sm sq" style="--pc:${owner.color}">${icon(owner.sigil, 12)}</span>` : ''}</span></button>`; };
+    const cell = (st) => { const o = s.owned[st.id], owner = o ? E.getP(s, o.o) : null; return `<button class="pstop ${sideOf(st.id)} ${st.id === me.pos ? 'me' : ''}" data-act="stop" data-stop="${st.id}" style="${bandStyle(st)}"><i class="bandmark">${icon(stopGlyph(st), 14)}</i><b>${esc(st.name)}</b><span class="own">${(here[st.id] || []).map(p => `<span class="tok sm" style="--pc:${p.color}">${icon(p.sigil, 12)}</span>`).join('')}${owner ? `<span class="tok sm sq" style="--pc:${owner.color}">${icon(owner.sigil, 12)}</span>` : ''}</span></button>`; };
     const road = `<h4 class="lane above">${icon(SIDES.above.glyph, 18)}${SIDES.above.name}</h4><h4 class="lane below">${icon(SIDES.below.glyph, 18)}${SIDES.below.name}</h4>` + STOPS.slice(0, HALF_N).map(st => cell(st) + cell(STOPS[twinOf(st.id)])).join('');
     const ctl = `<div class="tablectl">${this.isCaptain() ? `<div class="segs"><span>Speed</span>${this.speedSegs()}</div>` : `<p class="hint">Speed of the big screen: ${RULES.speeds[s.speed || 'slow'].label}. The captain can change it.</p>`}<button class="btn ${s.paused ? 'primary' : ''}" data-act="pause" data-on="${s.paused ? '0' : '1'}">${s.paused ? 'Resume the game' : 'Pause the game'}</button></div>`;
     return `${ctl}<h3>Houses</h3><ul class="seatlist wide">${houses}</ul><h3>The road</h3><p class="hint">Each row is a pair of twins. Play runs down the left column, through the Twist, then down the right. Round tokens are houses standing there; a square one holds the stop.</p><div class="pairs">${road}</div>

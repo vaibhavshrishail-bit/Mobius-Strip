@@ -1,15 +1,15 @@
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor } from './data.js?v=eba13f99';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth } from './engine.js?v=eba13f99';
-import { Board, W, H, miniBoard } from './board.js?v=eba13f99';
-import { fxTime } from './host.js?v=eba13f99';
-import { eventCard, cardHtml } from './cards.js?v=eba13f99';
-import { howStrip } from './howto.js?v=eba13f99';
-import { Sound, stingOf } from './sound.js?v=eba13f99';
-import { storyHtml, wireStory } from './story.js?v=eba13f99';
-import { icon, money, esc, die, lumen } from './icons.js?v=eba13f99';
+import { STOPS, N, HALF_N, RULES, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor } from './data.js?v=569fc939';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth } from './engine.js?v=569fc939';
+import { Board, W, H, miniBoard } from './board.js?v=569fc939';
+import { fxTime } from './host.js?v=569fc939';
+import { eventCard, cardHtml } from './cards.js?v=569fc939';
+import { howStrip } from './howto.js?v=569fc939';
+import { Sound, stingOf } from './sound.js?v=569fc939';
+import { storyHtml, wireStory } from './story.js?v=569fc939';
+import { icon, money, esc, die, lumen } from './icons.js?v=569fc939';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };

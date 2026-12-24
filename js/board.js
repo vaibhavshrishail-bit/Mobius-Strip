@@ -3,10 +3,10 @@
 // At the right-hand end the strip makes its half twist: a token riding the top goes off the edge and
 // comes back in on the left along the underside, and the other way round.
 // An SVG holds the two skies and the strip, so it stays sharp at any size. Tiles and tokens are DOM.
-import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, stopColor, stopGlyph } from './data.js?v=eba13f99';
-import { rentFor } from './engine.js?v=eba13f99';
-import { icon, lumen, esc } from './icons.js?v=eba13f99';
-import { stopArt } from './art.js?v=eba13f99';
+import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=569fc939';
+import { rentFor } from './engine.js?v=569fc939';
+import { icon, lumen, esc } from './icons.js?v=569fc939';
+import { stopArt } from './art.js?v=569fc939';
 
 export const W = 1920, H = 1080;
 const X0 = 34, PITCH = 98, TILE_W = 92;       // eighteen columns, one per pair of twins
@@ -85,7 +85,7 @@ function boardSvg() {
 
 // A small picture of the board for the start page and the lobby: a few posters above a strip, their twins below.
 export function miniBoard(ids = [1, 4, 8, 10, 12, 15, 16, 17]) {
-  const row = (off) => ids.map(i => `<div class="mb-tile ${off ? 'below' : 'above'}" style="--c:${stopColor(STOPS[i + off])}">${stopArt(i + off, 'poster')}</div>`).join('');
+  const row = (off) => ids.map(i => `<div class="mb-tile ${off ? 'below' : 'above'}" style="${bandStyle(STOPS[i + off])}">${stopArt(i + off, 'poster')}</div>`).join('');
   return `<div class="miniboard" aria-hidden="true"><div class="mb-row">${row(0)}</div><div class="mb-strip"><i></i><i></i></div><div class="mb-row">${row(HALF_N)}</div></div>`;
 }
 
@@ -125,7 +125,8 @@ export class Board {
     for (const [key, realm] of Object.entries(REALMS)) {
       const ids = REALM_STOPS[key], a = cellOf(ids[0]), b = cellOf(ids[ids.length - 1]), below = a.below;
       const el = document.createElement('div'); el.className = 'ribbon ' + (below ? 'below' : 'above');
-      el.style.cssText = `left:${a.x}px;top:${below ? LOW_Y + TILE_H + 4 : TOP_Y - 28}px;width:${b.x + b.w - a.x}px;--c:${realm.color}`;
+      el.style.cssText = `left:${a.x}px;top:${below ? LOW_Y + TILE_H + 4 : TOP_Y - 28}px;width:${b.x + b.w - a.x}px;${bandStyle(STOPS[ids[0]])}`;
+      el.title = realm.blurb;
       el.innerHTML = ids.map(id => `<i style="left:${cellOf(id).x - a.x}px;width:${TILE_W}px"></i>`).join('') + `<b>${icon(realm.glyph, 15)}${esc(realm.name)}</b>`;
       ribbons.appendChild(el);
     }
@@ -134,7 +135,7 @@ export class Board {
     STOPS.forEach((s) => {
       const c = cellOf(s.id), el = document.createElement('div');
       el.className = `stop ${sideOf(s.id)} t-${s.type}${s.realm ? ' r-' + s.realm : ''}`; el.dataset.id = s.id;
-      el.style.cssText = `left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px;--c:${stopColor(s)}`;
+      el.style.cssText = `left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px;${bandStyle(s)}`;
       const band = `<div class="band">${icon(stopGlyph(s), 20)}<span class="built"></span></div>`, art = `<div class="pic">${stopArt(s.id, 'poster')}</div>`, text = `<b class="name"><span class="nm">${s.name.split(' ').map(w => `<i>${esc(w)}</i>`).join(' ')}</span></b><div class="foot"></div>`;
       el.innerHTML = c.below ? band + text + art : art + text + band;
       layer.appendChild(el); this.stopEls.push(el);

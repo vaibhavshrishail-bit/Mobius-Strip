@@ -64,7 +64,7 @@ button:disabled { cursor: not-allowed; }
 .tok.lg { width: 54px; height: 54px; }
 .tok.xl { width: 84px; height: 84px; border-width: 3.5px; box-shadow: 0 5px 0 #1d2038; }
 .tok.huge { width: 132px; height: 132px; border-width: 4px; box-shadow: 0 7px 0 #1d2038; }
-.chip { display: inline-block; font: 700 14px/1 var(--ui); color: #1d2038; background: var(--c, var(--gold)); border: 2px solid #1d2038; border-radius: 5px; padding: 4px 7px 3px; }
+.chip { display: inline-block; font: 700 14px/1 var(--ui); color: var(--band-ink, #1d2038); background: var(--c, var(--gold)); border: 2px solid #1d2038; border-radius: 5px; padding: 4px 7px 3px; }
 .spinner { width: 46px; height: 46px; border-radius: 50%; border: 4px solid var(--soft); border-top-color: var(--ink); animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .center-msg { height: 100%; min-height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; }
@@ -105,7 +105,7 @@ button:disabled { cursor: not-allowed; }
 .ecard { --c: var(--gold); position: relative; display: grid; background: var(--bone); color: #1d2038; border: 3px solid #1d2038; border-radius: 12px; overflow: hidden; }
 .ecard.below { background: var(--night-card); color: #f4eede; }
 .ecard-pic { position: relative; background: var(--c); overflow: hidden; }
-.ecard-label { justify-self: start; align-self: start; display: inline-block; font: 700 19px/1 var(--ui); background: var(--c); color: #1d2038; border: 2px solid #1d2038; border-radius: 5px; padding: 5px 9px 4px; }
+.ecard-label { justify-self: start; align-self: start; display: inline-block; font: 700 19px/1 var(--ui); background: var(--c); color: var(--band-ink, #1d2038); border: 2px solid #1d2038; border-radius: 5px; padding: 5px 9px 4px; }
 .ecard.tone-bad .ecard-label { background: #d9482b; color: #fff; }
 .ecard.tone-good .ecard-label { background: #48b582; }
 .ecard h2 { font-size: 46px; letter-spacing: -.01em; }
@@ -218,7 +218,7 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 .stop.below .foot { margin: 0 4px 5px; }
 .stop .foot .price { display: inline-flex; align-items: center; gap: 4px; }
 .stop .foot .plain { font: 500 15px/1.05 var(--ui); text-align: center; opacity: .75; }
-.stop .band { height: 34px; flex: none; background: var(--c); color: #1d2038; border-top: 2.5px solid #1d2038; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.stop .band { height: 34px; flex: none; background: var(--c); color: var(--band-ink, #1d2038); border-top: 2.5px solid #1d2038; display: flex; align-items: center; justify-content: center; gap: 6px; }
 .stop.below .band { border-top: 0; border-bottom: 2.5px solid #1d2038; }
 /* Stops nobody can hold stay quiet, so the realms and the Waygates carry the colour. */
 .stop.t-start .band, .stop.t-favor .band, .stop.t-fate .band, .stop.t-levy .band, .stop.t-mists .band, .stop.t-exchange .band, .stop.t-fogwall .band { background: transparent; color: inherit; border-color: color-mix(in srgb, currentColor 30%, transparent); }
@@ -249,7 +249,7 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 .ribbon::before { content: ''; position: absolute; left: 0; right: 0; top: 10px; height: 5px; background: var(--c); border: 1.5px solid #1d2038; border-radius: 3px; }
 .ribbon i { position: absolute; top: 12px; height: 12px; border-inline: 5px solid var(--c); }
 .ribbon.below i { top: 0; }
-.ribbon b { position: absolute; left: 50%; top: 0; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; height: 24px; padding: 1px 10px 0; background: var(--c); color: #1d2038; border: 2px solid #1d2038; border-radius: 5px; font: 700 17px/1 var(--ui); }
+.ribbon b { position: absolute; left: 50%; top: 0; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; height: 24px; padding: 1px 10px 0; background: var(--c); color: var(--band-ink, #1d2038); border: 2px solid #1d2038; border-radius: 5px; font: 700 17px/1 var(--ui); }
 
 /* Tokens: flat discs with an ink edge, like wooden pieces. */
 .tokens { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; }
@@ -535,9 +535,11 @@ details.add summary { min-height: 46px; display: flex; align-items: center; font
 .here i { font-style: normal; color: var(--muted); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
 .stopcard { --c: #ccc; border-radius: 12px; border: var(--edge); background: var(--card); padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 5px 0 var(--ink); overflow: hidden; }
 .stopcard .banner { height: 170px; height: min(170px, 21vh); margin: -14px -16px 2px; border-bottom: var(--edge); overflow: hidden; }
-.stopcard .top { display: grid; grid-template-columns: 46px 1fr auto; gap: 12px; align-items: center; }
-.stopcard .glyph { width: 46px; height: 46px; border-radius: 8px; background: var(--c); border: 2px solid #1d2038; color: #1d2038; display: grid; place-items: center; }
-.stopcard .top b { display: block; font: 800 25px/1.02 var(--display); margin-top: 5px; }
+.stopcard .top { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 10px; align-items: center; color: var(--panel-ink, inherit); background: var(--realm-panel, transparent); border-radius: 8px; }
+.stopcard .top > div { overflow-wrap: anywhere; }
+.stopcard .chip { max-width: 100%; }
+.stopcard .glyph { width: 46px; height: 46px; border-radius: 8px; background: var(--c); border: 2px solid #1d2038; color: var(--band-ink, #1d2038); display: grid; place-items: center; }
+.stopcard .top b { display: block; text-wrap: balance; font: 800 25px/1.02 var(--display); margin-top: 5px; }
 .stopcard .price { font: 800 28px var(--display); }
 .stopcard .note { color: var(--muted); font-size: 16.5px; }
 .stopcard .owner { display: flex; align-items: center; gap: 8px; font-weight: 600; }
@@ -553,8 +555,8 @@ details.add summary { min-height: 46px; display: flex; align-items: center; font
 .tolls tr.cur td { background: var(--gold); color: #1d2038; font-weight: 700; } .tolls tr.cur td:first-child { padding-left: 6px; } .tolls tr.cur td:last-child { padding-right: 6px; }
 .worth { font-size: 19px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-weight: 600; }
 .realm { --c: #ccc; display: flex; flex-direction: column; gap: 8px; }
-.realm h3 { display: flex; align-items: center; gap: 10px; background: var(--c); color: #1d2038; border: 2px solid #1d2038; border-radius: 6px; padding: 6px 10px 5px; }
-.realm h3 small { font: 600 15px var(--ui); color: #1d2038; margin-left: auto; }
+.realm h3 { display: flex; align-items: center; gap: 10px; background: var(--c); color: var(--band-ink, #1d2038); border: 2px solid #1d2038; border-radius: 6px; padding: 6px 10px 5px; }
+.realm h3 small { font: 600 15px var(--ui); color: var(--band-ink, #1d2038); margin-left: auto; }
 .deed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 10px; background: var(--card); border: var(--edge); }
 .deed.mort { border-style: dashed; }
 .deed .name { flex: 1 1 150px; text-align: left; background: none; border: 0; padding: 0; min-height: 40px; }
@@ -568,7 +570,7 @@ details.add summary { min-height: 46px; display: flex; align-items: center; font
 .tside h4 { font: 800 18px var(--display); }
 .tchips { display: flex; flex-wrap: wrap; gap: 6px; }
 .tchip { --c: #ccc; border-radius: 8px; border: 2px solid var(--ink); border-left: 10px solid var(--c); background: var(--card); color: var(--text); padding: 8px 12px; min-height: 40px; font-weight: 700; font-size: 16px; }
-.tchip.on { background: var(--c); color: #1d2038; box-shadow: 0 3px 0 var(--ink); }
+.tchip.on { background: var(--c); color: var(--band-ink, #1d2038); box-shadow: 0 3px 0 var(--ink); }
 .tchip:disabled { opacity: .35; }
 .stepper { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .stepper span { flex: 1; color: var(--muted); }
@@ -618,7 +620,7 @@ details.add summary { min-height: 46px; display: flex; align-items: center; font
 .lead.outbid { color: var(--red); font-weight: 700; }
 .whynot { margin: 0; flex-basis: 100%; font: 600 15px/1.25 var(--ui); color: var(--muted); }
 .realm > .realmhint { margin: -2px 0 2px; }
-.nstop { display: inline-block; margin: 3px 6px 0 0; padding: 4px 8px 3px; border: 2px solid #1d2038; border-radius: 6px; background: var(--c, #e9c46a); color: #1d2038; font: 700 17px/1.1 var(--ui); }
+.nstop { display: inline-block; margin: 3px 6px 0 0; padding: 4px 8px 3px; border: 2px solid #1d2038; border-radius: 6px; background: var(--c, #e9c46a); color: var(--band-ink, #1d2038); font: 700 17px/1.1 var(--ui); }
 .notice-card .muted { color: var(--muted); }
 /* A trade offer or its answer: a popup over whatever the phone was showing, kept until it is tapped. */
 .notice { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: max(18px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom)); }
@@ -677,4 +679,13 @@ details.add summary { min-height: 46px; display: flex; align-items: center; font
   .split .padwrap { border-left: 0; border-top: 4px solid #1d2038; }
   .zoomer { display: grid; }
   .split .tv-tools { display: none; }
+}
+
+/* Keep long property names and prices together on smaller controllers. */
+@media (max-width: 390px) {
+  .stopcard .top { grid-template-columns: 38px minmax(0, 1fr) auto; gap: 6px; }
+  .stopcard .glyph { width: 38px; height: 38px; }
+  .stopcard .top b { font-size: 20px; }
+  .stopcard .price { font-size: 23px; }
+  .stopcard .side { margin: 4px 0 0 3px; }
 }

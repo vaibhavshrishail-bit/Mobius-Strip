@@ -58,22 +58,46 @@ export const RULES = {
 // Eight realms, travelled in this order: four in the Above, then four in the Below.
 // Each has its own colour, symbol and naming tradition, and belongs to one side of the board.
 export const REALMS = {
-  fen:   { name: 'The Reedmere',      short: 'Reedmere',     side: 'above', color: '#cf8f4d', glyph: 'reed',    build: 40,
-           blurb: 'Fen villages on stilts, older than the road itself.' },
-  wood:  { name: 'Sylvaine',          short: 'Sylvaine',     side: 'above', color: '#3fc78d', glyph: 'tree',    build: 60,
-           blurb: 'The elderwood, where the halls are grown, not built.' },
-  glass: { name: 'The Mirror Sands',  short: 'Mirror Sands', side: 'above', color: '#f6c132', glyph: 'sun',     build: 80,
-           blurb: 'Desert plains paved in sun-mirrors.' },
-  sky:   { name: 'Galehead',          short: 'Galehead',     side: 'above', color: '#62aef7', glyph: 'cloud',   build: 100,
-           blurb: 'Sky harbours that farm the wind.' },
-  forge: { name: 'The Emberdeeps',    short: 'Emberdeeps',   side: 'below', color: '#ff6b3d', glyph: 'anvil',   build: 120,
-           blurb: 'Forge-holds cut into the mountain roots.' },
-  tide:  { name: 'The Undertide',     short: 'Undertide',    side: 'below', color: '#2fd9f0', glyph: 'wave',    build: 150,
-           blurb: 'Domed cities on the floor of the buried sea.' },
-  neon:  { name: 'Xinghai Undercity', short: 'Undercity',    side: 'below', color: '#ff4fae', glyph: 'circuit', build: 170,
-           blurb: 'The city under the city, where the lights never dim.' },
-  nadir: { name: 'The Nadir',         short: 'Nadir',        side: 'below', color: '#a98bff', glyph: 'nadir',   build: 200,
-           blurb: 'The lowest halls of the world, where the old vaults are kept.' },
+  fen: {
+    name: 'Velen Marshes', side: 'above', glyph: 'reed', build: 40,
+    color: '#44562F', text: '#FFFFFF', panel: '#EBF0DF', shadow: '#392E26', accent: '#FFBD64',
+    blurb: 'Amber lanterns glow through the mist over Velen’s marshes.',
+  },
+  wood: {
+    name: 'The North', side: 'above', glyph: 'weirwood', build: 60,
+    color: '#BFD7E5', text: '#1C3347', panel: '#EEF5FA', shadow: '#26323D', accent: '#AE273B',
+    blurb: 'Snow sweeps south from the Wall to the grey towers of Winterfell.',
+  },
+  glass: {
+    name: 'Arrakis', side: 'above', glyph: 'dune', build: 80,
+    color: '#F3AD50', text: '#4A2B0A', panel: '#FFF1DC', shadow: '#95431B', accent: '#FFDF92',
+    blurb: 'Wind carves ripples in the dunes. Spice glitters in the sun.',
+  },
+  sky: {
+    name: 'Mount Olympus', side: 'above', glyph: 'sandal', build: 100,
+    color: '#2257AD', text: '#FFFFFF', panel: '#E8F0FF', shadow: '#193669', accent: '#E4BB52',
+    blurb: 'A sacred road climbs from Delphi to the gods’ summit.',
+  },
+  forge: {
+    name: 'Mars', side: 'below', glyph: 'drill', build: 120,
+    color: '#A13528', text: '#FFFFFF', panel: '#FCEBE6', shadow: '#3B181C', accent: '#FF7E3C',
+    blurb: 'The road drops into the mines and hidden tunnels of Mars.',
+  },
+  tide: {
+    name: 'Alpha Halo', side: 'below', glyph: 'ring', build: 150,
+    color: '#074A54', text: '#FFFFFF', panel: '#DDF5F2', shadow: '#031F29', accent: '#55F2F1',
+    blurb: 'Waves break above buried Forerunner halls on the ring.',
+  },
+  neon: {
+    name: 'Coruscant', side: 'below', glyph: 'senate', build: 170,
+    color: '#57366F', text: '#FFFFFF', panel: '#F0EAF7', shadow: '#191429', accent: '#EDE4FF',
+    blurb: 'Air traffic threads between towers on Coruscant at night.',
+  },
+  nadir: {
+    name: 'The Dwarven Kingdoms', side: 'below', glyph: 'jewel', build: 200,
+    color: '#292533', text: '#FFDC84', panel: '#F5EBD4', shadow: '#121316', accent: '#FFDC84',
+    blurb: 'Iron gives way to mithril and then the treasure of Erebor.',
+  },
 };
 
 const RENT_MULT = [1, 5, 14, 34, 44, 54];
@@ -90,42 +114,42 @@ function works(name, note) { return { type: 'works', name, price: RULES.worksPri
 export const STOPS = [
   // ---- the Above ----
   { type: 'start', name: 'Lanternhold', note: 'Home city of the Strip. Collect your stipend each time the Twist brings you back up.' },
-  hold('fen', 'Heronwick Ferry', 60, 'A rope ferry and a row of eel smokers.'),
-  hold('fen', 'Saltreed Market', 80, 'Barge market, open whenever the fog lifts.'),
+  hold('fen', 'Crookback Bog', 60, 'A plank path crosses black water through reeds and crooked trees.'),
+  hold('fen', 'Crow\'s Perch', 80, 'A timber bridge leads to the Baron’s hilltop fort above the marsh.'),
   { type: 'favor', name: 'Favor', note: 'Draw a Favor card.' },
-  hold('wood', 'Val Lirien Glade', 100, 'Sunlit glade of the first singers.'),
+  hold('wood', 'Castle Black', 100, 'The Night’s Watch guards a tunnel through the sheer ice of the Wall.'),
   gate('Dawn Waygate', 'Old arch of the gate network. The Dusk Waygate stands directly beneath it.'),
-  hold('wood', 'Clairefont Springs', 110, 'Healing springs under silver birch.'),
+  hold('wood', 'The Godswood', 110, 'A red-leaved weirwood stands beside a black pool inside the castle walls.'),
   { type: 'levy', name: 'Lantern Tithe', rate: 0.07, min: 50, note: 'Pay 7% of everything your house is worth toward the road lanterns. The richer the house, the more it pays.' },
-  hold('wood', 'Aurelin Hall', 130, 'Seat of the elder court.'),
+  hold('wood', 'Winterfell', 130, 'Steam rises from the hot springs beneath the Stark stronghold.'),
   { type: 'mists', name: 'The Mistmarch', note: 'Just passing, unless the fog has you. The Fogwall lies directly beneath.' },
-  hold('glass', 'Solenne Mirrorfield', 150, 'A league of mirrors turning with the sun.'),
+  hold('glass', 'The Great Flat', 150, 'A spice harvester leaves a dark trail across the open desert.'),
   works('Stormcatch Array', 'Lightning farm on the high ridge.'),
-  hold('glass', 'Caravel Oasis', 170, 'Domed gardens where the rover caravans rest.'),
+  hold('glass', 'Arrakeen Gardens', 170, 'Palms grow behind sealed glass as a sandstorm lashes the city.'),
   { type: 'fate', name: 'Fate', note: 'Draw a Fate card.' },
   gate('Noon Waygate', 'High arch above the cloud line. The Midnight Waygate stands directly beneath it.'),
-  hold('sky', 'Kestrel Aerie', 190, 'Cliff roost of the courier-riders.'),
-  hold('sky', 'Zephyr Docks', 200, 'Airship berths and wind brokers.'),
-  hold('sky', 'Stormglass Light', 220, 'Beacon tower that reads the weather. The last stop before the Twist.'),
+  hold('sky', 'Hermes’ Outpost', 190, 'Winged couriers carry messages from a cliff above the clouds.'),
+  hold('sky', 'Oracle of Delphi', 200, 'Pilgrims climb the steps of Apollo’s sanctuary to hear the oracle.'),
+  hold('sky', 'Throne of Zeus', 220, 'Lightning arcs above a golden throne. The Twist opens beneath the clouds.'),
   // ---- the Below ----
   { type: 'exchange', name: 'The Grand Exchange', note: 'The trading floor under Lanternhold. The auction bell rings for a random unclaimed stop.' },
-  hold('forge', 'Khalkos Anvilhold', 240, 'Bronze foundries of the deep clans.'),
+  hold('forge', 'Lykos', 240, 'A Helldiver cuts through the rock beneath Darrow’s mining colony.'),
   { type: 'favor', name: 'Favor', note: 'Draw a Favor card.' },
-  hold('forge', 'Pyrrhos Great Forge', 260, 'The furnace that has never gone cold.'),
-  hold('tide', 'Pelagia Dome', 280, 'First and largest of the seabed domes.'),
+  hold('forge', 'Tinos', 260, 'The tunnel opens onto a hidden city lit by thousands of rebel lights.'),
+  hold('tide', 'The Silent Cartographer', 280, 'A ramp beneath an island leads to a glowing map of the ring.'),
   gate('Dusk Waygate', 'Tidal arch, open at low water. The Dawn Waygate stands directly above it.'),
-  hold('tide', 'Coral Lattice', 290, 'Grown reef-farms that feed three realms.'),
+  hold('tide', 'The Library', 290, 'A shaft of light rises through dark galleries around the Index.'),
   { type: 'fate', name: 'Fate', note: 'Draw a Fate card.' },
-  hold('tide', 'Thalassa Deepgate', 310, 'Pressure lock to the abyssal mines.'),
+  hold('neon', 'Luthen’s Gallery', 310, 'A single spotlight catches an antiquity behind curved glass.'),
   { type: 'fogwall', name: 'The Fogwall', note: 'Walk into it and you surface in the Mistmarch, directly above.' },
-  hold('neon', 'Hikari Night Market', 330, 'Ten thousand stalls under one neon roof.'),
+  hold('neon', 'Imperial Senate', 330, 'Tiers of landing platforms encircle the dome above the floodlit plaza.'),
   works('Starwell Reactor', 'Fusion heart of the undercity.'),
-  hold('neon', 'Longwei Datacourt', 340, 'Where the trade ledgers of the world are kept.'),
-  hold('neon', 'Kagami Spire', 360, 'Mirror-skinned tower of the great houses, hung from the cavern roof.'),
+  hold('neon', 'Jedi Temple', 340, 'Five spires rise above the violet haze, their edges lit in pearl white.'),
+  hold('nadir', 'The Iron Hills', 360, 'Dáin’s smiths hammer iron beneath low, smoke-stained vaults.'),
   gate('Midnight Waygate', 'The newest arch, humming with city power. The Noon Waygate stands directly above it.'),
-  hold('nadir', 'Keelstone Vault', 400, 'A treasury cut into the keel of the world.'),
+  hold('nadir', 'Khazad-dûm', 400, 'A narrow stone bridge crosses a chasm beneath the Misty Mountains.'),
   { type: 'levy', name: 'Nadir Tariff', rate: 0.10, min: 50, note: 'Pay 10% of everything your house is worth to the keepers of the deep road. The richer the house, the more it pays.' },
-  hold('nadir', 'The Deep Crown', 450, 'The throne room at the bottom of everything. The last stop before the Twist home.'),
+  hold('nadir', 'Erebor', 450, 'The Arkenstone lights the King’s Hall under the Lonely Mountain. The Twist leads home.'),
 ].map((s, i) => ({ id: i, ...s }));
 
 export const N = STOPS.length;
@@ -168,12 +192,18 @@ export function stopColor(s) {
   if (s.type === 'hold') return REALMS[s.realm].color;
   return { gate: '#e0ad3d', works: '#5fcfbf', start: '#f2b632', exchange: '#f2b632', mists: '#b9c3d4', fogwall: '#b9c3d4', favor: '#f6d98c', fate: '#f08ab8', levy: '#a9b8d1' }[s.type] || '#c9c3a8';
 }
+// Share the band and label colours across the board, event cards and controllers.
+export function bandStyle(s) {
+  if (!s) return '--c:#f2b632';
+  const r = REALMS[s.realm];
+  return r ? `--c:${r.color};--band-ink:${r.text};--realm-panel:${r.panel};--panel-ink:#192537` : `--c:${stopColor(s)}`;
+}
 export function stopGlyph(s) {
   if (s.type === 'hold') return REALMS[s.realm].glyph;
   return { start: 'lantern', favor: 'favor', fate: 'fate', levy: 'coin', gate: 'gate', works: 'bolt', mists: 'mist', exchange: 'bell', fogwall: 'fogwall' }[s.type];
 }
 export function stopKind(s) {
-  if (s.type === 'hold') return REALMS[s.realm].short;
+  if (s.type === 'hold') return REALMS[s.realm].name;
   return { start: 'Home city', favor: 'Card', fate: 'Card', levy: 'Levy', gate: 'Waygate', works: 'Works', mists: 'The Mists', exchange: 'Auction', fogwall: 'Hazard' }[s.type];
 }
 
@@ -203,8 +233,8 @@ const toHome = `Advance to ${HOME} and collect your stipend.`, toFog = `Go to ${
 export const CARDS = {
   fate: [
     { tag: 'courier drone home', fx: { k: 'goto', pos: 0 }, does: toHome, above: 'Trumpets on the high road! The city calls its own.', below: 'Recall notice 7-C. You are wanted upstairs.' },
-    { tag: 'Zephyr Docks', fx: { k: 'goto', pos: 16 }, does: `Advance to ${STOPS[16].name}.`, above: 'A fair wind rises, and it knows your name.', below: 'Your transfer came through. Mind the gap.' },
-    { tag: 'Kagami Spire', fx: { k: 'goto', pos: 31 }, does: `Advance to ${STOPS[31].name}.`, above: 'The great houses summon you beneath the world.', below: 'You have a meeting. It could have been a letter.' },
+    { tag: STOPS[16].name, fx: { k: 'goto', pos: 16 }, does: `Advance to ${STOPS[16].name}.`, above: 'The oracle has an answer for you.', below: 'Your appointment at Delphi is earlier than predicted.' },
+    { tag: STOPS[31].name, fx: { k: 'goto', pos: 31 }, does: `Advance to ${STOPS[31].name}.`, above: 'A summons arrives from the Iron Hills.', below: 'Follow the ringing of the hammers.' },
     { tag: 'Grand Exchange', fx: { k: 'goto', pos: 18 }, does: `Advance to ${STOPS[18].name}.`, above: 'Hark! The auction bell rings across two worlds.', below: 'The bell again. Somebody is always selling something.' },
     { tag: 'next Waygate', fx: { k: 'nearest', type: 'gate' }, does: 'Move forward to the next Waygate.', above: 'An arch of light opens on the road ahead.', below: 'The next gate is open. For once.' },
     { tag: 'next Works', fx: { k: 'nearest', type: 'works' }, does: 'Move forward to the next Works.', above: 'Lightning leaps the wires and carries you with it.', below: 'Power surge on the line. You are the surge.' },

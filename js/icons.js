@@ -1,5 +1,12 @@
 // Hand-drawn glyphs for realms, stops and house sigils. All original, 24x24.
 const LINE = {
+  weirwood: '<path d="M12 21V8m-6 13h12M4 9l8 6 8-6M7 4l5 5 5-5M3 5l1 4 4-1m8 0 4 1 1-4M12 3v4"/>',
+  dune: '<path d="M2 17Q13 15 17 6l5 11H2zm15-11-3 11"/><circle cx="6" cy="7" r="3"/>',
+  sandal: '<path d="M4 4l10 4-5 2 3 2-6 2zM5 15v3q6 3 15 0v-2l-7-2-4 3m5-3 2 5"/>',
+  drill: '<path d="M6 3h12v5H6zM8 9l1 8 3 4 3-4 1-8m-8 4 8-3m-7 7 6-3"/>',
+  ring: '<path d="M9 3a9.5 9.5 0 0 0 0 18v-4A5.8 5.8 0 0 1 9 7zm6 0a9.5 9.5 0 0 1 0 18v-4a5.8 5.8 0 0 0 0-10z"/>',
+  senate: '<path d="M3 13a9 7 0 0 1 18 0zM2 16h20M6 19h12M12 3v3"/>',
+  jewel: '<path d="M3 9l5-5h8l5 5-9 11zM3 9h18M12 4 8 9l4 11 4-11z"/>',
   reed: '<path d="M8 21V11M12 21V7M16 21v-8"/><path d="M8 11V8M12 7V3.6M16 13v-3" stroke-width="3.4"/>',
   tree: '<path d="M12 3l5.5 8H14l4.5 6.5h-13L10 11H6.5z"/><path d="M12 17.5V21"/>',
   anvil: '<path d="M5 6.5h11.5c1.6 0 2.8-.5 3.5-1.8V7c0 2.2-1.8 4-4 4h-1.3l1 5H18v3H7v-3h2.3l1-5H9A4 4 0 0 1 5 7z"/>',
