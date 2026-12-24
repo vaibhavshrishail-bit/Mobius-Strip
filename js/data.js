@@ -210,15 +210,29 @@ export function stopKind(s) {
 }
 
 // House sigils and colours. Each player picks one of each; no two houses share either.
-export const SIGILS = ['crescent', 'star', 'tower', 'key', 'crown', 'hourglass', 'compass', 'gem', 'flame', 'leaf', 'shield', 'spark', 'peak', 'drop', 'sunburst', 'arrow'];
-export const SIGIL_NAMES = { crescent: 'Crescent', star: 'Star', tower: 'Tower', key: 'Key', crown: 'Crown', hourglass: 'Hourglass', compass: 'Compass', gem: 'Gem', flame: 'Flame', leaf: 'Leaf', shield: 'Shield', spark: 'Spark', peak: 'Peak', drop: 'Drop', sunburst: 'Sunburst', arrow: 'Arrow' };
-export const PLAYER_COLORS = ['#ff6b6b', '#4dd6ff', '#ffd24d', '#b693ff', '#5ff2a0', '#ff9bd2', '#ff9f43', '#35cfc0', '#6f8cff', '#c5e84a'];
-export const COLOR_NAMES = ['Red', 'Sky', 'Gold', 'Violet', 'Mint', 'Rose', 'Orange', 'Teal', 'Blue', 'Lime'];
-// The same ten hues stepped down for thin lines on the end-of-game chart, whose surface is CHART_SURFACE.
-// These steps were chosen with a palette validator: every one sits in the lightness band for a dark
-// surface, clears 3:1 against it, and neighbours in this order stay apart for colour-blind readers.
+export const SIGILS = ['crescent', 'star', 'tower', 'key', 'crown', 'hourglass', 'compass', 'gem', 'flame', 'leaf', 'shield', 'spark', 'peak', 'drop', 'sunburst', 'arrow',
+  'anchor', 'heart', 'flower', 'fish', 'sword', 'cloud', 'paw', 'chalice'];
+export const SIGIL_NAMES = { crescent: 'Crescent', star: 'Star', tower: 'Tower', key: 'Key', crown: 'Crown', hourglass: 'Hourglass', compass: 'Compass', gem: 'Gem', flame: 'Flame', leaf: 'Leaf', shield: 'Shield', spark: 'Spark', peak: 'Peak', drop: 'Drop', sunburst: 'Sunburst', arrow: 'Arrow',
+  anchor: 'Anchor', heart: 'Heart', flower: 'Flower', fish: 'Fish', sword: 'Sword', cloud: 'Cloud', paw: 'Paw', chalice: 'Chalice' };
+// Twenty-four house colours. They are bright game-piece inks, chosen by measurement to sit apart from the board's
+// own colours (every realm band, the Waygates, the works, both faces of the road, the sky and the tiles), to
+// stay out of the yellow-to-orange range the road and the Waygates use, and to carry a dark sigil legibly.
+// They are listed in the order they are handed out: each next one is the furthest from those before it, so a
+// table that takes the defaults gets eight colours that are easy to tell apart. COLOR_ORDER is the order the
+// pickers show them in, round the colour wheel.
+export const PLAYER_COLORS = ['#fe4a55', '#8be661', '#80aefd', '#fda3b9', '#02a0a1', '#ab70fe', '#f340b6', '#86b004', '#ce788d', '#f970ff', '#658ccf', '#fda7ff',
+  '#7d984a', '#c4a4fe', '#5fd001', '#fe75c9', '#db4ee2', '#11b34a', '#fe7878', '#cc8fcd', '#069fea', '#8185fd', '#a085cf', '#fe5c90'];
+export const COLOR_NAMES = ['Scarlet', 'Spring', 'Sky', 'Blush', 'Teal', 'Violet', 'Hot pink', 'Lime', 'Dusty rose', 'Fuchsia', 'Denim', 'Petal',
+  'Sage', 'Lavender', 'Green', 'Pink', 'Magenta', 'Emerald', 'Coral', 'Mauve', 'Azure', 'Periwinkle', 'Wisteria', 'Raspberry'];
+export const COLOR_ORDER = ['Scarlet', 'Coral', 'Raspberry', 'Blush', 'Dusty rose', 'Hot pink', 'Pink', 'Magenta', 'Fuchsia', 'Petal', 'Mauve', 'Violet',
+  'Lavender', 'Wisteria', 'Periwinkle', 'Sky', 'Denim', 'Azure', 'Teal', 'Emerald', 'Green', 'Spring', 'Lime', 'Sage'].map(n => COLOR_NAMES.indexOf(n));
+// Lines on the end-of-game chart (its surface is CHART_SURFACE) wear each house's own colour, so a line matches
+// the token it belongs to. Every one clears 3:1 against that surface with room to spare and none reads as grey.
+// The brighter ones sit above the usual lightness band for a dark chart: lowering them into it makes houses that
+// differ mainly in lightness look the same, so they stay as they are. Each line also ends at its house's sigil,
+// and every value is in the table behind the chart. CHART_COLORS holds any exception to "its own colour".
 export const CHART_SURFACE = '#1c1f45';
-export const CHART_COLORS = { '#ff6b6b': '#dd4c4f', '#4dd6ff': '#0fa4c9', '#ffd24d': '#bf9703', '#b693ff': '#9571da', '#5ff2a0': '#04b76b', '#ff9bd2': '#cd6ea4', '#ff9f43': '#d07607', '#35cfc0': '#04a497', '#6f8cff': '#5b75e6', '#c5e84a': '#8eab01', '#e8ecf1': '#aab0d6' };
+export const CHART_COLORS = { '#e8ecf1': '#aab0d6' };
 export const RIVAL_NAMES = ['House Vesper', 'House Orrin', 'House Kessa', 'House Thane', 'House Lioré', 'House Maddox', 'House Yun'];
 
 // Cards. Each has a plain sentence that says exactly what it does, and two voices for the line before it:

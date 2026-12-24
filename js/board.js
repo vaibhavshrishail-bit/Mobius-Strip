@@ -3,10 +3,10 @@
 // At the right-hand end the strip makes its half twist: a token riding the top goes off the edge and
 // comes back in on the left along the underside, and the other way round.
 // An SVG holds the two skies and the strip, so it stays sharp at any size. Tiles and tokens are DOM.
-import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=808bd502';
-import { rentFor } from './engine.js?v=808bd502';
-import { icon, lumen, esc } from './icons.js?v=808bd502';
-import { stopArt } from './art.js?v=808bd502';
+import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=8e080c26';
+import { rentFor } from './engine.js?v=8e080c26';
+import { icon, lumen, esc } from './icons.js?v=8e080c26';
+import { stopArt } from './art.js?v=8e080c26';
 
 export const W = 1920, H = 1080;
 const X0 = 34, PITCH = 98, TILE_W = 92;       // eighteen columns, one per pair of twins
@@ -134,7 +134,7 @@ export class Board {
     const layer = document.createElement('div'); layer.className = 'stops'; root.appendChild(layer);
     STOPS.forEach((s) => {
       const c = cellOf(s.id), el = document.createElement('div');
-      el.className = `stop ${sideOf(s.id)} t-${s.type}${s.realm ? ' r-' + s.realm : ''}`; el.dataset.id = s.id;
+      el.className = `stop ${sideOf(s.id)} t-${s.type}${s.realm ? ' r-' + s.realm : ''}${s.price ? '' : ' unheld'}`; el.dataset.id = s.id;
       el.style.cssText = `left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px;${bandStyle(s)}`;
       const band = `<div class="band">${icon(stopGlyph(s), 20)}<span class="built"></span></div>`, art = `<div class="pic">${stopArt(s.id, 'poster')}</div>`, text = `<b class="name"><span class="nm">${s.name.split(' ').map(w => `<i>${esc(w)}</i>`).join(' ')}</span></b><div class="foot"></div>`;
       el.innerHTML = c.below ? band + text + art : art + text + band;
@@ -232,6 +232,9 @@ export class Board {
   }
   centerOf(pid) { const el = this.tokenEls[pid]; return el ? { x: parseFloat(el.style.left), y: parseFloat(el.style.top) } : null; }
   pulse(stop, cls = 'pulse') { const el = this.stopEls[stop]; if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
-  focus(stop) { this.stopEls.forEach((el, i) => { el.classList.toggle('focus', i === stop); el.classList.toggle('twin', stop >= 0 && i === (stop + HALF_N) % N); }); }
+  // The stop in play, and its twin when the pair matters: both can be held, so holding one halves the toll on the other.
+  focus(stop) { const pair = stop >= 0 && STOPS[stop].price && STOPS[(stop + HALF_N) % N].price; this.stopEls.forEach((el, i) => { el.classList.toggle('focus', i === stop); el.classList.toggle('twin', !!pair && i === (stop + HALF_N) % N); }); }
   lot(stop) { this.stopEls.forEach((el, i) => el.classList.toggle('lot', i === stop)); }
+  // While a move is being played out, every stop but the one in play (and its twin, and a lot at auction) steps back.
+  spot(on) { this.root.classList.toggle('dimmed', !!on); }
 }

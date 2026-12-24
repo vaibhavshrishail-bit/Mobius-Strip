@@ -1,10 +1,10 @@
 // The story of the game: what every house was worth at the end of each round, as a line chart, with
 // the turning points numbered on it. Shown on the big screen and on every phone when the game ends.
-// The chart sits on a night-coloured card. Lines wear darker steps of the house colours (CHART_COLORS),
+// The chart sits on a night-coloured card. Lines wear the house colours themselves (see CHART_COLORS),
 // each line ends in a leader to its house's sigil token so identity never rests on colour alone, and
 // every value is also in the hover readout and in the table behind the chart.
-import { STOPS, REALMS, CHART_COLORS, CHART_SURFACE } from './data.js?v=808bd502';
-import { icon, esc } from './icons.js?v=808bd502';
+import { STOPS, REALMS, CHART_COLORS, CHART_SURFACE } from './data.js?v=8e080c26';
+import { icon, esc } from './icons.js?v=8e080c26';
 
 const num = (n) => Number(n).toLocaleString('en-US');
 const lineOf = (p) => CHART_COLORS[p.color] || p.color;

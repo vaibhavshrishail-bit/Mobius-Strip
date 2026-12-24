@@ -1,15 +1,15 @@
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor } from './data.js?v=808bd502';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth } from './engine.js?v=808bd502';
-import { Board, W, H, miniBoard } from './board.js?v=808bd502';
-import { fxTime } from './host.js?v=808bd502';
-import { eventCard, cardHtml } from './cards.js?v=808bd502';
-import { howStrip } from './howto.js?v=808bd502';
-import { Sound, stingOf } from './sound.js?v=808bd502';
-import { storyHtml, wireStory } from './story.js?v=808bd502';
-import { icon, money, esc, die, lumen } from './icons.js?v=808bd502';
+import { STOPS, N, HALF_N, RULES, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor } from './data.js?v=8e080c26';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth } from './engine.js?v=8e080c26';
+import { Board, W, H, miniBoard } from './board.js?v=8e080c26';
+import { fxTime } from './host.js?v=8e080c26';
+import { eventCard, cardHtml } from './cards.js?v=8e080c26';
+import { howStrip } from './howto.js?v=8e080c26';
+import { Sound, stingOf } from './sound.js?v=8e080c26';
+import { storyHtml, wireStory } from './story.js?v=8e080c26';
+import { icon, money, esc, die, lumen } from './icons.js?v=8e080c26';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -37,7 +37,9 @@ export class TV {
         <button class="tool" data-tool="rules" title="Rules">${icon('book', 20)}</button>
         <button class="tool" data-tool="sound" title="Sound">${icon('sound', 22)}</button>
         <button class="tool" data-tool="full" title="Full screen">${icon('expand', 22)}</button>
+        <button class="tool menu" data-tool="menu" title="Tools" aria-expanded="false">Menu</button>
       </div>
+      <div class="qrsheet" hidden></div>
     </div>`;
     this.stage = root.querySelector('.stage');
     try { if (localStorage.getItem('gc-bigtext') === 'on') this.stage.classList.add('bigtext'); } catch (e) { /* no storage */ }
@@ -78,8 +80,11 @@ export class TV {
 
   click(e) {
     if (e.target.closest('.opening')) { this.skip && this.skip(); return; }
+    if (e.target.closest('.qrsheet')) { this.root.querySelector('.qrsheet').hidden = true; return; }
     const b = e.target.closest('[data-act],[data-tool]'); if (!b) return;
     if (b.dataset.tool === 'full') { const el = document.documentElement; try { (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen()).catch(() => {}); } catch (err) { /* not allowed here */ } return; }
+    if (b.dataset.tool === 'menu') return this.toolsOpen(!this.root.querySelector('.tv-tools').classList.contains('open'));
+    if (b.dataset.tool === 'qr') return this.showQr();
     if (b.dataset.tool === 'rules') return this.showRules();
     if (b.dataset.tool === 'text') { const on = this.stage.classList.toggle('bigtext'); b.classList.toggle('on', on); this.board.fitNames(); try { localStorage.setItem('gc-bigtext', on ? 'on' : 'off'); } catch (err) { /* no storage */ } return; }
     if (b.dataset.tool === 'rulestext') { const el = this.root.querySelector('.rulesheet'); el.classList.toggle('text'); b.textContent = el.classList.contains('text') ? 'Back to the pictures' : 'The full rules in words'; return; }
@@ -107,6 +112,18 @@ export class TV {
     return this.ac;
   }
   soundOff() { return this.muted || !this.ac || this.ac.state !== 'running'; }
+  // During play the tool buttons fold away behind one Menu button, and close again by themselves.
+  toolsOpen(on) {
+    const row = this.root.querySelector('.tv-tools'), m = row.querySelector('[data-tool="menu"]');
+    row.classList.toggle('open', on); m.textContent = on ? 'Close' : 'Menu'; m.setAttribute('aria-expanded', on ? 'true' : 'false');
+    clearTimeout(this.toolsTimer); if (on) this.toolsTimer = setTimeout(() => this.toolsOpen(false), 12000);
+  }
+  // The code to scan, full size, for a phone that is joining late or getting back in.
+  showQr() {
+    const s = this.state, url = s && !this.opts.local ? this.opts.joinUrl(s.code) : null, el = this.root.querySelector('.qrsheet'); if (!url) return;
+    el.innerHTML = `<div class="qrcard"><div class="qr">${qrSvg(url)}</div><div><small>Table code</small><b>${esc(s.code)}</b><p>Scan to join, or to get back in.</p><span>Tap anywhere to close</span></div></div>`;
+    el.hidden = false;
+  }
   soundIcon() { const b = this.root.querySelector('[data-tool="sound"]'); if (!b) return; const off = this.soundOff(); b.innerHTML = icon(off ? 'mute' : 'sound', 22); b.title = off ? 'Sound is off. Click to turn it on.' : 'Sound is on. Click to turn it off.'; b.setAttribute('aria-label', b.title); }
   beep(name, delay = 0) { const ac = this.ac; if (!ac || !this.sound || this.muted || ac.state !== 'running') return; try { this.sound.play(name, delay); } catch (e) { /* keep the show going */ } }
   sting(stop) { const n = stingOf(stop); if (n) this.beep(n); }
@@ -178,8 +195,8 @@ export class TV {
     if (f.k !== 'move' && f.k !== 'auction') this.show(eventCard(s, f, this.ctx()));
     switch (f.k) {
       case 'open': this.render(); this.showOpening(f); await this.hold(t); this.$opening.hidden = true; return;
-      case 'turn': this.dice = null; this.board.focus(-1); this.render(); this.beep('turn'); return wait(t);
-      case 'dice': this.dice = f.d; this.rolling = true; this.renderNow(); this.beep('dice'); await wait(t * 0.6); this.rolling = false; this.renderNow(); return wait(t * 0.4);
+      case 'turn': this.dice = null; this.board.focus(-1); this.board.spot(false); this.render(); this.beep('turn'); return wait(t);
+      case 'dice': this.board.spot(true); this.dice = f.d; this.rolling = true; this.renderNow(); this.beep('dice'); await wait(t * 0.6); this.rolling = false; this.renderNow(); return wait(t * 0.4);
       case 'move': {
         this.renderNow(); this.board.focus(-1);
         const el = this.board.tokenEls[f.p];
@@ -265,7 +282,7 @@ export class TV {
     this.root.dataset.phase = s.phase;
     this.$lobby.hidden = s.phase !== 'lobby'; this.$ending.hidden = s.phase !== 'ended';
     this.root.querySelector('.hud').hidden = s.phase !== 'playing';
-    if (s.phase !== 'playing') { this.board.lot(-1); this.board.focus(-1); this.$opening.hidden = true; }
+    if (s.phase !== 'playing') { this.board.lot(-1); this.board.focus(-1); this.board.spot(false); this.$opening.hidden = true; this.root.querySelector('.qrsheet').hidden = true; if (this.root.querySelector('.tv-tools.open')) this.toolsOpen(false); }
     if (s.phase === 'lobby') return this.renderLobby();
     if (s.phase === 'ended') return this.renderEnding();
     this.renderHouses(); this.renderNow(); this.renderSpot(); this.renderDesk();
@@ -329,11 +346,10 @@ export class TV {
   renderDesk() {
     const s = this.state; if (!s || s.phase !== 'playing') return;
     const url = this.opts.local ? null : this.opts.joinUrl(s.code);
-    if (url && this.qrFor !== url) { this.qrFor = url; this.qr = qrSvg(url); }
     const round = s.maxRounds ? `<b>Round ${s.round}</b><span>of ${s.maxRounds}${s.round === s.maxRounds ? ', the last' : ''}</span>` : `<b>Round ${s.round}</b><span>${stipendNow(s) < RULES.stipend ? `Firstlight Stipend ${stipendNow(s)}` : 'no round limit'}</span>`;
     const html = `<div class="round">${round}</div>
       <div class="speed"><span>Speed</span>${Object.entries(RULES.speeds).map(([k, v]) => `<button class="seg ${(s.speed || 'slow') === k ? 'on' : ''}" data-act="speed" data-v="${k}">${v.label}</button>`).join('')}<button class="seg pause ${s.paused ? 'on' : ''}" data-act="pause">${s.paused ? 'Resume' : 'Pause'}</button></div>
-      ${this.opts.local ? '' : `<div class="rejoin">${url ? `<div class="qr sm">${this.qr}</div>` : ''}<div><small>Table code</small><b>${esc(s.code)}</b></div></div>`}`;
+      ${this.opts.local ? '' : `<div class="rejoin"><div><small>Table code</small><b>${esc(s.code)}</b></div>${url ? '<button class="seg" data-tool="qr">Show QR code</button>' : ''}</div>`}`;
     if (this.deskHtml === html) return; if (this.pressing) { this.held = true; return; } this.deskHtml = html; this.$desk.innerHTML = html;
   }
 

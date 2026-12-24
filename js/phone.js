@@ -1,13 +1,13 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor } from './data.js?v=808bd502';
-import * as E from './engine.js?v=808bd502';
-import { fxTime } from './host.js?v=808bd502';
-import { icon, money, esc, die, lumen } from './icons.js?v=808bd502';
-import { stopArt } from './art.js?v=808bd502';
-import { howStrip } from './howto.js?v=808bd502';
-import { eventCard, cardHtml, tradeList } from './cards.js?v=808bd502';
-import { storyHtml, wireStory } from './story.js?v=808bd502';
+import { STOPS, RULES, REALMS, REALM_STOPS, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER } from './data.js?v=8e080c26';
+import * as E from './engine.js?v=8e080c26';
+import { fxTime } from './host.js?v=8e080c26';
+import { icon, money, esc, die, lumen } from './icons.js?v=8e080c26';
+import { stopArt } from './art.js?v=8e080c26';
+import { howStrip } from './howto.js?v=8e080c26';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=8e080c26';
+import { storyHtml, wireStory } from './story.js?v=8e080c26';
 
 // Small choices a player makes for their own phone, kept on the phone.
 const ONE_SHOT = ['roll', 'buy', 'decline', 'endTurn', 'bid', 'pass', 'start', 'again', 'join', 'gate', 'stay', 'bail', 'lantern', 'trade', 'tradeAccept', 'tradeDecline', 'raise', 'bankrupt', 'claim', 'leave'];
@@ -416,8 +416,9 @@ export class Phone {
   }
   sigilPicker(except) {
     const { takenS, takenC, sigil, color } = this.picks(except);
-    return `<label>Choose a sigil</label><div class="sigils" style="--pc:${color}">${SIGILS.map(g => `<button type="button" class="sig ${g === sigil ? 'on' : ''}" data-act="sigil" data-sigil="${g}" ${takenS.has(g) ? 'disabled' : ''} aria-label="${SIGIL_NAMES[g]}">${icon(g, 26)}</button>`).join('')}</div>
-      <label>Choose a colour</label><div class="swatches">${PLAYER_COLORS.map((c, i) => `<button type="button" class="swatch ${c === color ? 'on' : ''}" style="--pc:${c}" data-act="color" data-color="${c}" ${takenC.has(c) ? 'disabled' : ''} aria-label="${COLOR_NAMES[i]}"></button>`).join('')}</div>`;
+    const ci = PLAYER_COLORS.indexOf(color);
+    return `<label>Choose a sigil <small>${esc(SIGIL_NAMES[sigil] || '')}</small></label><div class="sigils" style="--pc:${color}">${SIGILS.map(g => `<button type="button" class="sig ${g === sigil ? 'on' : ''}" data-act="sigil" data-sigil="${g}" ${takenS.has(g) ? 'disabled' : ''} aria-label="${SIGIL_NAMES[g]}">${icon(g, 26)}</button>`).join('')}</div>
+      <label>Choose a colour <small>${esc(COLOR_NAMES[ci] || '')}</small></label><div class="swatches">${COLOR_ORDER.map(i => { const c = PLAYER_COLORS[i]; return `<button type="button" class="swatch ${c === color ? 'on' : ''}" style="--pc:${c}" data-act="color" data-color="${c}" ${takenC.has(c) ? 'disabled' : ''} aria-label="${COLOR_NAMES[i]}" title="${COLOR_NAMES[i]}"></button>`; }).join('')}</div>`;
   }
   joinForm(label, except = null) {
     return `<form class="joinform"><label for="house-name">Name your house</label>
