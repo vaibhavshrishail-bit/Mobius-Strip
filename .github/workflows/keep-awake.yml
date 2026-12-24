@@ -5,6 +5,7 @@
 # relays messages. So this job reads one row of the public leaderboard a few times, four times a day.
 #
 # The address and the key are read from js/config.js. That key is the publishable one and is public by design.
+# A publishable key goes in the apikey header only: sent as a bearer token it is refused.
 # Nothing that is read is printed. If a run fails, the project is probably paused: open the Supabase dashboard
 # and press "Resume project".
 name: Keep the phone link awake
@@ -40,7 +41,7 @@ jobs:
           good=0
           for i in 1 2 3; do
             code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 \
-              -H "apikey: $key" -H "Authorization: Bearer $key" \
+              -H "apikey: $key" \
               "$url/rest/v1/scores?select=*&limit=1" || true)
             echo "read $i: HTTP $code"
             if [ "$code" = "200" ]; then good=$((good + 1)); fi
