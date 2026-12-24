@@ -134,7 +134,7 @@ export const STOPS = [
   hold('sky', 'Oracle of Delphi', 200, 'Pilgrims climb the steps of Apollo’s sanctuary to hear the oracle.'),
   hold('sky', 'Throne of Zeus', 220, 'Lightning arcs above a golden throne. The Twist opens beneath the clouds.'),
   // ---- the Below ----
-  { type: 'exchange', name: 'Grand Market', note: 'The trading floor under Firstlight. The auction bell rings for a random unclaimed stop.' },
+  { type: 'exchange', name: 'Night Market', note: 'The trading floor under Firstlight. The auction bell rings for a random unclaimed stop.' },
   hold('forge', 'Lykos', 240, 'A Helldiver cuts through the rock beneath Darrow’s mining colony.'),
   { type: 'favor', name: 'Favor', note: 'Draw a Favor card.' },
   hold('forge', 'Tinos', 260, 'The tunnel opens onto a hidden city lit by thousands of rebel lights.'),
@@ -251,7 +251,7 @@ export const CARDS = {
     { tag: 'courier drone home', fx: { k: 'goto', pos: 0 }, does: toHome, above: 'Trumpets on the high road! The city calls its own.', below: 'Recall notice 7-C. You are wanted upstairs.' },
     { tag: STOPS[16].name, fx: { k: 'goto', pos: 16 }, does: `Advance to ${STOPS[16].name}.`, above: 'The oracle has an answer for you.', below: 'Your appointment at Delphi is earlier than predicted.' },
     { tag: STOPS[31].name, fx: { k: 'goto', pos: 31 }, does: `Advance to ${STOPS[31].name}.`, above: 'A summons arrives from the Iron Hills.', below: 'Follow the ringing of the hammers.' },
-    { tag: 'Grand Market', fx: { k: 'goto', pos: 18 }, does: `Advance to ${STOPS[18].name}.`, above: 'Hark! The auction bell rings across two worlds.', below: 'The bell again. Somebody is always selling something.' },
+    { tag: 'Night Market', fx: { k: 'goto', pos: 18 }, does: `Advance to ${STOPS[18].name}.`, above: 'Hark! The auction bell rings across two worlds.', below: 'The bell again. Somebody is always selling something.' },
     { tag: 'next Waygate', fx: { k: 'nearest', type: 'gate' }, does: 'Move forward to the next Waygate.', above: 'An arch of light opens on the road ahead.', below: 'The next gate is open. For once.' },
     { tag: 'next Works', fx: { k: 'nearest', type: 'works' }, does: 'Move forward to the next Works.', above: 'Lightning leaps the wires and carries you with it.', below: 'Power surge on the line. You are the surge.' },
     { tag: 'optimist back three', fx: { k: 'back', n: 3 }, does: 'Go back three stops.', above: 'Alas, your map was drawn by an optimist.', below: 'Wrong tunnel. It happens.' },

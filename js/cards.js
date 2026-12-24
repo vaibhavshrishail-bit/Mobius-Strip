@@ -2,16 +2,16 @@
 // phones show the ones that concern their own house. Each card is the poster of the stop involved, a
 // label, a title and one or two plain lines. Everything a card says comes from the event itself, so a
 // card played back a few seconds late still tells the truth about that moment.
-import { STOPS, RULES, CARDS, SIDES, cardVoice, sideOf, twinOf, stopKind, bandStyle, MISTS_POS, diceFor } from './data.js?v=8e080c26';
-import { stopArt } from './art.js?v=8e080c26';
-import { howPic } from './howto.js?v=8e080c26';
-import { icon, esc, lumen } from './icons.js?v=8e080c26';
+import { STOPS, RULES, CARDS, SIDES, cardVoice, sideOf, twinOf, stopKind, bandStyle, MISTS_POS, diceFor } from './data.js?v=ec3e313d';
+import { stopArt } from './art.js?v=ec3e313d';
+import { howPic } from './howto.js?v=ec3e313d';
+import { icon, esc, lumen } from './icons.js?v=ec3e313d';
 
 const DECK_STOP = { favor: { above: 3, below: 20 }, fate: { above: 13, below: 25 } };
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const num = (n) => Number(n).toLocaleString('en-US');
 
-// One side of a trade in words: "Spring Waygate, Grand Market and 50 Lumens", or "nothing".
+// One side of a trade in words: "Spring Waygate, Night Market and 50 Lumens", or "nothing".
 export function tradeList(x) {
   const parts = [...(x.stops || []).map(id => STOPS[id].name), x.cash ? `${num(x.cash)} Lumens` : '', x.lanterns ? `${x.lanterns} Lantern${x.lanterns > 1 ? 's' : ''}` : ''].filter(Boolean);
   return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0] || 'nothing';

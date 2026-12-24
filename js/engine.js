@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText, diceFor } from './data.js?v=8e080c26';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText, diceFor } from './data.js?v=ec3e313d';
 export { roundsFor };
 
 let NOW = 0;
@@ -358,13 +358,13 @@ function land(state, p, depth = 0) {
       const free = OWNABLE.filter(id => !state.owned[id]);
       if (free.length) {
         const id = free[rint(state, free.length)];
-        say(state, `${p.name} rings the bell at Grand Market.`, 'info', p.id);
+        say(state, `${p.name} rings the bell at Night Market.`, 'info', p.id);
         fx(state, { k: 'land', p: p.id, stop: s.id, kind: 'exchange' });
         return startAuction(state, id, 'exchange');
       }
       fx(state, { k: 'land', p: p.id, stop: s.id, kind: 'exchange-empty' });
       gain(state, p, RULES.exchangeBonus, 'exchange');
-      say(state, `Nothing left to sell at Grand Market. ${p.name} collects ${RULES.exchangeBonus}.`, 'good', p.id);
+      say(state, `Nothing left to sell at Night Market. ${p.name} collects ${RULES.exchangeBonus}.`, 'good', p.id);
       break;
     }
     case 'mists':

@@ -3,10 +3,10 @@
 // At the right-hand end the strip makes its half twist: a token riding the top goes off the edge and
 // comes back in on the left along the underside, and the other way round.
 // An SVG holds the two skies and the strip, so it stays sharp at any size. Tiles and tokens are DOM.
-import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=8e080c26';
-import { rentFor } from './engine.js?v=8e080c26';
-import { icon, lumen, esc } from './icons.js?v=8e080c26';
-import { stopArt } from './art.js?v=8e080c26';
+import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=ec3e313d';
+import { rentFor } from './engine.js?v=ec3e313d';
+import { icon, lumen, esc } from './icons.js?v=ec3e313d';
+import { stopArt } from './art.js?v=ec3e313d';
 
 export const W = 1920, H = 1080;
 const X0 = 34, PITCH = 98, TILE_W = 92;       // eighteen columns, one per pair of twins
@@ -23,14 +23,12 @@ export function cellOf(i) {
 }
 export const stopPoint = (i) => { const c = cellOf(i); return { x: c.cx, y: c.cy }; };
 
-// One strand of the twist: an S from one face of the strip to the other, running off the right-hand edge.
-const TW0 = TWIST_X + 4, TW1 = W + 4;
-function strand(down, n = 26) {
-  const y0 = ROAD_Y + (down ? -LANE / 2 : LANE / 2), y1 = ROAD_Y + (down ? LANE / 2 : -LANE / 2), d = (TW1 - TW0) * 0.5, pts = [];
-  for (let i = 0; i <= n; i++) {
-    const t = i / n, u = 1 - t;
-    pts.push({ x: u * u * u * TW0 + 3 * u * u * t * (TW0 + d) + 3 * u * t * t * (TW1 - d) + t * t * t * TW1, y: u * u * u * y0 + 3 * u * u * t * y0 + 3 * u * t * t * y1 + t * t * t * y1, t });
-  }
+// One strand of the twist: a face of the strip turning over, from its own lane across to the other one. The
+// crossing is finished just inside the right-hand edge, so both faces are seen arriving on the far side.
+const TW0 = TWIST_X + 4, TW1 = W - 6;
+function strand(down, n = 28) {
+  const dir = down ? -1 : 1, pts = [];
+  for (let i = 0; i <= n; i++) { const t = i / n; pts.push({ x: TW0 + t * (TW1 - TW0), y: ROAD_Y + dir * (LANE / 2) * Math.cos(Math.PI * t), t }); }
   return pts;
 }
 // The road between two neighbouring stops, as points to travel through. Across the twist the list holds a
@@ -47,17 +45,19 @@ export function route(a, b) {
 
 // ---------- the printed board ----------
 const path = (pts) => pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('');
-function ribbon(pts, fill, arrow) {
-  // One face of the strip as a band that narrows where it turns edge-on, with an arrow riding it.
-  const L = [], Rr = [];
-  pts.forEach((p, i) => {
-    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    const nx = -(b.y - a.y) / len, ny = (b.x - a.x) / len, half = (LANE / 2) * (1 - 0.34 * Math.sin(Math.PI * p.t));
-    L.push({ x: p.x + nx * half, y: p.y + ny * half }); Rr.push({ x: p.x - nx * half, y: p.y - ny * half });
-  });
-  const i = Math.round(pts.length * 0.76), a = pts[i - 1], b = pts[i + 1], ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
-  return `<path d="${path(L) + path(Rr.slice().reverse()).replace('M', 'L')}z" fill="${fill}"/><path d="${path(L)}" fill="none" stroke="${INK}" stroke-width="3"/><path d="${path(Rr)}" fill="none" stroke="${INK}" stroke-width="3"/>
-    <path transform="translate(${pts[i].x.toFixed(1)} ${pts[i].y.toFixed(1)}) rotate(${ang.toFixed(1)})" d="M-5 -9l8 9l-8 9" fill="none" stroke="${arrow}" stroke-opacity=".7" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+// The twist is the strip turning over about its fold. Each face narrows to nothing where the strip is edge-on
+// and opens again on the other side of the fold, so the two faces change places without overlapping.
+// `edge` is the outer edge of a face, `strand` (above) the middle of it, where a token rides.
+function edge(down, n = 28) {
+  const dir = down ? -1 : 1, pts = [{ x: TW0 - 3, y: ROAD_Y + dir * LANE }];
+  for (let i = 0; i <= n; i++) { const t = i / n; pts.push({ x: TW0 + t * (TW1 - TW0), y: ROAD_Y + dir * LANE * Math.cos(Math.PI * t) }); }
+  pts.push({ x: W + 8, y: ROAD_Y - dir * LANE });
+  return pts;
+}
+function face(down, fill, arrow) {
+  // The arrow sits where the face has opened out again, level with the arrows of the lane it has become.
+  return `<path d="${path(edge(down))}L${W + 8} ${ROAD_Y}L${TW0 - 3} ${ROAD_Y}z" fill="${fill}"/>
+    <path d="M${W - 23} ${ROAD_Y + (down ? 1 : -1) * LANE / 2 - 9}l8 9l-8 9" fill="none" stroke="${arrow}" stroke-opacity=".55" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
 function boardSvg() {
   const top = ROAD_Y - LANE, bot = ROAD_Y + LANE;
@@ -71,8 +71,9 @@ function boardSvg() {
   s += `<rect x="-4" y="${top}" width="${TW0 + 4}" height="${LANE}" fill="${ROAD_DAY}"/><rect x="-4" y="${ROAD_Y}" width="${TW0 + 4}" height="${LANE}" fill="${ROAD_NIGHT}"/>`;
   s += `<path d="M-4 ${top}H${TW0}M-4 ${bot}H${TW0}M-4 ${ROAD_Y}H${TW0}" stroke="${INK}" stroke-width="3" fill="none"/>`;
   // The twist: each face keeps its colour as the strip turns over, so the eye can follow the top going
-  // under and the underside coming up. The day face passes in front.
-  s += ribbon(strand(false), ROAD_NIGHT, '#dfe3ff') + ribbon(strand(true), ROAD_DAY, INK);
+  // under and the underside coming up. They reach the edge having changed places.
+  s += face(false, ROAD_NIGHT, '#dfe3ff') + face(true, ROAD_DAY, INK);
+  s += `<path d="${path(edge(false))}" fill="none" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="${path(edge(true))}" fill="none" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M${TW0 - 3} ${ROAD_Y}H${W + 8}" stroke="${INK}" stroke-width="3" fill="none"/>`;
   // One cell per stop on each face, with an arrow at every join: the same direction on both.
   for (let k = 0; k <= HALF_N; k++) {
     const x = X0 + k * PITCH - 3;
