@@ -1,14 +1,14 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER } from './data.js?v=ea28a7cc';
-import * as E from './engine.js?v=ea28a7cc';
-import { fxTime } from './host.js?v=ea28a7cc';
-import { icon, money, esc, die, lumen } from './icons.js?v=ea28a7cc';
-import { stopArt } from './art.js?v=ea28a7cc';
-import { howStrip } from './howto.js?v=ea28a7cc';
-import { eventCard, cardHtml, tradeList } from './cards.js?v=ea28a7cc';
-import { storyHtml, wireStory } from './story.js?v=ea28a7cc';
-import { resultFile } from './share.js?v=ea28a7cc';
+import { STOPS, RULES, REALMS, REALM_STOPS, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER } from './data.js?v=dbc61435';
+import * as E from './engine.js?v=dbc61435';
+import { fxTime } from './host.js?v=dbc61435';
+import { icon, money, esc, die, lumen } from './icons.js?v=dbc61435';
+import { stopArt } from './art.js?v=dbc61435';
+import { howStrip } from './howto.js?v=dbc61435';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=dbc61435';
+import { storyHtml, wireStory } from './story.js?v=dbc61435';
+import { resultFile } from './share.js?v=dbc61435';
 
 // Small choices a player makes for their own phone, kept on the phone.
 const ONE_SHOT = ['roll', 'buy', 'decline', 'endTurn', 'bid', 'pass', 'start', 'again', 'join', 'gate', 'stay', 'bail', 'lantern', 'trade', 'tradeAccept', 'tradeDecline', 'raise', 'bankrupt', 'claim', 'leave'];

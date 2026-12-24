@@ -3,7 +3,7 @@
 // in four or five inks. All original. Landmarks are lists of shapes on a 120 x 64 field with the ground at
 // the bottom; a shape may carry holes (windows, doors) as extra outlines inside it. The scene around them is
 // 120 x 80, so every landmark gets sixteen units of sky above it.
-import { STOPS, REALMS } from './data.js?v=ea28a7cc';
+import { STOPS, REALMS } from './data.js?v=dbc61435';
 
 const R = (x, y, w, h) => `M${x} ${y}h${w}v${h}h${-w}z`;
 const RR = (x, y, w, h, r) => `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}z`;
@@ -49,9 +49,28 @@ const ART = {
   12: [D(32, 56, 18) + A(27, 44, 10, 12), D(62, 56, 12), R(10, 56, 68, 8), R(31, 32, 2.2, 7), R(61, 39, 2, 6), 'M92 64c-2.4-14-.4-24 3.6-34h3.2c-3.2 10-5.2 20-3.2 34z', 'M97 30c-10-9-19-7-25-.6 8.6-2 17-.6 25 2.6z', 'M97 30c10-9 18-7 23-.6-8-2-15.4-.6-23 2.6z', 'M97 30c-4.4-11-13-13-19.6-11 8.6 2.4 15 6.6 19.6 13z', 'M97 30c4.4-11 12-13 18-11-7.6 2.4-13.6 6.6-18 13z', R(0, 61, 120, 3)],
   13: FATE,
   14: gate(),
-  15: ['M0 64V26l12-7 10 4 9 13 14 2 7 13 16 4 12 9z', R(3, 8, 9, 14), T(1, 8, 13, 7), 'M26 34q7 7 14 0z', 'M30 31l4.4-5 4.4 5-4.4 3z', 'M66 14q6.5-6.5 11 0 4.5-6.5 11 0-5.5-2-11 3.4-5.5-5.4-11-3.4z', 'M92 32q4.5-4.5 7.6 0 3.2-4.5 7.6 0-3.8-1.4-7.6 2.4-3.8-3.8-7.6-2.4z', 'M50 28q3.6-3.6 6 0 2.6-3.6 6 0-3-1.1-6 1.9-3-3-6-1.9z'],
-  16: [T(16, 24, 88, 20) + C(60, 16, 4), R(20, 24, 80, 4), ...[24, 37, 50, 65, 78, 91].map(x => R(x, 28, 5, 26)), R(20, 54, 80, 4), R(14, 59, 92, 5)],
-  17: ['M40 42V9l10 9L60 0l10 18 10-9v33z' + 'M61 10l-11 17h9l-4 12 15-19h-9z', R(34, 42, 52, 7), R(28, 49, 64, 7), R(20, 56, 80, 8), R(28, 31, 10, 11), R(82, 31, 10, 11)],
+  // Crooked shop windows on either side of a narrow lane.
+  15: [
+    'M0 64V3L25 7 34 18 30 19 36 64Z' + A(5, 29, 9, 19) + A(17, 29, 9, 19) + R(8, 12, 5, 8) + R(17, 13, 5, 8),
+    'M36 54L34 24 42 13 51 25 49 54Z' + R(40, 25, 5, 7) + A(40, 38, 6, 12),
+    'M75 54L70 23 79 16 86 22 82 54Z' + R(76, 27, 4, 6) + R(76, 38, 4, 9),
+    'M85 64L91 14 87 13 108 -4 120 2V64Z' + R(97, 13, 5, 8) + R(107, 11, 5, 8) + A(94, 30, 9, 18) + A(106, 30, 9, 18),
+  ],
+  // Gabled cottages, a chimney and the tall village inn.
+  16: [
+    'M5 55V39L19 20 33 39V55Z' + R(11, 40, 5, 8) + R(22, 40, 5, 8),
+    'M35 56V29L55 1 74 29V56Z' + A(50, 36, 10, 20) + C(55, 21, 3.5) + R(40, 32, 5, 9) + R(64, 32, 5, 9),
+    R(67, 6, 6, 12), 'M77 54V35L94 16 111 35V54Z' + R(84, 35, 6, 10) + R(96, 35, 6, 10),
+  ],
+  // A cluster of spires and a vaulted hall above the lake.
+  17: [
+    'M11 50L20 43H94L115 54H5Z',
+    'M17 43V29H15L23 9 31 29H29V43Z' + R(21, 30, 4, 8),
+    'M30 43V14H27L39 -13 51 14H48V43Z' + A(35, 18, 4, 10) + A(41, 18, 4, 10) + R(37, 33, 4, 7),
+    'M49 43V29L57 18H76L83 29V43Z' + [54, 61, 68, 75].map(x => A(x, 30, 4, 10)).join(''),
+    'M59 18V8H57L65 -10 73 8H71V18Z' + R(63, 9, 4, 6),
+    'M84 43V24H82L91 4 100 24H98V43Z' + R(89, 27, 4, 9),
+  ],
   // ---- the Below ----
   18: [R(12, 58, 96, 6), R(18, 53, 84, 5), R(25, 28, 6.4, 25), R(39.4, 28, 6.4, 25), R(53.8, 28, 6.4, 25), R(68.2, 28, 6.4, 25), R(82.6, 28, 6.4, 25), R(19, 22, 82, 6), T(16, 22, 88, 17) + C(60, 15.5, 3.6)],
   19: ['M31 64L50 9h19l19 55h-9L64 16h-9L40 64z', R(45, 3, 29, 6), R(57, 17, 5, 23), 'M52 40h16l-8 18z', R(5, 50, 28, 5), R(87, 50, 28, 5), R(14, 55, 5, 9), R(101, 55, 5, 9)],
@@ -82,7 +101,7 @@ const INK = {
   fen: { sky: '#CCD5AC', band: '#9BAA80', sun: '#FFDA88', far: '#768865', rim: '#98A465', body: REALMS.fen.shadow, win: REALMS.fen.accent, floor: '#46563B', spark: REALMS.fen.accent },
   wood: { sky: REALMS.wood.color, band: REALMS.wood.panel, sun: '#FFFFFF', far: '#86A0B8', rim: '#7890A2', body: REALMS.wood.shadow, win: '#FFE3A6', floor: '#F7FAFF', spark: REALMS.wood.accent },
   glass: { sky: '#FFD790', band: '#FFDFA1', sun: '#FFF3CB', far: REALMS.glass.color, rim: '#E08532', body: REALMS.glass.shadow, win: REALMS.glass.accent, floor: '#C46926', spark: REALMS.glass.accent },
-  sky: { sky: '#6197E7', band: '#C5DFFF', sun: '#FFFFFF', far: '#427CC3', rim: '#FFF5D9', body: REALMS.sky.shadow, win: REALMS.sky.accent, floor: '#ECF5FF', spark: REALMS.sky.accent },
+  sky: { sky: REALMS.sky.color, band: '#5777BE', sun: '#FFF0BC', far: '#354E88', rim: '#B4C7F5', body: REALMS.sky.shadow, win: REALMS.sky.accent, floor: '#263A72', spark: REALMS.sky.accent },
   forge: { sky: REALMS.forge.shadow, band: '#76281D', sun: REALMS.forge.accent, far: REALMS.forge.color, rim: '#FFBB78', body: '#361617', win: '#FFBB60', floor: '#241217', spark: REALMS.forge.accent },
   tide: { sky: REALMS.tide.shadow, band: REALMS.tide.color, sun: REALMS.tide.accent, far: '#126479', rim: '#B2FFFF', body: '#10ADBC', win: REALMS.tide.accent, floor: '#02191D', spark: REALMS.tide.accent },
   neon: { sky: REALMS.neon.shadow, band: REALMS.neon.color, sun: REALMS.neon.accent, far: '#65417F', rim: '#C4ACE4', body: '#332247', win: REALMS.neon.accent, floor: REALMS.neon.shadow, spark: '#EB596A' },
@@ -112,7 +131,7 @@ const METALS = {
 };
 export const inkOf = (id) => METALS[id] || INK[SPECIAL[id] || STOPS[id].realm] || INK.start;
 // Landmarks whose gaps are sky, not windows: they are drawn without a lit backing.
-const OPEN = new Set([1, 3, 6, 7, 9, 11, 13, 15, 16, 20, 25, 27, 34, 35]);
+const OPEN = new Set([1, 3, 6, 7, 9, 11, 13, 20, 25, 27, 34, 35]);
 
 // ---------- scenery ----------
 const rng = (seed) => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -151,8 +170,21 @@ function scenery(id, k) {
       back += sun(22 + r() * 30, 20, 12) + P(roll(54, 12, r, 2), k.far) + P(roll(70, 8, r, 2), k.floor) + P(ripples(r, 70, 3), k.far);
       break;
     case 'sky':
-      back += P(R(0, 48, 120, 32), k.band) + sun(86 + r() * 22, 14, 8, false) + P(cloud(6 + r() * 20, 14 + r() * 6, 30) + cloud(60 + r() * 24, 30 + r() * 6, 26), k.band) + P(crag(66, 16, r, 5), k.far) + P(cloud(-6, 76, 50) + cloud(40, 78, 46) + cloud(84, 76, 44), k.floor);
-      if (id === 17) back += P('M34 0L12 27H24L9 51L36 21H23L43 0ZM92 0L79 26H92L80 47L106 19H94L104 0Z', k.sun);
+      back += P(R(0, 36, 120, 44), k.band) + P(twinkles(r, 9, 2, 29), k.sun);
+      if (id === 15) {
+        back += P('M24 64V30L51 34L57 46L69 31L97 36V64Z', k.far)
+          + P('M23 80L55 61H68L99 80Z', k.rim) + P(R(49, 70, 14, 2) + R(67, 75, 12, 2), k.band);
+        front = P('M21 16Q57 44 99 15', 'none', ' stroke="' + k.body + '" stroke-width="1.6"')
+          + P(C(37, 26, 2) + C(52, 30, 2) + C(67, 30, 2) + C(82, 26, 2), k.spark)
+          + P(R(76, 40, 18, 2) + R(79, 42, 2, 5) + C(80, 52, 7), k.body) + P(S(80, 52, 5, 2, 4), k.spark);
+      } else if (id === 16) {
+        back += P(treeline(56, r), k.far) + P(roll(64, 6, r), k.rim) + P(R(0, 68, 120, 12), '#F5F8FF');
+        front = P('M0 57L19 32 36 55 19 41Z M29 49L55 11 80 49 55 22Z M74 53L94 27 116 53 94 36Z', '#F5F8FF')
+          + P(specks(r, 32, 0, 68, 1), '#FFFFFF') + P('M66 20Q80 15 74 11T83 2Q72 9 78 12T66 20Z', k.rim);
+      } else {
+        back += sun(91, 22, 14) + P(crag(60, 12, r, 9), k.far) + P(R(0, 68, 120, 12), k.floor);
+        front = P(ripples(r, 71, 5), k.band) + P(R(32, 72, 12, 1.5) + R(53, 71, 22, 1.5) + R(58, 75, 13, 1.5) + R(87, 73, 9, 1.5), k.win);
+      }
       break;
     case 'forge':
       back += P(C(60, 86, 46), k.band) + P(C(60, 88, 34), k.far) + P(spikes(r, 9, 16), k.far) + P(crag(70, 10, r, 7), k.far) + P(R(0, 74, 120, 6), k.floor) + P(RR(8 + r() * 20, 76.4, 34, 1.6, 0.8) + RR(66 + r() * 16, 77.6, 30, 1.4, 0.7), k.sun);
