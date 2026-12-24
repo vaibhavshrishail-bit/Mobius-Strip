@@ -1,15 +1,15 @@
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor } from './data.js?v=c29ea22a';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext } from './engine.js?v=c29ea22a';
-import { Board, W, H, miniBoard } from './board.js?v=c29ea22a';
-import { fxTime } from './host.js?v=c29ea22a';
-import { eventCard, cardHtml } from './cards.js?v=c29ea22a';
-import { howStrip } from './howto.js?v=c29ea22a';
-import { Sound, stingOf } from './sound.js?v=c29ea22a';
-import { storyHtml, wireStory } from './story.js?v=c29ea22a';
-import { icon, money, esc, die, lumen } from './icons.js?v=c29ea22a';
+import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor } from './data.js?v=ea28a7cc';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext } from './engine.js?v=ea28a7cc';
+import { Board, W, H, miniBoard } from './board.js?v=ea28a7cc';
+import { fxTime } from './host.js?v=ea28a7cc';
+import { eventCard, cardHtml } from './cards.js?v=ea28a7cc';
+import { howStrip } from './howto.js?v=ea28a7cc';
+import { Sound, stingOf } from './sound.js?v=ea28a7cc';
+import { storyHtml, wireStory } from './story.js?v=ea28a7cc';
+import { icon, money, esc, die, lumen } from './icons.js?v=ea28a7cc';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -95,6 +95,7 @@ export class TV {
     const a = b.dataset.act; let it = null;
     if (a === 'length') it = { k: 'length', v: b.dataset.v };
     else if (a === 'pace') it = { k: 'pace', v: b.dataset.v };
+    else if (a === 'order') it = { k: 'order', v: b.dataset.v };
     else if (a === 'speed') it = { k: 'speed', v: b.dataset.v };
     else if (a === 'pause') it = { k: 'pause', on: !this.state.paused };
     else if (a === 'addRival') it = { k: 'addRival' };
@@ -257,6 +258,8 @@ export class TV {
       case 'debt': this.renderNow(); this.beep('bad'); return wait(t);
       case 'trade': this.board.update(s); this.renderHouses(); this.renderNow(); this.beep('claim'); return wait(t);
       case 'notrade': if (t) this.beep('bid'); return wait(t);
+      // A whole realm: every one of its stops lights up and rings, so the table sees which tolls have just doubled.
+      case 'realm': { const ids = REALM_STOPS[f.realm] || []; this.board.update(s); this.board.crown(ids); this.renderHouses(); this.beep('home'); this.beep('build', 0.35); await wait(t); this.board.crown([]); return; }
       case 'lastcall': case 'playon': this.renderDesk(); this.beep(f.k === 'lastcall' ? 'bell' : 'favor'); return wait(t);
       default: this.renderNow(); return t ? wait(t) : undefined;
     }
@@ -406,7 +409,8 @@ export class TV {
 
   renderLobby() {
     const s = this.state, url = this.opts.local ? null : this.opts.joinUrl(s.code), L = RULES.lengths;
-    const seats = s.players.map(p => `<div class="seat"><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 24)}</span><b>${esc(p.name)}</b>${p.bot ? `<small>rival</small><button class="x" data-act="removeRival" data-id="${esc(p.id)}" title="Remove">×</button>` : (p.id === s.captain ? '<small>captain</small>' : '')}</div>`).join('');
+    const seated = s.order === 'seated';
+    const seats = s.players.map((p, i) => `<div class="seat">${seated ? `<i class="nth">${i + 1}</i>` : ''}<span class="tok" style="--pc:${p.color}">${icon(p.sigil, 24)}</span><b>${esc(p.name)}</b>${p.bot ? `<small>rival</small><button class="x" data-act="removeRival" data-id="${esc(p.id)}" title="Remove">×</button>` : (p.id === s.captain ? '<small>captain</small>' : '')}</div>`).join('');
     const how = this.opts.local ? 'Add each house on the panel beside the board.'
       : url ? 'Scan with your phone camera to take a seat.'
       : 'Open this page on your phone, choose Join a table, and enter the code.';
@@ -422,6 +426,7 @@ export class TV {
           ${Object.entries(L).map(([k, v]) => `<button class="opt ${s.length === k ? 'on' : ''}" data-act="length" data-v="${k}"><b>${v.label}</b><small>${esc(lengthBlurb(k, s.players.length, s.speed))}</small></button>`).join('')}
           <div class="pace"><span>Turn timer</span>${Object.entries(RULES.paces).map(([k, v]) => `<button class="seg ${(s.pace || 'steady') === k ? 'on' : ''}" data-act="pace" data-v="${k}">${v.label}</button>`).join('')}</div>
           <div class="pace"><span>Speed</span>${Object.entries(RULES.speeds).map(([k, v]) => `<button class="seg ${(s.speed || 'slow') === k ? 'on' : ''}" data-act="speed" data-v="${k}">${v.label}</button>`).join('')}</div>
+          <div class="pace"><span>Turn order</span><button class="seg ${seated ? '' : 'on'}" data-act="order" data-v="shuffled">Shuffled</button><button class="seg ${seated ? 'on' : ''}" data-act="order" data-v="seated">As seated</button></div>
           <button class="btn primary big" data-act="start" ${s.players.length < RULES.minPlayers ? 'disabled' : ''}>Start the game</button>
           <small class="${s.players.length < RULES.minPlayers ? 'need' : ''}">${s.players.length < RULES.minPlayers ? `Seat at least three houses to begin: ${RULES.minPlayers - s.players.length} more to go. Rival houses count.` : this.opts.local ? '' : 'The first phone to join is table captain and can also start the game.'}</small>
         </div>

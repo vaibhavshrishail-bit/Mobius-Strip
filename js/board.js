@@ -3,10 +3,10 @@
 // At the right-hand end the strip makes its half twist: a token riding the top goes off the edge and
 // comes back in on the left along the underside, and the other way round.
 // An SVG holds the two skies and the strip, so it stays sharp at any size. Tiles and tokens are DOM.
-import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=c29ea22a';
-import { rentFor } from './engine.js?v=c29ea22a';
-import { icon, lumen, esc } from './icons.js?v=c29ea22a';
-import { stopArt } from './art.js?v=c29ea22a';
+import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=ea28a7cc';
+import { rentFor } from './engine.js?v=ea28a7cc';
+import { icon, lumen, esc } from './icons.js?v=ea28a7cc';
+import { stopArt } from './art.js?v=ea28a7cc';
 
 export const W = 1920, H = 1080;
 const X0 = 34, PITCH = 98, TILE_W = 92;       // eighteen columns, one per pair of twins
@@ -238,4 +238,6 @@ export class Board {
   lot(stop) { this.stopEls.forEach((el, i) => el.classList.toggle('lot', i === stop)); }
   // While a move is being played out, every stop but the one in play (and its twin, and a lot at auction) steps back.
   spot(on) { this.root.classList.toggle('dimmed', !!on); }
+  // A whole realm has just been completed: its stops stand out together and ring once.
+  crown(ids) { this.stopEls.forEach((el, i) => { const on = ids.includes(i); el.classList.toggle('crowned', on); if (on) this.pulse(i, 'claim'); }); this.root.classList.toggle('crowning', ids.length > 0); }
 }

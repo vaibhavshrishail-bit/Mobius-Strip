@@ -2,10 +2,10 @@
 // phones show the ones that concern their own house. Each card is the poster of the stop involved, a
 // label, a title and one or two plain lines. Everything a card says comes from the event itself, so a
 // card played back a few seconds late still tells the truth about that moment.
-import { STOPS, RULES, CARDS, SIDES, cardVoice, sideOf, twinOf, stopKind, bandStyle, MISTS_POS, diceFor } from './data.js?v=c29ea22a';
-import { stopArt } from './art.js?v=c29ea22a';
-import { howPic } from './howto.js?v=c29ea22a';
-import { icon, esc, lumen } from './icons.js?v=c29ea22a';
+import { STOPS, RULES, CARDS, SIDES, REALMS, REALM_STOPS, cardVoice, sideOf, twinOf, stopKind, bandStyle, MISTS_POS, diceFor } from './data.js?v=ea28a7cc';
+import { stopArt } from './art.js?v=ea28a7cc';
+import { howPic } from './howto.js?v=ea28a7cc';
+import { icon, esc, lumen } from './icons.js?v=ea28a7cc';
 
 const DECK_STOP = { favor: { above: 3, below: 20 }, fate: { above: 13, below: 25 } };
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -72,6 +72,7 @@ export function eventCard(state, f, ctx = {}) {
       if (f.why === 'broken') return { tone: 'bad', label: 'No deal', title: 'The trade fell through', line: `${A.name}'s offer to ${B.name} no longer works.`, detail: f.note || '', stop: 18, who: A, to: B, both: true };
       return { tone: 'bad', label: 'No deal', title: `${B.name} says no`, line: `${B.name} turns down ${A.name}'s offer. Nothing changes hands.`, stop: 18, who: B, long: B.name.length > 12 };
     }
+    case 'realm': { const r = REALMS[f.realm], ids = REALM_STOPS[f.realm]; return { tone: 'good', label: 'Whole realm', title: r.name, line: `${p.name} now holds ${ids.length === 2 ? 'both stops' : `all ${ids.length} stops`}. Tolls here are doubled.`, detail: 'Lodges can be built here now.', stop: ids[ids.length - 1], who: p, stamp: p }; }
     case 'lastcall': return { tone: 'bad', label: 'Final round', title: 'The last round is called', line: 'Every house still to play this round takes its turn. Then the richest house wins.', detail: 'Stops and buildings count as well as Lumens.', pic: 'win' };
     case 'playon': return { tone: 'good', label: 'Play on', title: 'The last round is called off', line: f.to ? `The game runs to round ${num(f.to)} again.` : 'The game has no round limit again.', pic: 'move' };
     default: return null;

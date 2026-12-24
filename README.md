@@ -18,6 +18,10 @@ roll, claim, bid, build, mortgage and trade.
 - The big screen shows who plays next, and the next player's phone gets a heads-up on whatever tab it is on
 - Need to stop early? The captain can call the last round from a phone or from the Menu: every house finishes the round being played, then the game ends with the usual chart and awards. It can be called off again
 - The stop a house is heading for lights up the moment the dice settle
+- Completing a realm is a moment of its own: a card, a sound, and the realm's stops lit together while the rest of the board steps back
+- At the start of your turn your phone shows what reached you since your last one: money in, money out, and anything big
+- Share the result: the ending screen on each phone makes a picture of the standings and the story of the game for the group chat
+- Large text on any phone that wants it, and a turn order that can follow the order houses sat down
 - Set for reading across a room: nothing on the board is smaller than 18px, and the Aa switch enlarges the cards and panels as well
 - Slow, Normal and Fast playback (a new table starts at Slow), and a pause any player can use
 - Nothing happens to a house silently: trade offers and their answers, the opening hand and the final round pop up on the phones involved, and a bar on every tab says when the table is waiting on you
@@ -34,6 +38,18 @@ roll, claim, bid, build, mortgage and trade.
 - Sprint and Standard games end after a set number of rounds, which shrinks as the table grows. A Saga has no round limit and ends the moment any house is ruined
 - Every house starts with 1,500 Lumens, and the opening screen shows exactly what each house has
 - A Sprint is the short game: three dice every turn and about a third as many rolls as a Standard game
+
+## If phones cannot join
+
+The phones reach the big screen through a small relay (a Supabase project on its free plan). Supabase pauses a
+free project after about a week with little database activity. A scheduled job in this repository
+(`.github/workflows/keep-awake.yml`) reads from it four times a day to prevent that.
+
+If the lobby still says the live link is not answering:
+
+1. Check that the screen showing the board is online.
+2. Open the Supabase dashboard, pick the project, and press **Resume project** if it is paused. It takes a couple of minutes.
+3. Or choose **Play on one screen** and pass a single device round.
 
 ## How it is built
 

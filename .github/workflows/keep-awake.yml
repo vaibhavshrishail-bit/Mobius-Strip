@@ -1,0 +1,56 @@
+# Keeps the link between the big screen and the phones from falling asleep.
+#
+# The phones reach the big screen through a Supabase project on the free plan. Supabase pauses a free project
+# after about a week with little database activity, and the game itself never touches the database: it only
+# relays messages. So this job reads one row of the public leaderboard a few times, four times a day.
+#
+# The address and the key are read from js/config.js. That key is the publishable one and is public by design.
+# Nothing that is read is printed. If a run fails, the project is probably paused: open the Supabase dashboard
+# and press "Resume project".
+name: Keep the phone link awake
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: keep-awake
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: js/config.js
+          sparse-checkout-cone-mode: false
+
+      - name: Read from the database
+        run: |
+          url=$(sed -n "s/.*supabaseUrl: '\([^']*\)'.*/\1/p" js/config.js)
+          key=$(sed -n "s/.*supabaseKey: '\([^']*\)'.*/\1/p" js/config.js)
+          if [ -z "$url" ] || [ -z "$key" ]; then echo "js/config.js has no Supabase address or key"; exit 1; fi
+          good=0
+          for i in 1 2 3; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 \
+              -H "apikey: $key" -H "Authorization: Bearer $key" \
+              "$url/rest/v1/scores?select=*&limit=1" || true)
+            echo "read $i: HTTP $code"
+            if [ "$code" = "200" ]; then good=$((good + 1)); fi
+            sleep 3
+          done
+          if [ "$good" = "0" ]; then echo "No read succeeded. The project may be paused."; exit 1; fi
+
+      # GitHub switches off scheduled jobs in a repository that has had no activity for 60 days.
+      # Asking for this one to be enabled on every run keeps it switched on.
+      - name: Keep this schedule switched on
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/keep-awake.yml/enable" || echo "Could not re-arm the schedule (not fatal)."

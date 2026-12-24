@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText, diceFor } from './data.js?v=c29ea22a';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText, diceFor } from './data.js?v=ea28a7cc';
 export { roundsFor };
 
 let NOW = 0;
@@ -25,7 +25,7 @@ function shuffle(state, arr) {
 export function createGame(code, seed) {
   if (seed === undefined) seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) | 0;
   return {
-    v: 1, code, phase: 'lobby', length: 'standard', pace: 'steady', maxRounds: 0, round: 0, captain: null,
+    v: 1, code, phase: 'lobby', length: 'standard', pace: 'steady', order: 'shuffled', maxRounds: 0, round: 0, captain: null,
     players: [], owned: {}, turn: null, auction: null, trades: [], debts: [],
     decks: { fate: [], favor: [] }, log: [], fx: [], seq: 0, tradeSeq: 0,
     acks: {}, seed, bank: 0, standings: null, endWhy: null, awards: null, due: 0, speed: 'slow', paused: false, pausedAt: 0, story: null,
@@ -198,16 +198,45 @@ function noteRealm(state, pid) {
   if (realm) st.realm = { r: state.round, p: pid, realm };
 }
 
+// ---------- since your last turn ----------
+// At a table of eight a house waits a long time between turns. Each house keeps a short account of what
+// reached it while it was someone else's turn: money in, money out, and a few lines for anything bigger.
+// When its turn comes round the account becomes its recap (shown on its phone) and a new one starts.
+const awayFrom = (state, p) => !!p && !p.out && !(state.turn && state.turn.p === p.id);
+function tally(state, p, key, amt, toll) {
+  if (!awayFrom(state, p) || !(amt > 0)) return;
+  const a = p.since || (p.since = { in: 0, out: 0, tolls: 0, notes: [] });
+  a[key] += amt; if (toll) a.tolls++;
+}
+function memo(state, p, text) {
+  if (!awayFrom(state, p)) return;
+  const a = p.since || (p.since = { in: 0, out: 0, tolls: 0, notes: [] });
+  a.notes.push(text); if (a.notes.length > 4) a.notes.shift();
+}
+// A house that has just taken these stops may now hold a whole realm. That is the biggest swing in the game
+// (its tolls double and building opens), so the table is told as an event of its own.
+function crown(state, pid, ids) {
+  const p = getP(state, pid); if (!p) return;
+  for (const key of [...new Set(ids.map(id => STOPS[id].realm).filter(Boolean))]) {
+    if (!ownsRealm(state, pid, key)) continue;
+    say(state, `${p.name} now holds all of ${REALMS[key].name}. Tolls there are doubled.`, 'good', pid);
+    fx(state, { k: 'realm', p: pid, realm: key });
+    for (const q of state.players) if (q.id !== pid) memo(state, q, `${p.name} completed ${REALMS[key].name}`);
+  }
+}
+
 // ---------- money ----------
 function gain(state, p, amt, why, more) {
   if (amt <= 0) return;
   p.cash += amt; state.bank -= amt;
+  tally(state, p, 'in', amt);
   fx(state, { k: 'cash', p: p.id, amt, why, ...more });
 }
 function transfer(state, p, to, amt, why) {
   p.cash -= amt;
   const q = to === 'bank' ? null : getP(state, to);
   if (q && !q.out) q.cash += amt; else state.bank += amt;
+  tally(state, p, 'out', amt); if (q && !q.out) tally(state, q, 'in', amt, why === 'toll');
   fx(state, { k: 'pay', from: p.id, to: q && !q.out ? q.id : 'bank', amt, why });
 }
 function charge(state, p, to, amt, why) {
@@ -266,6 +295,8 @@ function toMists(state, p, why = 'card') {
 
 // ---------- turn flow ----------
 function newTurn(state, pid) {
+  const up = getP(state, pid);
+  if (up) { const a = up.since; up.recap = a && (a.in || a.out || a.notes.length) ? a : null; up.since = null; }
   state.turn = { p: pid, stage: 'roll', dice: null, doubles: 0, again: false, rolls: 0, offer: null };
   fx(state, { k: 'turn', p: pid, r: state.round, last: !!state.maxRounds && state.round === state.maxRounds });
 }
@@ -486,6 +517,8 @@ function finishAuction(state) {
     noteRealm(state, p.id);
     say(state, `${p.name} wins ${s.name} at auction for ${a.bid}.`, 'good', p.id);
     fx(state, { k: 'sold', p: p.id, stop: s.id, amt: a.bid });
+    memo(state, p, `You won ${s.name} at auction for ${a.bid}`);
+    crown(state, p.id, [s.id]);
   } else {
     say(state, `No sale. ${s.name} stays unclaimed.`, 'info');
     fx(state, { k: 'nosale', stop: s.id });
@@ -533,6 +566,8 @@ function doTrade(state, tr) {
   noteRealm(state, A.id); noteRealm(state, B.id);
   // What changed hands travels with the event, so every screen can say it: give is what A handed over, want what A received.
   fx(state, { k: 'trade', a: A.id, b: B.id, give: tr.give, want: tr.want });
+  memo(state, A, `You traded with ${B.name}`); memo(state, B, `You traded with ${A.name}`);
+  crown(state, A.id, tr.want.stops); crown(state, B.id, tr.give.stops);
 }
 
 // ---------- bankruptcy and fundraising ----------
@@ -568,7 +603,7 @@ function doBankrupt(state, p) {
   for (const d of state.debts.filter(x => x.from === p.id)) {
     const pay = Math.min(p.cash, d.amt); if (pay <= 0) continue;
     const q = d.to === 'bank' ? null : getP(state, d.to);
-    p.cash -= pay; if (q && !q.out) q.cash += pay; else state.bank += pay;
+    p.cash -= pay; if (q && !q.out) { q.cash += pay; tally(state, q, 'in', pay); } else state.bank += pay;
     fx(state, { k: 'pay', from: p.id, to: q && !q.out ? q.id : 'bank', amt: pay, why: 'ruin' });
   }
   state.bank += p.cash; p.cash = 0; p.inMists = false; p.mistTurns = 0; p.falls = (p.falls || 0) + 1;
@@ -576,6 +611,7 @@ function doBankrupt(state, p) {
   state.trades = state.trades.filter(t => t.from !== p.id && t.to !== p.id);
   if (state.story) state.story.ruins.push({ r: state.round, p: p.id });
   fx(state, { k: 'bankrupt', p: p.id, saga: state.length === 'saga' });
+  for (const q of state.players) if (q.id !== p.id) memo(state, q, `${p.name} was ruined`);
   if (state.length === 'saga') {
     say(state, `${p.name} is ruined, and the Saga ends with it.`, 'warn', p.id);
     return endGame(state, 'ruin');
@@ -602,12 +638,13 @@ function seat(state, { id, name, sigil, color, bot }) {
 }
 function startGame(state) {
   if (state.players.length < RULES.minPlayers) return err('Seat at least three houses to begin. Rival houses count.');
-  shuffle(state, state.players);
+  // Turn order is shuffled unless the table asked to play in the order its houses sat down.
+  if (state.order !== 'seated') shuffle(state, state.players);
   const L = RULES.lengths[state.length];
   state.maxRounds = roundsFor(state.length, state.players.length); state.round = 1; state.called = null;
   state.owned = {}; state.debts = []; state.trades = []; state.auction = null; state.bank = 0; state.standings = null; state.endWhy = null; state.awards = null; state.due = 0; state.paused = false; state.pausedAt = 0;
   state.log = []; state.fx = [];
-  for (const p of state.players) Object.assign(p, { cash: L.cash || RULES.startCash, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, outAt: 0, falls: 0, st: { tolls: 0, paid: 0, top: 0, mists: 0, laps: 0, built: 0 } });
+  for (const p of state.players) Object.assign(p, { cash: L.cash || RULES.startCash, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, outAt: 0, falls: 0, since: null, recap: null, st: { tolls: 0, paid: 0, top: 0, mists: 0, laps: 0, built: 0 } });
   state.decks.fate = shuffle(state, CARDS.fate.map((_, i) => i));
   state.decks.favor = shuffle(state, CARDS.favor.map((_, i) => i));
   const dealt = {};
@@ -658,6 +695,7 @@ function lobbyIntent(state, pid, it) {
     }
     case 'length': if (!isCap) return err('Only the table captain can change this.'); if (!RULES.lengths[it.v]) return err('Unknown length.'); state.length = it.v; return ok();
     case 'pace': if (!isCap) return err('Only the table captain can change this.'); if (!RULES.paces[it.v]) return err('Unknown pace.'); state.pace = it.v; return ok();
+    case 'order': if (!isCap) return err('Only the table captain can change this.'); if (!['shuffled', 'seated'].includes(it.v)) return err('Unknown order.'); state.order = it.v; return ok();
     case 'addRival': {
       if (!isCap) return err('Only the table captain can add rivals.');
       const taken = new Set(state.players.map(p => p.name));
@@ -712,6 +750,7 @@ function playIntent(state, pid, it) {
       noteRealm(state, pid);
       say(state, `${p.name} claims ${s.name} for ${s.price}.`, 'good', pid);
       fx(state, { k: 'buy', p: pid, stop: s.id, amt: s.price });
+      crown(state, pid, [s.id]);
       proceed(state); return ok();
     }
     case 'decline':
@@ -821,7 +860,7 @@ function endedIntent(state, pid, it) {
   if (pid !== state.captain && pid !== '#host') return err('Only the table captain can set up a new game.');
   state.phase = 'lobby'; state.turn = null; state.owned = {}; state.round = 0; state.standings = null; state.endWhy = null; state.called = null;
   state.log = []; state.fx = []; state.debts = []; state.trades = []; state.auction = null; state.bank = 0; state.awards = null; state.due = 0; state.paused = false; state.pausedAt = 0; state.story = null;
-  for (const p of state.players) Object.assign(p, { cash: 0, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, outAt: 0, falls: 0, st: null });
+  for (const p of state.players) Object.assign(p, { cash: 0, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, outAt: 0, falls: 0, since: null, recap: null, st: null });
   return ok();
 }
 

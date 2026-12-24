@@ -1,9 +1,9 @@
 // The host screen owns the game. It applies intents from phones, runs rival houses and
 // auction clocks, and sends the latest state back out.
-import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=c29ea22a';
-import { botIntent, stewardIntent } from './bot.js?v=c29ea22a';
-import { store, claudeDb } from './net.js?v=c29ea22a';
-import { moveMs, RULES, speedX } from './data.js?v=c29ea22a';
+import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=ea28a7cc';
+import { botIntent, stewardIntent } from './bot.js?v=ea28a7cc';
+import { store, claudeDb } from './net.js?v=ea28a7cc';
+import { moveMs, RULES, speedX } from './data.js?v=ea28a7cc';
 
 // How long each event plays on the big screen at Normal speed. Rivals wait for these before acting,
 // and phones use them to know when the big screen has caught up.
@@ -29,6 +29,7 @@ export function fxBase(f) {
     case 'notrade': return f.why === 'withdrawn' ? 0 : 2000;
     case 'bankrupt': return 3400;
     case 'lastcall': return 3600;
+    case 'realm': return 3800;
     case 'playon': return 2400;
     default: return 0;
   }

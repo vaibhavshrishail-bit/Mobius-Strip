@@ -1,5 +1,6 @@
 // Hand-drawn glyphs for realms, stops and house sigils. All original, 24x24.
 const LINE = {
+  share: '<path d="M12 15V3.500M7.500 8L12 3.500 16.500 8M5 12v7.500a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V12"/>',
   weirwood: '<path d="M12 21V8m-6 13h12M4 9l8 6 8-6M7 4l5 5 5-5M3 5l1 4 4-1m8 0 4 1 1-4M12 3v4"/>',
   dune: '<path d="M2 17Q13 15 17 6l5 11H2zm15-11-3 11"/><circle cx="6" cy="7" r="3"/>',
   sandal: '<path d="M4 4l10 4-5 2 3 2-6 2zM5 15v3q6 3 15 0v-2l-7-2-4 3m5-3 2 5"/>',
