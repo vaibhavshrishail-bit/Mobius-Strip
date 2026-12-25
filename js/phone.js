@@ -1,16 +1,16 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote } from './data.js?v=82e4a808';
-import * as E from './engine.js?v=82e4a808';
-import { fxTime } from './host.js?v=82e4a808';
-import { icon, money, esc, die, lumen } from './icons.js?v=82e4a808';
-import { stopArt } from './art.js?v=82e4a808';
-import { howStrip } from './howto.js?v=82e4a808';
-import { eventCard, cardHtml, tradeList } from './cards.js?v=82e4a808';
-import { storyHtml, wireStory } from './story.js?v=82e4a808';
-import { resultFile } from './share.js?v=82e4a808';
-import { Sound } from './sound.js?v=82e4a808';
-import { confetti } from './alive.js?v=82e4a808';
+import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote } from './data.js?v=d5d5aac8';
+import * as E from './engine.js?v=d5d5aac8';
+import { fxTime } from './host.js?v=d5d5aac8';
+import { icon, money, esc, die, lumen } from './icons.js?v=d5d5aac8';
+import { stopArt } from './art.js?v=d5d5aac8';
+import { howStrip } from './howto.js?v=d5d5aac8';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=d5d5aac8';
+import { storyHtml, wireStory } from './story.js?v=d5d5aac8';
+import { resultFile } from './share.js?v=d5d5aac8';
+import { Sound } from './sound.js?v=d5d5aac8';
+import { confetti } from './alive.js?v=d5d5aac8';
 
 // When a house's jingle plays, under each setting the table can choose.
 const JWHEN = { every: 'plays when your turn starts', first: 'plays on your turns in the first round', off: 'jingles are off at this table for now' };

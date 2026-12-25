@@ -73,7 +73,7 @@ export const RULES = {
 export const REALMS = {
   fen: {
     name: 'Velen Marshes', side: 'above', glyph: 'reed', build: 40,
-    color: '#44562F', text: '#FFFFFF', panel: '#EBF0DF', shadow: '#392E26', accent: '#FFBD64',
+    color: '#55522B', text: '#FFFFFF', panel: '#EEECD8', shadow: '#392E26', accent: '#FFBD64',
     blurb: 'Amber lanterns glow through the mist over Velen’s marshes.',
   },
   wood: {
@@ -161,7 +161,7 @@ export const STOPS = [
   hold('nadir', 'The Iron Hills', 360, 'Dáin’s smiths hammer iron beneath low, smoke-stained vaults.'),
   gate('Winter Waygate', 'The coldest arch, rimed with frost. The Summer Waygate stands directly above it.'),
   hold('nadir', 'Khazad-dûm', 400, 'A narrow stone bridge crosses a chasm beneath the Misty Mountains.'),
-  { type: 'levy', name: 'Dark Tithe', rate: 0.10, min: 50, note: 'Pay 10% of everything your house is worth to the keepers of the deep road. The richer the house, the more it pays.' },
+  { type: 'levy', name: 'Dark Tithe', rate: 0.14, min: 50, note: 'Pay 14% of everything your house is worth to the keepers of the deep road. The richer the house, the more it pays.' },
   hold('nadir', 'Erebor', 450, 'The Arkenstone lights the King’s Hall under the Lonely Mountain. The Twist leads home.'),
 ].map((s, i) => ({ id: i, ...s }));
 

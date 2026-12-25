@@ -3,7 +3,7 @@
 // in four or five inks. All original. Landmarks are lists of shapes on a 120 x 64 field with the ground at
 // the bottom; a shape may carry holes (windows, doors) as extra outlines inside it. The scene around them is
 // 120 x 80, so every landmark gets sixteen units of sky above it.
-import { STOPS, REALMS } from './data.js?v=82e4a808';
+import { STOPS, REALMS } from './data.js?v=d5d5aac8';
 
 const R = (x, y, w, h) => `M${x} ${y}h${w}v${h}h${-w}z`;
 const RR = (x, y, w, h, r) => `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}z`;
@@ -98,7 +98,8 @@ const ART = {
 // rim and body: the two tones of the landmark (lit edge, then mass). win: what shows through windows and
 // doors. floor: the ground. spark: small accents.
 const INK = {
-  fen: { sky: '#CCD5AC', band: '#9BAA80', sun: '#FFDA88', far: '#768865', rim: '#98A465', body: REALMS.fen.shadow, win: REALMS.fen.accent, floor: '#46563B', spark: REALMS.fen.accent },
+  // The marsh: fog the colour of pond water, a low sun, black standing water with duckweed on it, cattails in peat brown.
+  fen: { sky: '#B9B88C', band: '#D3D1A9', sun: '#F6D98A', far: '#76795A', rim: '#A9A46B', body: REALMS.fen.shadow, win: REALMS.fen.accent, floor: '#27352F', spark: REALMS.fen.accent, weed: '#7F8A45' },
   wood: { sky: REALMS.wood.color, band: REALMS.wood.panel, sun: '#FFFFFF', far: '#86A0B8', rim: '#7890A2', body: REALMS.wood.shadow, win: '#FFE3A6', floor: '#F7FAFF', spark: REALMS.wood.accent },
   glass: { sky: '#FFD790', band: '#FFDFA1', sun: '#FFF3CB', far: REALMS.glass.color, rim: '#E08532', body: REALMS.glass.shadow, win: REALMS.glass.accent, floor: '#C46926', spark: REALMS.glass.accent },
   sky: { sky: REALMS.sky.color, band: '#5777BE', sun: '#FFF0BC', far: '#354E88', rim: '#B4C7F5', body: REALMS.sky.shadow, win: REALMS.sky.accent, floor: '#263A72', spark: REALMS.sky.accent },
@@ -150,6 +151,9 @@ const twinkles = (r, n, y0, y1) => { let d = ''; for (let i = 0; i < n; i++) d +
 const burst = (cx, cy, n) => { let d = ''; for (let i = 0; i < n; i++) { const a = i * 2 * Math.PI / n, b = a + Math.PI / n; d += `M${cx} ${cy}L${f1(cx + Math.cos(a) * 150)} ${f1(cy + Math.sin(a) * 150)}L${f1(cx + Math.cos(b) * 150)} ${f1(cy + Math.sin(b) * 150)}z`; } return d; };
 const ripples = (r, y0, n) => { let d = ''; for (let i = 0; i < n; i++) d += RR(f1(r() * 104), f1(y0 + 2 + i * (78 - y0) / n), f1(8 + r() * 14), 1.1, 0.55); return d; };
 const shafts = (r) => { let d = ''; for (let i = 0; i < 3; i++) { const x = 10 + i * 38 + r() * 12, w = 9 + r() * 8; d += `M${f1(x)} 0h${f1(w)}l${f1(-14)} 80h${f1(-w - 6)}z`; } return d; };
+// Swamp furniture: a drowned trunk with two broken limbs, and lily pads lying flat on the water at the edges of the poster.
+const snag = (x, y, h) => `M${f1(x)} ${y}l1-${f1(h)} 1.6 0 .6 ${f1(h * 0.45)} ${f1(h * 0.3)}-${f1(h * 0.3)} 1.2 1-${f1(h * 0.28)} ${f1(h * 0.34)} .2 ${f1(h * 0.5)}zM${f1(x + 0.6)} ${f1(y - h * 0.62)}l-${f1(h * 0.26)}-${f1(h * 0.2)} .8-1.1 ${f1(h * 0.24)} ${f1(h * 0.14)}z`;
+const pads = (r, n) => { let d = ''; for (let i = 0; i < n; i++) { const left = i % 2 === 0, x = left ? 4 + r() * 26 : 90 + r() * 26, y = 62 + r() * 15, w = 2.6 + r() * 1.8; d += E(f1(x), f1(y), f1(w), f1(w * 0.36)); } return d; };
 const reedTuft = (x, h) => R(x, 80 - h, 1.2, h) + E(x + 0.6, 80 - h - 2.6, 1.5, 3.4) + R(x + 3.4, 80 - h * 0.72, 1.1, h * 0.72) + E(x + 4, 80 - h * 0.72 - 2.2, 1.3, 3);
 
 // What stands behind and in front of a landmark, by realm or by kind of stop.
@@ -158,9 +162,15 @@ function scenery(id, k) {
   let back = P(R(0, 0, 120, 80), k.sky), front = '';
   const sun = (x, y, rad, ring = true) => (ring ? P(C(x, y, rad + 5), k.band) : '') + P(C(x, y, rad), k.sun);
   switch (key) {
-    case 'fen':
-      back += P(R(0, 44, 120, 36), k.band) + sun(26 + r() * 68, 43, 11) + P(crag(60, 5, r, 9), k.far) + P(R(0, 64, 120, 16), k.floor) + P(ripples(r, 64, 5), k.band);
-      front = P(reedTuft(3 + r() * 4, 20) + reedTuft(108 + r() * 4, 16), k.body); break;
+    case 'fen': {
+      // A swamp, not a wood: no hills and no treeline. Fog, a few drowned trunks, and standing water over half the ground.
+      const sx = 26 + r() * 68, water = 56;
+      back += sun(sx, 37, 10) + P(roll(53, 3, r, 4), k.far) + P(snag(9 + r() * 10, 54, 17) + snag(97 + r() * 12, 54, 13), k.far)
+        + P(cloud(-8 + r() * 14, 47, 58) + cloud(62 + r() * 12, 43, 62), k.band)
+        + P(R(0, water, 120, 80 - water), k.floor) + P(RR(f1(sx - 9), 59, 18, 1.4, 0.7) + RR(f1(sx - 6), 63, 12, 1.2, 0.6) + RR(f1(sx - 3.5), 66.6, 7, 1, 0.5), k.sun)
+        + P(ripples(r, water + 2, 6) + pads(r, 7), k.weed) + P(specks(r, 5, 40, 58, 0.5), k.spark);
+      front = P(reedTuft(1 + r() * 3, 25) + reedTuft(9 + r() * 3, 15) + reedTuft(102 + r() * 3, 19) + reedTuft(110 + r() * 3, 27), k.body); break;
+    }
     case 'wood':
       back += sun(24 + r() * 72, 16, 9) + P(treeline(50, r), k.far) + P(roll(72, 5, r), k.floor);
       if (id === 4) back += P('M0 12L120 0V61L0 68Z', k.band) + P('M9 14L5 60L17 47L28 13L27 57L47 45L54 8L56 55L76 44L93 5L92 48L104 29L112 5V61H9Z', k.sky);

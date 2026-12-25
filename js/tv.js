@@ -1,17 +1,17 @@
-import { LobbyFilm } from './lobby-film.js?v=82e4a808';
+import { LobbyFilm } from './lobby-film.js?v=d5d5aac8';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=82e4a808';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft } from './engine.js?v=82e4a808';
-import { Board, W, H } from './board.js?v=82e4a808';
-import { fxTime, ROUND_BEAT } from './host.js?v=82e4a808';
-import { confetti, standingsBars, podium } from './alive.js?v=82e4a808';
-import { eventCard, cardHtml } from './cards.js?v=82e4a808';
-import { howStrip } from './howto.js?v=82e4a808';
-import { Sound, stingOf } from './sound.js?v=82e4a808';
-import { storyHtml, wireStory } from './story.js?v=82e4a808';
-import { icon, money, esc, die, lumen } from './icons.js?v=82e4a808';
+import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=d5d5aac8';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft } from './engine.js?v=d5d5aac8';
+import { Board, W, H } from './board.js?v=d5d5aac8';
+import { fxTime, ROUND_BEAT } from './host.js?v=d5d5aac8';
+import { confetti, standingsBars, podium } from './alive.js?v=d5d5aac8';
+import { eventCard, cardHtml } from './cards.js?v=d5d5aac8';
+import { howStrip } from './howto.js?v=d5d5aac8';
+import { Sound, stingOf } from './sound.js?v=d5d5aac8';
+import { storyHtml, wireStory } from './story.js?v=d5d5aac8';
+import { icon, money, esc, die, lumen } from './icons.js?v=d5d5aac8';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -677,7 +677,7 @@ export class TV {
     this.endHtml = html; this.$ending.innerHTML = html; wireStory(this.$ending, s);
     this.recapKey = match;
     // The result is already on screen. The film is optional, even on a slow link.
-    import('./finale.js?v=82e4a808').then(({ mount }) => {
+    import('./finale.js?v=d5d5aac8').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
       this.recap = mount(this.$ending, s, this.liveEnd === match && !this.quiet());
     }).catch(() => { /* Keep the interactive round chart. */ });
