@@ -1,0 +1,15 @@
+/* The sidecar uses the chart column. The winner and the rematch stay available. */
+.last-orbit { display:flex; flex-direction:column; gap:21px; }
+.orbit-screen { overflow:hidden; border:3px solid #1d2038; border-radius:14px;
+  box-shadow:0 6px #1d2038; background:#090e24; }
+.orbit-screen canvas { display:block; width:100%; height:auto; }
+.orbit-bar { display:flex; gap:14px; align-items:center; }
+.orbit-bar .btn { font:700 25px var(--ui); min-height:56px; padding:8px 25px; }
+.orbit-bar [data-play] { background:#f7d379; min-width:162px; }
+.orbit-bar [data-chart] { margin-left:auto; }
+.ending .crown > .story { max-height:763px; overflow:auto; }
+.ending.orbit-wide { z-index:75; }
+.ending.orbit-wide .last-orbit { position:absolute; inset:0; background:#080b1d; gap:8px; align-items:center; }
+.ending.orbit-wide .orbit-screen { width:1760px; border:0; box-shadow:none; border-radius:0; }
+.ending.orbit-wide .orbit-bar { width:1760px; }
+.ending.orbit-wide .finish,.ending.orbit-wide .champ { visibility:hidden; }

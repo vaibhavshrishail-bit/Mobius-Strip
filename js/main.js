@@ -1,6 +1,6 @@
 // Entry point: the start screen, and the three ways to sit at a table.
 import { Host, savedTable } from './host.js?v=b687e3e5';
-import { TV } from './tv.js?v=b687e3e5';
+import { TV } from './tv.js?v=orbit1';
 import { Phone, rulesHtml } from './phone.js?v=b687e3e5';
 import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=b687e3e5';
 import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=b687e3e5';

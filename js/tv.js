@@ -84,7 +84,7 @@ export class TV {
     this.raf = () => { this.tickClock(); this.rafId = requestAnimationFrame(this.raf); }; this.rafId = requestAnimationFrame(this.raf);
   }
 
-  destroy() { if (this.film) this.film.destroy(); cancelAnimationFrame(this.rafId); this.ro.disconnect(); document.removeEventListener('keydown', this.onKey); document.removeEventListener('pointerdown', this.onTap, true); document.removeEventListener('keydown', this.onTap, true); if (this.ac) this.ac.onstatechange = null; }
+  destroy() { this.stopRecap(); if (this.film) this.film.destroy(); cancelAnimationFrame(this.rafId); this.ro.disconnect(); document.removeEventListener('keydown', this.onKey); document.removeEventListener('pointerdown', this.onTap, true); document.removeEventListener('keydown', this.onTap, true); if (this.ac) this.ac.onstatechange = null; }
 
   click(e) {
     if (e.target.closest('.opening')) { this.skip && this.skip(); return; }
@@ -132,6 +132,7 @@ export class TV {
   soundOff() { return this.muted || !this.ac || this.ac.state !== 'running'; }
   // Calm mode, for a screen that struggles with many moving things at once.
   setCalm(on, save) {
+    if (on && this.recap) this.recap.pause();
     this.stage.classList.toggle('calm', on); document.documentElement.classList.toggle('calm', on);
     const b = this.root.querySelector('[data-tool="calm"]'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     if (save) { try { localStorage.setItem('gc-calm', on ? 'on' : 'off'); } catch (e) { /* no storage */ } this.toast(on ? 'Calm is on: fewer moving effects on this screen.' : 'Calm is off: all the effects are back.'); }
@@ -191,6 +192,7 @@ export class TV {
   // ---------- state in ----------
   setState(state) {
     // The host hands over the same state object each time, so remember what was last seen instead of comparing objects.
+    if (state.phase !== 'ended' && this.recapKey) this.stopRecap();
     const wasPlaying = this.lastPhase === 'playing'; this.state = state;
     if (wasPlaying && state.phase === 'ended') this.liveEnd = state.code + ':' + (state.endedAt || 0);
     if (this.lastV !== state.v) { this.lastV = state.v; this.changedAt = Date.now(); }
@@ -636,6 +638,12 @@ export class TV {
     }
     for (const [id, m] of Object.entries(warm)) this.warmSeen[id] = m.n;
   }
+  stopRecap() {
+    this.recapKey = null; this.endHtml = null;
+    if (this.recap) this.recap.destroy();
+    this.recap = null;
+  }
+
   renderEnding() {
     const s = this.state, w = getP(s, s.standings[0].id); this.lobbyHtml = '';
     const why = s.endWhy === 'last' ? 'Last house standing' : s.endWhy === 'ruin' ? 'Richest house as the first house falls' : 'Richest house on the Strip';
@@ -645,7 +653,16 @@ export class TV {
     const html = `<div class="crown"><div class="champ"><span class="tok huge" style="--pc:${w.color}">${icon(w.sigil, 56)}</span><div><small>${why}</small><h1>${esc(w.name)}</h1></div>${top.length >= 3 ? podium(top) : ''}</div>${storyHtml(s)}</div>
       <div class="finish"><ol class="standings ${(s.awards || []).length ? 'with-awards' : ''} n${s.standings.length}">${s.standings.map((r, i) => { const p = getP(s, r.id); return `<li class="${r.out ? 'out' : ''}"><i>${i + 1}</i><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 22)}</span><div class="nm"><b>${esc(p.name)}</b>${award(r.id)}</div><span>${r.out ? 'folded' : money(r.worth)}</span></li>`; }).join('')}</ol>
       <button class="btn primary" data-act="again">Set up a new game</button></div>`;
-    if (this.endHtml === html) return; this.endHtml = html; this.$ending.innerHTML = html; wireStory(this.$ending, s);
+    const match = s.code + ':' + (s.endedAt || 0);
+    if (this.endHtml === html && this.recapKey === match) return;
+    this.stopRecap();
+    this.endHtml = html; this.$ending.innerHTML = html; wireStory(this.$ending, s);
+    this.recapKey = match;
+    // The result is already on screen. The film is optional, even on a slow link.
+    import('./finale.js?v=orbit1').then(({ mount }) => {
+      if (this.recapKey !== match || this.state.phase !== 'ended') return;
+      this.recap = mount(this.$ending, s, this.liveEnd === match && !this.quiet());
+    }).catch(() => { /* Keep the interactive round chart. */ });
     const key = s.code + ':' + s.round + ':' + w.id + ':' + (s.endedAt || 0); if (this.confettiKey !== key) { this.confettiKey = key; confetti(this.stage, [w.color, '#f2b632', '#fbf6e9', w.color]); this.beep('win'); }
   }
 }
