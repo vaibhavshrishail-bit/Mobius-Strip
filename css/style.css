@@ -390,6 +390,14 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 [data-phase="playing"] .tv-tools.open { min-width: 388px; justify-content: flex-end; padding-bottom: 58px; }
 [data-phase="playing"] .tv-tools.open .tool.last { display: grid; position: absolute; left: 6px; right: 6px; bottom: 9px; height: 42px; font-size: 19px; white-space: nowrap; }
 .tool.last.armed { background: #d9482b; color: #fff; }
+/* Calm is one short button in the lobby and on the result. In the Menu during play it takes a row of its own,
+   under the last-round button, and says what it does. */
+.tool .more { display: none; }
+[data-phase="playing"] .tv-tools.open { padding-bottom: 106px; }
+[data-phase="playing"] .tv-tools.open .tool.last { bottom: 57px; }
+[data-phase="playing"] .tv-tools.open .tool[data-tool="calm"] { position: absolute; left: 6px; right: 6px; bottom: 9px; height: 42px; font-size: 19px; white-space: nowrap; display: block; line-height: 38px; text-align: center; }
+[data-phase="playing"] .tv-tools.open .tool[data-tool="calm"] .more { display: inline; }
+[data-phase="playing"] .tv-tools.open .tool[data-tool="calm"].on .more::after { content: ' · on'; }
 .tool.last:disabled { opacity: .6; box-shadow: none; }
 .desk .rejoin .seg { margin-left: auto; }
 .qrsheet { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 90; display: grid; place-items: center; background: rgba(13, 15, 36, .78); }
@@ -465,7 +473,7 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 /* Lobby, ending and the rules: paper sheets over the whole stage. */
 .lobby, .ending, .rulesheet { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: var(--paper); color: #1d2038; z-index: 50; }
 .lobby { padding: 30px 50px 28px; display: flex; flex-direction: column; gap: 20px; background: linear-gradient(var(--day) 0 196px, var(--paper) 196px); }
-.lobby header { display: flex; align-items: center; justify-content: space-between; gap: 40px; height: 148px; padding-right: 300px; }
+.lobby header { display: flex; align-items: center; justify-content: space-between; gap: 40px; height: 148px; padding-right: 392px; }
 .lobby header h1 { font-size: 104px; letter-spacing: -.02em; }
 .lobby header p { font: 600 30px/1.1 var(--ui); margin-top: 4px; }
 .lobby header .miniboard { width: 660px; flex: none; }
@@ -484,6 +492,15 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 .seat b { font: 700 27px/1 var(--ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seat small { font-size: 18px; } .seat .x { font-size: 32px; }
 .seats.many .seat { min-height: 54px; padding: 6px 10px; } .seats.many .seat b { font-size: 24px; }
+/* The practice dice a seated house can shake and throw from its phone while the table fills. */
+.seat .wdice { margin-left: auto; flex: none; display: flex; align-items: center; gap: 5px; }
+.seat .wdice:empty { display: none; }
+.seat .wdice .die { --d: 34px; }
+.seat .wdice b { min-width: 30px; text-align: right; font: 800 26px/1 var(--display); }
+.seat .wdice.rattle .die { animation: rattle .11s linear infinite; } .seat .wdice.rattle .die:nth-child(2) { animation-delay: -.05s; } .seat .wdice.rattle .die:nth-child(3) { animation-delay: -.08s; }
+.seat .wdice.thrown { animation: stampin .4s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes stampin { 0% { transform: scale(1.5) rotate(-6deg); opacity: 0; } 60% { opacity: 1; } }
+.seats.many .seat .wdice .die { --d: 30px; }
 .seats .empty { grid-column: 1 / -1; font: 500 24px var(--ui); color: var(--muted); }
 .seats > .btn { align-self: flex-start; font-size: 22px; }
 .setup { gap: 6px; padding-block: 14px; }
@@ -517,6 +534,28 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 .ending .standings li:first-child .aw { color: #4f4520; } .ending .standings li:first-child .aw em { color: #1d2038; }
 .ending .standings.with-awards li { padding-block: 5px; }
 .ending .standings.n7 li, .ending .standings.n8 li { padding-block: 4px; }
+/* The awards, read out one at a time before the result. */
+.ceremony { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 40; background: #1c1f45; color: #fbf6e9; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; padding: 64px 120px 54px; }
+.ceremony header { text-align: center; } .ceremony header h2 { font: 800 60px/1 var(--display); color: #f2b632; } .ceremony header p { font: 600 26px var(--ui); color: #aab0d6; margin-top: 10px; }
+.cer-card { align-self: center; width: 1180px; min-height: 500px; background: var(--bone); color: #1d2038; border: 4px solid #1d2038; border-radius: 22px; box-shadow: 0 0 0 8px #f2b632, 0 20px 0 #0f1130; padding: 40px 60px 36px; display: grid; justify-items: center; align-content: center; gap: 12px; text-align: center; visibility: hidden; }
+.cer-card.in { visibility: visible; animation: deal .35s cubic-bezier(.2, .9, .3, 1.15) both; }
+.cer-card small { font: 700 24px/1 var(--ui); background: #1d2038; color: #fbf6e9; border-radius: 7px; padding: 8px 14px 6px; }
+.cer-card h1 { font: 800 100px/1.04 var(--display); margin-top: 10px; max-width: 100%; }
+.cer-card .for { font: 600 36px/1.2 var(--ui); color: #4a4e6d; }
+.cer-slot { position: relative; width: 100%; min-height: 132px; margin-top: 18px; display: grid; place-items: center; }
+.cer-slot .goes { position: absolute; font: 700 34px/1 var(--ui); color: #8a8ea8; letter-spacing: .01em; }
+.cer-who { display: flex; align-items: center; justify-content: center; gap: 24px; max-width: 100%; visibility: hidden; }
+.cer-who .tok { flex: none; width: 112px; height: 112px; } .cer-who b { font: 800 72px/1.05 var(--display); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cer-card.named .goes { visibility: hidden; }
+.cer-card.named .cer-who { visibility: visible; animation: stampin .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+.cer-dots { display: flex; gap: 14px; align-items: center; } .cer-dots i { width: 18px; height: 18px; border-radius: 50%; border: 3px solid #6b719c; } .cer-dots i.on { background: #f2b632; border-color: #f2b632; }
+.ceremony .skip { position: absolute; right: 56px; bottom: 44px; background: transparent; color: #fbf6e9; border: 3px solid #6b719c; border-radius: 12px; padding: 14px 22px 12px; font: 700 24px/1 var(--ui); }
+.ceremony .skip:active { transform: translateY(2px); }
+/* Calm, for a screen that struggles: the fog and pennants stand still, the last round's edge is a plain line,
+   and the light along the Twist stays off. Confetti, coin rain and flying dice are not made at all. */
+.stage.calm .fog i, .stage.calm .fog::before, .stage.calm .fog::after, .stage.calm .pips.citadel::after { animation: none; }
+.stage.calm.finalround::after { animation: none; opacity: 1; box-shadow: inset 0 0 0 5px #f2b632; }
+.stage.calm .sweep { display: none; } .stage.calm .board.twisting .map .sun, .stage.calm .board.twisting .map .moon { animation: none; }
 /* Confetti for the winner. */
 .confetti { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; pointer-events: none; z-index: 70; }
 .confetti i { position: absolute; top: -40px; border-radius: 2px; animation: confall linear both; }
@@ -623,6 +662,13 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 .jingles { display: grid; grid-template-columns: 48px 1fr 48px; gap: 6px; }
 .jingles .seg { min-height: 44px; } .jingles .step { font: 800 26px/1 var(--display); padding: 0; }
 .jingles .name { display: flex; align-items: center; justify-content: center; gap: 8px; } .jingles .name b { font: 800 19px/1 var(--display); } .jingles .name small { font: 600 14px var(--ui); color: var(--muted); }
+.card.warm { display: grid; grid-template-columns: 1fr auto; gap: 10px 12px; align-items: center; }
+.card.warm b { font: 800 19px/1.1 var(--display); } .card.warm p { margin: 3px 0 0; font-size: 15px; line-height: 1.25; color: var(--muted); }
+.card.warm .btn { min-height: 52px; padding-inline: 14px; white-space: nowrap; }
+.card.warm [data-act="warm"].held { animation: holdshake .16s linear infinite; }
+.card.warm .threw { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; color: var(--text); font-weight: 600; }
+.card.warm .threw .dice { display: inline-flex; gap: 4px; flex: none; } .card.warm .threw .die { --d: 26px; }
+.card.reading { text-align: center; } .card.reading h2 { margin-bottom: 6px; }
 .card.myaward { text-align: center; background: var(--gold); color: #1d2038; } .card.myaward h2 { font-size: 30px; margin: 4px 0; } .card.myaward p { margin: 0; font-weight: 600; }
 .card.myaward .eyebrow { background: #1d2038; color: #fbf6e9; }
 .pad-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: max(14px, env(safe-area-inset-top)) 16px 26px; display: flex; flex-direction: column; gap: 14px; }

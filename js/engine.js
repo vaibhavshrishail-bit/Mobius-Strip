@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText, diceFor } from './data.js?v=589ae5da';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText, diceFor } from './data.js?v=191f51a2';
 export { roundsFor };
 
 let NOW = 0;
@@ -368,6 +368,9 @@ function endGame(state, why) {
     if (best) { given.add(best.k); won[r.id] = { k: best.k, id: r.id, n: best.n }; }
   }
   state.awards = upward.map(r => won[r.id]).filter(Boolean);
+  // The big screen reads the awards out one at a time before it shows the result. Until it has, or somebody skips
+  // it, the result is not revealed and the phones wait.
+  state.revealed = !state.awards.length; state.endedAt = NOW;
   say(state, why === 'last' ? `${w.name} is the last house standing.` : why === 'ruin' ? `${w.name} holds the richest house on the Strip as the first house falls.` : `The final round is over. ${w.name} holds the richest house on the Strip.`, 'good', w.id);
   fx(state, { k: 'end', p: w.id });
 }
@@ -558,6 +561,10 @@ export function tick(state, now) {
   if (state.phase === 'playing' && state.auction && now >= state.auction.ends) { finishAuction(state); state.v++; return true; }
   // A phone that drops off the table while its roll button is held must not leave the dice rattling for good.
   if (state.shake && now - (state.shakeAt || 0) > RULES.shakeMs) { state.shake = null; state.v++; return true; }
+  // The same in the lobby, where a seated house may try its dice.
+  if (state.phase === 'lobby' && state.warm) { let any = false; for (const m of Object.values(state.warm)) if (m.on && now - (m.at || 0) > RULES.shakeMs) { m.on = false; any = true; } if (any) { state.v++; return true; } }
+  // If the big screen never reports that the awards have been read out, the result is shown anyway.
+  if (state.phase === 'ended' && state.revealed === false && now - (state.endedAt || 0) > RULES.ceremonyMaxMs) { state.revealed = true; state.v++; return true; }
   return false;
 }
 
@@ -702,7 +709,7 @@ function startGame(state) {
   } else say(state, `Each house opens with ${RULES.startCash.toLocaleString('en-US')}. Coming home to ${STOPS[0].name} pays ${RULES.stipend}.${diceCount(state) === 3 ? ' A Sprint: three dice every turn.' : ''}`, 'info');
   state.story = { hist: [], toll: null, bid: null, realm: null, ruins: [], lead: null }; snapshot(state, 0);
   fx(state, { k: 'open', cash: L.cash || RULES.startCash, dealt });
-  state.phase = 'playing';
+  state.phase = 'playing'; state.warm = null; state.revealed = true;
   say(state, `The Strip opens. ${state.players[0].name} takes the first turn.`, 'good');
   newTurn(state, state.players[0].id);
   return ok();
@@ -721,7 +728,7 @@ function lobbyIntent(state, pid, it) {
     }
     case 'leave': {
       const i = state.players.findIndex(p => p.id === pid); if (i < 0) return err('Not seated.');
-      state.players.splice(i, 1);
+      state.players.splice(i, 1); if (state.warm) delete state.warm[pid];
       if (state.captain === pid) state.captain = (state.players.find(p => !p.bot) || {}).id || null;
       return ok();
     }
@@ -738,6 +745,17 @@ function lobbyIntent(state, pid, it) {
       if (!isCap) return err('Only the table captain can remove rivals.');
       const i = state.players.findIndex(p => p.id === it.id && p.bot); if (i < 0) return err('No such rival.');
       state.players.splice(i, 1); return ok();
+    }
+    case 'warm': {
+      // A try of the dice while the table fills. Nothing here counts, and these dice are not the game's dice.
+      const p = getP(state, pid); if (!p || p.bot) return err('Take a seat first.');
+      const all = state.warm || (state.warm = {}), m = all[pid] || (all[pid] = { on: false, dice: null, n: 0, at: 0 });
+      if (it.throw) {
+        if (state.wseed === undefined) state.wseed = (state.seed ^ 0x5bd1e995) | 0;
+        const next = () => { state.wseed = (Math.imul(state.wseed, 1664525) + 1013904223) | 0; return (state.wseed >>> 8) / 16777216; };
+        m.dice = Array.from({ length: diceCount(state) }, () => 1 + Math.floor(next() * 6)); m.n++; m.on = false;
+      } else m.on = !!it.on;
+      m.at = NOW; return ok();
     }
     case 'start': if (!isCap) return err('Only the table captain can start the game.'); return startGame(state);
     default: return err('The game has not started yet.');
@@ -893,10 +911,14 @@ function playIntent(state, pid, it) {
 }
 
 function endedIntent(state, pid, it) {
+  if (it.k === 'reveal') {
+    if (pid !== state.captain && pid !== '#host') return err('Only the table captain can skip the awards.');
+    state.revealed = true; return ok();
+  }
   if (it.k !== 'again') return err('The game is over.');
   if (pid !== state.captain && pid !== '#host') return err('Only the table captain can set up a new game.');
   state.phase = 'lobby'; state.turn = null; state.owned = {}; state.round = 0; state.standings = null; state.endWhy = null; state.called = null;
-  state.log = []; state.fx = []; state.debts = []; state.trades = []; state.auction = null; state.bank = 0; state.awards = null; state.due = 0; state.paused = false; state.pausedAt = 0; state.story = null;
+  state.log = []; state.fx = []; state.debts = []; state.trades = []; state.auction = null; state.bank = 0; state.awards = null; state.due = 0; state.paused = false; state.pausedAt = 0; state.story = null; state.revealed = true; state.warm = null;
   for (const p of state.players) Object.assign(p, { cash: 0, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, outAt: 0, falls: 0, since: null, recap: null, st: null });
   return ok();
 }

@@ -30,6 +30,9 @@ roll, claim, bid, build, mortgage and trade.
 - The board moves without getting in the way: buildings rise, a Citadel flies a pennant in its house colour, fog drifts over the Mist and thickens while a house is lost there, the Twist flashes as a house comes round it, and coins rain on Firstlight
 - Every house picks one of 24 jingles, played on the big screen when its turn starts
 - A proper ending: the screen wears a gold edge in the last round, then a podium, confetti, and an award for every house at the table, such as The Traveler, Paying the Troll and Lost in the Mist
+- The awards are read out one at a time on the big screen before the result, each with its house's jingle. Phones give nothing away until they have been, and the captain or the big screen can skip
+- While the table fills, every seated phone can try its dice: hold to shake them beside its name on the big screen, let go to throw. It teaches the move and proves the sound works
+- A Calm switch on the big screen for a television that struggles: the fog stands still and there is no confetti, coin rain or flying dice
 - Slow, Normal and Fast playback (a new table starts at Slow), and a pause any player can use
 - Nothing happens to a house silently: trade offers and their answers, the opening hand and the final round pop up on the phones involved, and a bar on every tab says when the table is waiting on you
 - How to play in eight pictures, with the full rules in words one tap behind, and tips on each phone the first time a player rolls, is offered a stop, bids or can build

@@ -27,6 +27,8 @@ export const RULES = {
   auctionBidMs: 8000,
   flipMs: 6000,          // how long a face-down card waits for its house before the host screen turns it over
   shakeMs: 10000,        // the longest the dice rattle on the big screen for one held roll button
+  awardMs: 3400,         // how long the big screen gives each award when it reads them out
+  ceremonyMaxMs: 60000,  // the result is shown after this long even if the big screen never finishes reading
   exchangeBonus: 50,
   fadeFrom: 20,
   fadeStep: 10,

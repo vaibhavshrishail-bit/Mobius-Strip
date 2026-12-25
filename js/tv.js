@@ -1,16 +1,16 @@
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor } from './data.js?v=589ae5da';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext } from './engine.js?v=589ae5da';
-import { Board, W, H, miniBoard } from './board.js?v=589ae5da';
-import { fxTime, ROUND_BEAT } from './host.js?v=589ae5da';
-import { confetti, standingsBars, podium } from './alive.js?v=589ae5da';
-import { eventCard, cardHtml } from './cards.js?v=589ae5da';
-import { howStrip } from './howto.js?v=589ae5da';
-import { Sound, stingOf } from './sound.js?v=589ae5da';
-import { storyHtml, wireStory } from './story.js?v=589ae5da';
-import { icon, money, esc, die, lumen } from './icons.js?v=589ae5da';
+import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor } from './data.js?v=191f51a2';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext } from './engine.js?v=191f51a2';
+import { Board, W, H, miniBoard } from './board.js?v=191f51a2';
+import { fxTime, ROUND_BEAT } from './host.js?v=191f51a2';
+import { confetti, standingsBars, podium } from './alive.js?v=191f51a2';
+import { eventCard, cardHtml } from './cards.js?v=191f51a2';
+import { howStrip } from './howto.js?v=191f51a2';
+import { Sound, stingOf } from './sound.js?v=191f51a2';
+import { storyHtml, wireStory } from './story.js?v=191f51a2';
+import { icon, money, esc, die, lumen } from './icons.js?v=191f51a2';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -33,9 +33,11 @@ export class TV {
       <div class="roundbeat" hidden></div>
       <div class="lobby" hidden></div>
       <div class="ending" hidden></div>
+      <div class="ceremony" hidden></div>
       <div class="rulesheet" hidden></div>
       <div class="tv-tools">
         <button class="tool" data-tool="text" title="Larger text on the cards and panels">Aa</button>
+        <button class="tool" data-tool="calm" title="Calm: fewer moving effects, for a screen that struggles" aria-pressed="false">Calm<span class="more"> mode: fewer moving effects</span></button>
         <button class="tool" data-tool="rules" title="Rules">${icon('book', 20)}</button>
         <button class="tool" data-tool="sound" title="Sound">${icon('sound', 22)}</button>
         <button class="tool" data-tool="full" title="Full screen">${icon('expand', 22)}</button>
@@ -47,9 +49,11 @@ export class TV {
     this.stage = root.querySelector('.stage');
     try { if (localStorage.getItem('gc-bigtext') === 'on') this.stage.classList.add('bigtext'); } catch (e) { /* no storage */ }
     root.querySelector('[data-tool="text"]').classList.toggle('on', this.stage.classList.contains('bigtext'));
+    // Calm is remembered on this screen: the fog stands still, the last round's edge stops glowing, and no confetti, coin rain or flying dice.
+    try { if (localStorage.getItem('gc-calm') === 'on') this.setCalm(true, false); } catch (e) { /* no storage */ }
     this.board = new Board(root.querySelector('.board'));
     this.$houses = root.querySelector('.purses'); this.$now = root.querySelector('.now'); this.$spot = root.querySelector('.spot'); this.$desk = root.querySelector('.desk');
-    this.$lobby = root.querySelector('.lobby'); this.$ending = root.querySelector('.ending'); this.$float = root.querySelector('.floaters'); this.$opening = root.querySelector('.opening');
+    this.$lobby = root.querySelector('.lobby'); this.$ending = root.querySelector('.ending'); this.$cer = root.querySelector('.ceremony'); this.$float = root.querySelector('.floaters'); this.$opening = root.querySelector('.opening');
     this.fit = () => {
       const zoom = root.classList.contains('zoom');
       const s = zoom ? 0.56 : Math.min(root.clientWidth / W, root.clientHeight / H) || 0.2;
@@ -91,6 +95,7 @@ export class TV {
     if (b.dataset.tool === 'last') return this.callLast();
     if (b.dataset.tool === 'rules') return this.showRules();
     if (b.dataset.tool === 'text') { const on = this.stage.classList.toggle('bigtext'); b.classList.toggle('on', on); this.board.fitNames(); try { localStorage.setItem('gc-bigtext', on ? 'on' : 'off'); } catch (err) { /* no storage */ } return; }
+    if (b.dataset.tool === 'calm') return this.setCalm(!this.stage.classList.contains('calm'), true);
     if (b.dataset.tool === 'rulestext') { const el = this.root.querySelector('.rulesheet'); el.classList.toggle('text'); b.textContent = el.classList.contains('text') ? 'Back to the pictures' : 'The full rules in words'; return; }
     if (b.dataset.tool === 'seat') { if (this.opts.seat) this.opts.seat(); return; }
     if (b.dataset.tool === 'sound') { if (this.soundOff()) { this.muted = false; this.audio(); setTimeout(() => this.beep('turn'), 120); } else this.muted = true; this.soundIcon(); return; }
@@ -104,6 +109,7 @@ export class TV {
     else if (a === 'removeRival') it = { k: 'removeRival', id: b.dataset.id };
     else if (a === 'start') it = { k: 'start' };
     else if (a === 'again') it = { k: 'again' };
+    else if (a === 'reveal') it = { k: 'reveal' };
     if (it) { this.audio(); const res = this.opts.act(it); if (res && !res.ok) this.toast(res.err); }
   }
 
@@ -117,6 +123,13 @@ export class TV {
     return this.ac;
   }
   soundOff() { return this.muted || !this.ac || this.ac.state !== 'running'; }
+  // Calm mode, for a screen that struggles with many moving things at once.
+  setCalm(on, save) {
+    this.stage.classList.toggle('calm', on); document.documentElement.classList.toggle('calm', on);
+    const b = this.root.querySelector('[data-tool="calm"]'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    if (save) { try { localStorage.setItem('gc-calm', on ? 'on' : 'off'); } catch (e) { /* no storage */ } this.toast(on ? 'Calm is on: fewer moving effects on this screen.' : 'Calm is off: all the effects are back.'); }
+  }
+  quiet() { if (this.still === undefined) this.still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); return this.still || this.stage.classList.contains('calm'); }
   // During play the tool buttons fold away behind one Menu button, and close again by themselves.
   toolsOpen(on) {
     const row = this.root.querySelector('.tv-tools'), m = row.querySelector('[data-tool="menu"]');
@@ -172,6 +185,7 @@ export class TV {
   setState(state) {
     // The host hands over the same state object each time, so remember what was last seen instead of comparing objects.
     const wasPlaying = this.lastPhase === 'playing'; this.state = state;
+    if (wasPlaying && state.phase === 'ended') this.liveEnd = state.code + ':' + (state.endedAt || 0);
     if (this.lastV !== state.v) { this.lastV = state.v; this.changedAt = Date.now(); }
     this.lastPhase = state.phase;
     this.board.ensureTokens(state);
@@ -305,8 +319,7 @@ export class TV {
   }
   // The dice leave the roller's token and land in the tray.
   throwDice(pid, n) {
-    if (this.still === undefined) this.still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    const a = this.spot(pid, false), tray = this.$now.querySelector('.dice'); if (this.still || !a || !tray) return;
+    const a = this.spot(pid, false), tray = this.$now.querySelector('.dice'); if (this.quiet() || !a || !tray) return;
     const r = tray.getBoundingClientRect(), sr = this.stage.getBoundingClientRect(), b = { x: (r.left - sr.left) / this.scale + 60, y: (r.top - sr.top) / this.scale + 36 };
     for (let i = 0; i < n; i++) {
       const el = h('<i class="flydie"></i>'); this.$float.appendChild(el); setTimeout(() => el.remove(), 700);
@@ -338,8 +351,7 @@ export class TV {
   }
   // Coins fall on Firstlight when a house comes home.
   coinRain(stop) {
-    if (this.still === undefined) this.still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    const el0 = this.board.stopEls[stop]; if (this.still || !el0) return;
+    const el0 = this.board.stopEls[stop]; if (this.quiet() || !el0) return;
     const r = el0.getBoundingClientRect(), sr = this.stage.getBoundingClientRect(), cx = (r.left + r.width / 2 - sr.left) / this.scale, top = (r.top - sr.top) / this.scale, bottom = (r.bottom - sr.top) / this.scale + 40;
     for (let i = 0; i < 14; i++) {
       const el = h('<i class="coin"></i>'); this.$float.appendChild(el); setTimeout(() => el.remove(), 2200);
@@ -396,11 +408,12 @@ export class TV {
     const s = this.state; if (!s) return;
     this.board.update(s);
     this.root.dataset.phase = s.phase;
-    this.$lobby.hidden = s.phase !== 'lobby'; this.$ending.hidden = s.phase !== 'ended';
+    const reading = s.phase === 'ended' && s.revealed === false;
+    this.$lobby.hidden = s.phase !== 'lobby'; this.$ending.hidden = s.phase !== 'ended' || reading; this.$cer.hidden = !reading; if (!reading) this.cerKey = null;
     this.root.querySelector('.hud').hidden = s.phase !== 'playing';
     if (s.phase !== 'playing') { this.board.lot(-1); this.board.focus(-1); this.board.spot(false); this.$opening.hidden = true; this.root.querySelector('.qrsheet').hidden = true; if (this.root.querySelector('.tv-tools.open')) this.toolsOpen(false); }
     if (s.phase === 'lobby') return this.renderLobby();
-    if (s.phase === 'ended') return this.renderEnding();
+    if (s.phase === 'ended') return reading ? this.ceremony() : this.renderEnding();
     this.renderHouses(); this.renderNow(); this.renderSpot(); this.renderDesk();
   }
 
@@ -500,7 +513,7 @@ export class TV {
   renderLobby() {
     const s = this.state, url = this.opts.local ? null : this.opts.joinUrl(s.code), L = RULES.lengths;
     const seated = s.order === 'seated';
-    const seats = s.players.map((p, i) => `<div class="seat">${seated ? `<i class="nth">${i + 1}</i>` : ''}<span class="tok" style="--pc:${p.color}">${icon(p.sigil, 24)}</span><b>${esc(p.name)}</b>${p.bot ? `<small>rival</small><button class="x" data-act="removeRival" data-id="${esc(p.id)}" title="Remove">×</button>` : (p.id === s.captain ? '<small>captain</small>' : '')}</div>`).join('');
+    const seats = s.players.map((p, i) => `<div class="seat">${seated ? `<i class="nth">${i + 1}</i>` : ''}<span class="tok" style="--pc:${p.color}">${icon(p.sigil, 24)}</span><b>${esc(p.name)}</b>${p.bot ? `<small>rival</small><button class="x" data-act="removeRival" data-id="${esc(p.id)}" title="Remove">×</button>` : `${p.id === s.captain ? '<small>captain</small>' : ''}<span class="wdice" data-id="${esc(p.id)}"></span>`}</div>`).join('');
     const how = this.opts.local ? 'Add each house on the panel beside the board.'
       : url ? 'Scan with your phone camera to take a seat.'
       : 'Open this page on your phone, choose Join a table, and enter the code.';
@@ -522,9 +535,58 @@ export class TV {
         </div>
       </div>
       <div class="howrow"><h3>How to play <button class="btn ghost sm" data-tool="rules">Bigger, with the full rules</button></h3>${howStrip()}</div>`;
-    if (this.lobbyHtml === html) return; if (this.pressing) { this.held = true; return; } this.lobbyHtml = html; this.$lobby.innerHTML = html;
+    // The pictures carry a fresh id every time they are drawn, so compare without those: the lobby is only rebuilt
+    // when something a person can see has changed, not for every practice throw.
+    const sig = html.replace(/\bart\d+\b/g, 'art');
+    if (this.lobbyHtml !== sig) { if (this.pressing) { this.held = true; return; } this.lobbyHtml = sig; this.$lobby.innerHTML = html; }
+    this.renderWarm();
   }
 
+  // The awards, read out one at a time before the result: the award and what it is for, then the house it goes
+  // to, with that house's jingle. Skip, on this screen or on the captain's phone, goes straight to the result.
+  ceremony() {
+    const s = this.state, key = s.code + ':' + (s.endedAt || 0); this.lobbyHtml = '';
+    if (this.cerKey === key) return; this.cerKey = key;
+    // A screen that was not watching when the game ended (a page opened or reloaded since) shows the result.
+    if (this.liveEnd !== key) { setTimeout(() => { if (this.state.phase === 'ended' && this.state.revealed === false) this.opts.act({ k: 'reveal' }); }, 0); return; }
+    this.readAwards(key);
+  }
+  async readAwards(key) {
+    const s = this.state, el = this.$cer, pause = (ms) => new Promise((r) => setTimeout(r, ms));
+    const list = (s.awards || []).map(a => ({ a, p: getP(s, a.id), d: AWARDS[a.k] })).filter(x => x.p && x.d);
+    const on = () => this.cerKey === key && this.state.phase === 'ended' && this.state.revealed === false;
+    el.innerHTML = `<header><h2>The awards</h2><p>One for every house, then the result.</p></header><div class="cer-card"></div><div class="cer-dots">${list.map(() => '<i></i>').join('')}</div><button class="skip" data-act="reveal">Skip to the result</button>`;
+    const card = el.querySelector('.cer-card'), dots = [...el.querySelectorAll('.cer-dots i')];
+    await pause(1200);
+    for (let i = 0; i < list.length && on(); i++) {
+      const { a, p, d } = list[i];
+      card.className = 'cer-card'; card.dataset.i = i;
+      card.innerHTML = `<small>Award ${i + 1} of ${list.length}</small><h1>${esc(d.name)}</h1><p class="for">${esc(d.line(a.n))}</p><div class="cer-slot"><p class="goes">goes to…</p><div class="cer-who"><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 64)}</span><b>${esc(p.name)}</b></div></div>`;
+      void card.offsetWidth; card.classList.add('in'); this.beep('flip'); dots.forEach((dot, j) => dot.classList.toggle('on', j <= i));
+      await pause(RULES.awardMs * 0.4); if (!on()) return;
+      card.classList.add('named'); this.jingle(p.jingle);
+      await pause(RULES.awardMs * 0.6);
+    }
+    if (on()) this.opts.act({ k: 'reveal' });
+  }
+  // The practice dice in the lobby: each seated house can shake and throw a pair beside its own name.
+  renderWarm() {
+    const s = this.state, warm = s.warm || {}; if (!s.warm || !this.warmSeen) this.warmSeen = {}; // a new lobby starts its count of throws again
+    for (const el of this.$lobby.querySelectorAll('.wdice')) {
+      const id = el.dataset.id, m = warm[id], seen = this.warmSeen[id] || 0, n = diceFor(s.length);
+      const key = m ? (m.on ? 'on' : 'n' + m.n) : '';
+      if (el.dataset.key === key) continue; el.dataset.key = key;
+      if (!m || (!m.on && !m.dice)) { el.innerHTML = ''; el.className = 'wdice'; continue; }
+      if (m.on) { el.className = 'wdice rattle'; el.innerHTML = Array.from({ length: n }, (_, i) => die(((i * 2 + (m.n || 0)) % 6) + 1)).join(''); continue; }
+      el.className = 'wdice'; el.innerHTML = m.dice.map(die).join('') + `<b>${m.dice.reduce((x, y) => x + y, 0)}</b>`;
+      if (m.n > seen) {
+        void el.offsetWidth; el.classList.add('thrown'); this.beep('dice'); const p = getP(s, id); this.jingle(p && p.jingle, 0.35);
+        // The try is also the sound check: if this screen is silent, say so once while there is still time to fix it.
+        if (this.soundOff() && !this.saidQuiet) { this.saidQuiet = true; this.toast('This screen’s sound is off. Press the speaker button to hear the dice and the jingles.'); }
+      }
+    }
+    for (const [id, m] of Object.entries(warm)) this.warmSeen[id] = m.n;
+  }
   renderEnding() {
     const s = this.state, w = getP(s, s.standings[0].id); this.lobbyHtml = '';
     const why = s.endWhy === 'last' ? 'Last house standing' : s.endWhy === 'ruin' ? 'Richest house as the first house falls' : 'Richest house on the Strip';
@@ -535,7 +597,7 @@ export class TV {
       <div class="finish"><ol class="standings ${(s.awards || []).length ? 'with-awards' : ''} n${s.standings.length}">${s.standings.map((r, i) => { const p = getP(s, r.id); return `<li class="${r.out ? 'out' : ''}"><i>${i + 1}</i><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 22)}</span><div class="nm"><b>${esc(p.name)}</b>${award(r.id)}</div><span>${r.out ? 'folded' : money(r.worth)}</span></li>`; }).join('')}</ol>
       <button class="btn primary" data-act="again">Set up a new game</button></div>`;
     if (this.endHtml === html) return; this.endHtml = html; this.$ending.innerHTML = html; wireStory(this.$ending, s);
-    const key = s.code + ':' + s.round + ':' + w.id; if (this.confettiKey !== key) { this.confettiKey = key; confetti(this.stage, [w.color, '#f2b632', '#fbf6e9', w.color]); }
+    const key = s.code + ':' + s.round + ':' + w.id + ':' + (s.endedAt || 0); if (this.confettiKey !== key) { this.confettiKey = key; confetti(this.stage, [w.color, '#f2b632', '#fbf6e9', w.color]); this.beep('win'); }
   }
 }
 
