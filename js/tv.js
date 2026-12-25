@@ -1,17 +1,17 @@
-import { LobbyFilm } from './lobby-film.js?v=b687e3e5';
+import { LobbyFilm } from './lobby-film.js?v=82e4a808';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft } from './data.js?v=b687e3e5';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft } from './engine.js?v=b687e3e5';
-import { Board, W, H } from './board.js?v=b687e3e5';
-import { fxTime, ROUND_BEAT } from './host.js?v=b687e3e5';
-import { confetti, standingsBars, podium } from './alive.js?v=b687e3e5';
-import { eventCard, cardHtml } from './cards.js?v=b687e3e5';
-import { howStrip } from './howto.js?v=b687e3e5';
-import { Sound, stingOf } from './sound.js?v=b687e3e5';
-import { storyHtml, wireStory } from './story.js?v=b687e3e5';
-import { icon, money, esc, die, lumen } from './icons.js?v=b687e3e5';
+import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=82e4a808';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft } from './engine.js?v=82e4a808';
+import { Board, W, H } from './board.js?v=82e4a808';
+import { fxTime, ROUND_BEAT } from './host.js?v=82e4a808';
+import { confetti, standingsBars, podium } from './alive.js?v=82e4a808';
+import { eventCard, cardHtml } from './cards.js?v=82e4a808';
+import { howStrip } from './howto.js?v=82e4a808';
+import { Sound, stingOf } from './sound.js?v=82e4a808';
+import { storyHtml, wireStory } from './story.js?v=82e4a808';
+import { icon, money, esc, die, lumen } from './icons.js?v=82e4a808';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -44,6 +44,7 @@ export class TV {
         <button class="tool" data-tool="full" title="Full screen">${icon('expand', 22)}</button>
         <button class="tool menu" data-tool="menu" title="Tools" aria-expanded="false">Menu</button>
         <button class="tool last" data-tool="last">Call the last round</button>
+        <button class="tool jing" data-tool="jingles" title="House jingles: every turn, the first round only, or off">House jingles</button>
       </div>
       <div class="qrsheet" hidden></div>
     </div>`;
@@ -98,6 +99,7 @@ export class TV {
     if (b.dataset.tool === 'rules') return this.showRules();
     if (b.dataset.tool === 'text') { const on = this.stage.classList.toggle('bigtext'); b.classList.toggle('on', on); this.board.fitNames(); try { localStorage.setItem('gc-bigtext', on ? 'on' : 'off'); } catch (err) { /* no storage */ } return; }
     if (b.dataset.tool === 'calm') return this.setCalm(!this.stage.classList.contains('calm'), true);
+    if (b.dataset.tool === 'jingles') return this.nextJingles();
     if (b.dataset.tool === 'rulestext') { const el = this.root.querySelector('.rulesheet'); el.classList.toggle('text'); b.textContent = el.classList.contains('text') ? 'Back to the pictures' : 'The full rules in words'; return; }
     if (b.dataset.tool === 'seat') { if (this.opts.seat) this.opts.seat(); return; }
     if (b.dataset.tool === 'sound') { if (this.soundOff()) { this.muted = false; this.audio(); setTimeout(() => this.beep('turn'), 120); } else this.muted = true; this.soundIcon(); return; }
@@ -105,6 +107,7 @@ export class TV {
     if (a === 'length') it = { k: 'length', v: b.dataset.v };
     else if (a === 'pace') it = { k: 'pace', v: b.dataset.v };
     else if (a === 'order') it = { k: 'order', v: b.dataset.v };
+    else if (a === 'jingles') it = { k: 'jingles', v: b.dataset.v };
     else if (a === 'speed') it = { k: 'speed', v: b.dataset.v };
     else if (a === 'pause') it = { k: 'pause', on: !this.state.paused };
     else if (a === 'addRival') it = { k: 'addRival' };
@@ -137,13 +140,26 @@ export class TV {
     const b = this.root.querySelector('[data-tool="calm"]'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     if (save) { try { localStorage.setItem('gc-calm', on ? 'on' : 'off'); } catch (e) { /* no storage */ } this.toast(on ? 'Calm is on: fewer moving effects on this screen.' : 'Calm is off: all the effects are back.'); }
   }
+  // House jingles, from the Menu during play: each press steps to the next setting and says which one it is.
+  nextJingles() {
+    const s = this.state; if (!s) return;
+    const keys = Object.keys(RULES.jingles), v = keys[(keys.indexOf(s.jingles || 'every') + 1) % keys.length];
+    clearTimeout(this.toolsTimer); this.toolsTimer = setTimeout(() => this.toolsOpen(false), 12000);
+    const res = this.opts.act({ k: 'jingles', v }); if (res && !res.ok) return this.toast(res.err);
+    this.jingleLabel(v);
+  }
+  jingleLabel(v) {
+    const s = this.state, b = this.root.querySelector('[data-tool="jingles"]'); if (!b || !s) return;
+    const text = 'House jingles: ' + { every: 'every turn', first: 'first round only', off: 'off' }[v || s.jingles || 'every'];
+    if (b.textContent !== text) b.textContent = text;
+  }
   quiet() { if (this.still === undefined) this.still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); return this.still || this.stage.classList.contains('calm'); }
   // During play the tool buttons fold away behind one Menu button, and close again by themselves.
   toolsOpen(on) {
     const row = this.root.querySelector('.tv-tools'), m = row.querySelector('[data-tool="menu"]');
     row.classList.toggle('open', on); m.textContent = on ? 'Close' : 'Menu'; m.setAttribute('aria-expanded', on ? 'true' : 'false');
     clearTimeout(this.toolsTimer); if (on) this.toolsTimer = setTimeout(() => this.toolsOpen(false), 12000);
-    this.sureLast = 0; this.lastLabel();
+    this.sureLast = 0; this.lastLabel(); this.jingleLabel();
   }
   // Calling the last round takes two presses, so a stray one cannot end the game. Once called, the same
   // button calls it off again.
@@ -254,7 +270,8 @@ export class TV {
         // One sound at a time: when the crown moves or the last round begins, the house jingle waits for that sound to finish.
         let late = this.crownLeader() ? 0.6 : 0; this.render();
         if (f.last && !this.finaleRung) { this.finaleRung = true; this.beep('finale', late); late += 1.1; }
-        const who = getP(s, f.p); this.jingle(who && who.jingle, late);
+        // The table chooses how often the jingles play. Without one, a turn starts with the short chime.
+        const who = getP(s, f.p); if (jinglePlays(s.jingles, 'turn', f.r || s.round)) this.jingle(who && who.jingle, late); else this.beep('turn', late);
         return wait(f.nr ? Math.max(0, t - ROUND_BEAT * x) : t);
       }
       case 'dice': {
@@ -507,7 +524,7 @@ export class TV {
       <div class="speed"><span>Speed</span>${Object.entries(RULES.speeds).map(([k, v]) => `<button class="seg ${(s.speed || 'slow') === k ? 'on' : ''}" data-act="speed" data-v="${k}">${v.label}</button>`).join('')}<button class="seg pause ${s.paused ? 'on' : ''}" data-act="pause">${s.paused ? 'Resume' : 'Pause'}</button></div>
       ${next}
       ${this.opts.local ? '' : `<div class="rejoin"><div><small>Table code</small><b>${esc(s.code)}</b></div>${url ? '<button class="seg" data-tool="qr">Show QR code</button>' : ''}</div>`}`;
-    this.lastLabel();
+    this.lastLabel(); this.jingleLabel();
     if (this.deskHtml === html) return; if (this.pressing) { this.held = true; return; } this.deskHtml = html; this.$desk.innerHTML = html;
   }
 
@@ -581,6 +598,7 @@ export class TV {
           <div class="pace"><span>Turn timer</span>${Object.entries(RULES.paces).map(([k, v]) => `<button class="seg ${(s.pace || 'steady') === k ? 'on' : ''}" data-act="pace" data-v="${k}">${v.label}</button>`).join('')}</div>
           <div class="pace"><span>Speed</span>${Object.entries(RULES.speeds).map(([k, v]) => `<button class="seg ${(s.speed || 'slow') === k ? 'on' : ''}" data-act="speed" data-v="${k}">${v.label}</button>`).join('')}</div>
           <div class="pace"><span>Turn order</span><button class="seg ${seated ? '' : 'on'}" data-act="order" data-v="shuffled">Shuffled</button><button class="seg ${seated ? 'on' : ''}" data-act="order" data-v="seated">As seated</button></div>
+          <div class="pace jing"><span>Jingles</span>${Object.entries(RULES.jingles).map(([k, v]) => `<button class="seg ${(s.jingles || 'every') === k ? 'on' : ''}" data-act="jingles" data-v="${k}">${v.label}</button>`).join('')}</div>
           <button class="btn primary big" data-act="start" ${s.players.length < RULES.minPlayers ? 'disabled' : ''}>Start the game</button>
           <small class="${s.players.length < RULES.minPlayers ? 'need' : ''}">${s.players.length < RULES.minPlayers ? `Seat at least three houses to begin: ${RULES.minPlayers - s.players.length} more to go. Rival houses count.` : this.opts.local ? '' : 'The first phone to join is table captain and can also start the game.'}</small>
         </div>
@@ -615,7 +633,7 @@ export class TV {
       card.innerHTML = `<small>Award ${i + 1} of ${list.length}</small><h1>${esc(d.name)}</h1><p class="for">${esc(d.line(a.n))}</p><div class="cer-slot"><p class="goes">goes to…</p><div class="cer-who"><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 64)}</span><b>${esc(p.name)}</b></div></div>`;
       void card.offsetWidth; card.classList.add('in'); this.beep('flip'); dots.forEach((dot, j) => dot.classList.toggle('on', j <= i));
       await pause(RULES.awardMs * 0.4); if (!on()) return;
-      card.classList.add('named'); this.jingle(p.jingle);
+      card.classList.add('named'); if (jinglePlays(s.jingles, 'award')) this.jingle(p.jingle); else this.beep('turn');
       await pause(RULES.awardMs * 0.6);
     }
     if (on()) this.opts.act({ k: 'reveal' });
@@ -631,9 +649,9 @@ export class TV {
       if (m.on) { el.className = 'wdice rattle'; el.innerHTML = Array.from({ length: n }, (_, i) => die(((i * 2 + (m.n || 0)) % 6) + 1)).join(''); continue; }
       el.className = 'wdice'; el.innerHTML = m.dice.map(die).join('') + `<b>${m.dice.reduce((x, y) => x + y, 0)}</b>`;
       if (m.n > seen) {
-        void el.offsetWidth; el.classList.add('thrown'); this.beep('dice'); const p = getP(s, id); this.jingle(p && p.jingle, 0.35);
+        void el.offsetWidth; el.classList.add('thrown'); this.beep('dice'); const p = getP(s, id), heard = jinglePlays(s.jingles, 'try'); if (heard) this.jingle(p && p.jingle, 0.35);
         // The try is also the sound check: if this screen is silent, say so once while there is still time to fix it.
-        if (this.soundOff() && !this.saidQuiet) { this.saidQuiet = true; this.toast('This screen’s sound is off. Press the speaker button to hear the dice and the jingles.'); }
+        if (this.soundOff() && !this.saidQuiet) { this.saidQuiet = true; this.toast(`This screen’s sound is off. Press the speaker button to hear the dice${heard ? ' and the jingles' : ''}.`); }
       }
     }
     for (const [id, m] of Object.entries(warm)) this.warmSeen[id] = m.n;
@@ -659,7 +677,7 @@ export class TV {
     this.endHtml = html; this.$ending.innerHTML = html; wireStory(this.$ending, s);
     this.recapKey = match;
     // The result is already on screen. The film is optional, even on a slow link.
-    import('./finale.js?v=orbit1').then(({ mount }) => {
+    import('./finale.js?v=82e4a808').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
       this.recap = mount(this.$ending, s, this.liveEnd === match && !this.quiet());
     }).catch(() => { /* Keep the interactive round chart. */ });

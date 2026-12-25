@@ -42,6 +42,13 @@ export const RULES = {
     normal: { label: 'Normal', x: 1 },
     fast:   { label: 'Fast',   x: 0.5 },
   },
+  // House jingles on the big screen: at every turn; only while the table is learning them (round one, the practice
+  // dice in the lobby and the awards); or never. Without its jingle a turn starts with a short chime.
+  jingles: {
+    every: { label: 'Every turn' },
+    first: { label: 'First round' },
+    off:   { label: 'Off' },
+  },
   paces: {
     off:    { label: 'No timer', secs: 0 },
     steady: { label: '60 seconds', secs: 60 },
@@ -330,6 +337,17 @@ export const AWARDS = {
   stops:  { name: 'The Landlord', line: (n) => `finished holding ${n} ${n === 1 ? 'stop' : 'stops'}` },
   cash:   { name: 'Deep Pockets', line: (n) => `finished with ${n.toLocaleString('en-US')} Lumens in hand` },
 };
+
+// Whether a house's jingle plays. `when` is 'turn' (with the round that turn belongs to), 'try' for the practice
+// dice in the lobby, or 'award'.
+export function jinglePlays(mode, when, round = 1) {
+  if (mode === 'off') return false;
+  return mode !== 'first' || when !== 'turn' || round <= 1;
+}
+// What the setting means, in one line, for the phones.
+export const jingleNote = (mode) => (mode === 'off' ? 'No jingles on the big screen. A turn starts with a short chime.'
+  : mode === 'first' ? 'Jingles play through the first round, and at the awards. After that a turn starts with a short chime.'
+    : 'A house’s jingle plays on the big screen each time its turn starts.');
 
 // House jingles: a few notes that play when a house's turn begins, so each player learns to hear their own turn.
 // Every house picks one and no two houses share one. The notes themselves live in sound.js.

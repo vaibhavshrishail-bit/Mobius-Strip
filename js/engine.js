@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText, diceFor, speedX } from './data.js?v=b687e3e5';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText, diceFor, speedX } from './data.js?v=82e4a808';
 export { roundsFor };
 
 let NOW = 0;
@@ -25,7 +25,7 @@ function shuffle(state, arr) {
 export function createGame(code, seed) {
   if (seed === undefined) seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) | 0;
   return {
-    v: 1, code, phase: 'lobby', length: 'standard', pace: 'steady', order: 'shuffled', maxRounds: 0, round: 0, captain: null,
+    v: 1, code, phase: 'lobby', length: 'standard', pace: 'steady', jingles: 'every', order: 'shuffled', maxRounds: 0, round: 0, captain: null,
     players: [], owned: {}, turn: null, auction: null, trades: [], debts: [],
     decks: { fate: [], favor: [] }, log: [], fx: [], seq: 0, tradeSeq: 0,
     acks: {}, seed, bank: 0, standings: null, endWhy: null, awards: null, due: 0, speed: 'slow', paused: false, pausedAt: 0, story: null,
@@ -1001,13 +1001,18 @@ function shakeIntent(state, pid, it) {
   state.shake = it.on && !state.paused ? pid : null; state.shakeAt = NOW; return ok();
 }
 
-// Speed and pause belong to the table, not to a turn, so they work in any phase.
+// Speed, jingles and pause belong to the table, not to a turn, so they work in any phase.
 function tableIntent(state, pid, it, now) {
   const seated = pid === '#host' || !!getP(state, pid);
   if (it.k === 'speed') {
     if (pid !== state.captain && pid !== '#host') return err('Only the table captain can change the speed.');
     if (!RULES.speeds[it.v]) return err('Unknown speed.');
     state.speed = it.v; return ok();
+  }
+  if (it.k === 'jingles') {
+    if (pid !== state.captain && pid !== '#host') return err('Only the table captain can change the jingles.');
+    if (!RULES.jingles[it.v]) return err('Unknown jingle setting.');
+    state.jingles = it.v; return ok();
   }
   if (!seated) return err('You are not seated at this table.');
   if (state.phase !== 'playing') return err('There is nothing to pause yet.');
@@ -1030,7 +1035,7 @@ export function applyIntent(state, pid, intent, now = Date.now()) {
   if (!intent || typeof intent.k !== 'string') return err('Unknown action.');
   let res;
   try {
-    if (intent.k === 'speed' || intent.k === 'pause') res = tableIntent(state, pid, intent, now);
+    if (intent.k === 'speed' || intent.k === 'jingles' || intent.k === 'pause') res = tableIntent(state, pid, intent, now);
     else if (intent.k === 'lastRound') res = callLast(state, pid, intent);
     else if (intent.k === 'shake') res = shakeIntent(state, pid, intent);
     else if (state.paused && state.phase === 'playing' && intent.k !== 'auto') res = err('The game is paused.');

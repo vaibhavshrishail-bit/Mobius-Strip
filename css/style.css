@@ -402,6 +402,13 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 [data-phase="playing"] .tv-tools.open .tool[data-tool="calm"] .more { display: inline; }
 [data-phase="playing"] .tv-tools.open .tool[data-tool="calm"].on .more::after { content: ' · on'; }
 .tool.last:disabled { opacity: .6; box-shadow: none; }
+/* House jingles: in the lobby the setting is in the set-up panel. During play it is the Menu's bottom row, and each
+   press steps to the next setting. */
+.tool.jing { display: none; }
+[data-phase="playing"] .tv-tools.open { padding-bottom: 154px; }
+[data-phase="playing"] .tv-tools.open .tool.last { bottom: 105px; }
+[data-phase="playing"] .tv-tools.open .tool[data-tool="calm"] { bottom: 57px; }
+[data-phase="playing"] .tv-tools.open .tool.jing { display: block; position: absolute; left: 6px; right: 6px; bottom: 9px; height: 42px; font-size: 19px; white-space: nowrap; line-height: 38px; text-align: center; }
 .desk .rejoin .seg { margin-left: auto; }
 .qrsheet { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 90; display: grid; place-items: center; background: rgba(13, 15, 36, .78); }
 .qrsheet[hidden] { display: none; }
@@ -519,11 +526,13 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 .seats.many .seat .wdice .die { --d: 30px; }
 .seats .empty { grid-column: 1 / -1; font: 500 24px var(--ui); color: var(--muted); }
 .seats > .btn { align-self: flex-start; font-size: 22px; }
-.setup { gap: 6px; padding-block: 14px; }
+/* Four rows of switches now sit under the three lengths. Each part gives up a few pixels so the panel is exactly as
+   tall as it was with three, and nothing under it moves. */
+.setup { gap: 4px; padding-block: 10px; }
 .setup .opt { padding: 4px 14px; } .setup .opt b { font-size: 26px; } .setup .opt small { font-size: 19px; }
 .setup .pace > span { font: 700 21px var(--ui); min-width: 104px; }
-.setup .seg { font-size: 20px; min-height: 36px; padding-block: 4px; }
-.setup .btn.big { min-height: 58px; font-size: 28px; margin-top: 2px; }
+.setup .seg { font-size: 20px; min-height: 35px; padding-block: 4px; }
+.setup .btn.big { min-height: 54px; font-size: 28px; margin-top: 2px; }
 .setup > small { font-size: 18px; min-height: 22px; }
 .howrow { display: flex; flex-direction: column; gap: 10px; flex: 0 1 auto; min-height: 0; overflow: hidden; }
 .howrow h3 { font-size: 30px; display: flex; align-items: center; gap: 16px; }
@@ -819,6 +828,8 @@ details.add summary { min-height: 46px; display: flex; align-items: center; font
 .prefs .segs > span { flex: 1; font-weight: 700; }
 .tablectl { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: var(--edge); border-radius: 12px; background: var(--card); }
 .tablectl .segs > span { font-weight: 700; min-width: 56px; }
+/* The three jingle choices stay together: on a narrow phone they move under their label as one line. */
+.tablectl .trio { display: flex; gap: 6px; }
 .tabs { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--card); border-top: var(--edge); padding-bottom: env(safe-area-inset-bottom); }
 .tabs button { position: relative; background: none; border: 0; color: var(--muted); display: grid; justify-items: center; gap: 2px; padding: 9px 4px 8px; min-height: 60px; font: 700 14.5px var(--ui); }
 .tabs button.on { color: var(--text); background: var(--gold); color: #1d2038; }

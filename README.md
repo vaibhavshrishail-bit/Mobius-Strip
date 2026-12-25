@@ -28,7 +28,7 @@ roll, claim, bid, build, mortgage and trade.
 - Auctions have theatre: a paddle goes up in the bidder's colour for every bid, and the last seconds are called going once, going twice
 - The richest house wears a crown on its token and its card, and between rounds the big screen shows every house's worth as bars
 - The board moves without getting in the way: buildings rise, a Citadel flies a pennant in its house colour, fog drifts over the Mist and thickens while a house is lost there, the Twist flashes as a house comes round it, and coins rain on Firstlight
-- Every house picks one of 24 jingles, played on the big screen when its turn starts
+- Every house picks one of 24 jingles, played on the big screen when its turn starts. The captain or the big screen can set them to every turn, the first round only, or off
 - A proper ending: the screen wears a gold edge in the last round, then a podium, confetti, and an award for every house at the table, such as The Traveler, Paying the Troll and Lost in the Mist
 - The awards are read out one at a time on the big screen before the result, each with its house's jingle. Phones give nothing away until they have been, and the captain or the big screen can skip
 - While the table fills, every seated phone can try its dice: hold to shake them beside its name on the big screen, let go to throw. It teaches the move and proves the sound works

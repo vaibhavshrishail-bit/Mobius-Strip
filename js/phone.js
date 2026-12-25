@@ -1,16 +1,19 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER } from './data.js?v=b687e3e5';
-import * as E from './engine.js?v=b687e3e5';
-import { fxTime } from './host.js?v=b687e3e5';
-import { icon, money, esc, die, lumen } from './icons.js?v=b687e3e5';
-import { stopArt } from './art.js?v=b687e3e5';
-import { howStrip } from './howto.js?v=b687e3e5';
-import { eventCard, cardHtml, tradeList } from './cards.js?v=b687e3e5';
-import { storyHtml, wireStory } from './story.js?v=b687e3e5';
-import { resultFile } from './share.js?v=b687e3e5';
-import { Sound } from './sound.js?v=b687e3e5';
-import { confetti } from './alive.js?v=b687e3e5';
+import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote } from './data.js?v=82e4a808';
+import * as E from './engine.js?v=82e4a808';
+import { fxTime } from './host.js?v=82e4a808';
+import { icon, money, esc, die, lumen } from './icons.js?v=82e4a808';
+import { stopArt } from './art.js?v=82e4a808';
+import { howStrip } from './howto.js?v=82e4a808';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=82e4a808';
+import { storyHtml, wireStory } from './story.js?v=82e4a808';
+import { resultFile } from './share.js?v=82e4a808';
+import { Sound } from './sound.js?v=82e4a808';
+import { confetti } from './alive.js?v=82e4a808';
+
+// When a house's jingle plays, under each setting the table can choose.
+const JWHEN = { every: 'plays when your turn starts', first: 'plays on your turns in the first round', off: 'jingles are off at this table for now' };
 
 // Small choices a player makes for their own phone, kept on the phone.
 const ONE_SHOT = ['roll', 'buy', 'decline', 'endTurn', 'bid', 'pass', 'start', 'again', 'join', 'gate', 'stay', 'bail', 'lantern', 'trade', 'tradeAccept', 'tradeDecline', 'raise', 'bankrupt', 'claim', 'leave'];
@@ -371,6 +374,7 @@ export class Phone {
       case 'length': return this.send({ k: 'length', v: d.v }, this.capId());
       case 'pace': return this.send({ k: 'pace', v: d.v }, this.capId());
       case 'order': return this.send({ k: 'order', v: d.v }, this.capId());
+      case 'jingles': return this.send({ k: 'jingles', v: d.v }, this.capId());
       case 'jingle': { // step to the next or previous jingle that no other house has taken, and play it
         const { jingle, freeJ } = this.picks(this.editing ? this.io.me() : null), i = Math.max(0, freeJ.findIndex(j => j.id === jingle)), nx = freeJ[(i + Number(d.d) + freeJ.length) % freeJ.length];
         this.form.jingle = nx.id; this.form.name = (this.root.querySelector('#house-name') || {}).value || this.form.name; this.playJingle(nx.id); this.screen = ''; return this.render();
@@ -432,6 +436,8 @@ export class Phone {
     if (s.phase === 'lobby') {
       this.$tabs.hidden = true; this.coached.clear(); this.finalShown = false;
       const taken = s.players.map(p => p.sigil + p.color).join(',') + ':' + this.form.sigil + this.form.color;
+      // The line under "Choose a jingle" follows the table's setting without redrawing a form someone is typing in.
+      const jw = this.root.querySelector('.jwhen'), jt = JWHEN[s.jingles || 'every']; if (jw && jw.textContent !== jt) jw.textContent = jt;
       if (!this.io.local && !me) return this.once('join:' + taken, () => this.viewJoin());
       if (!this.io.local && this.editing) return this.once('edit:' + taken, () => this.viewEdit(me));
       if (this.io.local) return this.once('lobbyL:' + s.v + ':' + this.form.sigil + this.form.color, () => this.viewLobby(me));
@@ -472,7 +478,7 @@ export class Phone {
   sigilPicker(except) {
     const { takenS, takenC, sigil, color, jingle, freeJ } = this.picks(except);
     const ci = PLAYER_COLORS.indexOf(color), jn = JINGLES.find(j => j.id === jingle) || JINGLES[0];
-    const jingles = `<label>Choose a jingle <small>plays when your turn starts</small></label><div class="jingles"><button type="button" class="seg step" data-act="jingle" data-d="-1" aria-label="Previous jingle">‹</button><button type="button" class="seg name" data-act="jingleplay" data-id="${jn.id}" aria-label="Play ${esc(jn.name)}">${icon('sound', 18)}<b>${esc(jn.name)}</b><small>${freeJ.findIndex(j => j.id === jn.id) + 1} of ${freeJ.length}</small></button><button type="button" class="seg step" data-act="jingle" data-d="1" aria-label="Next jingle">›</button></div>`;
+    const jingles = `<label>Choose a jingle <small class="jwhen">${JWHEN[(this.state || {}).jingles || 'every']}</small></label><div class="jingles"><button type="button" class="seg step" data-act="jingle" data-d="-1" aria-label="Previous jingle">‹</button><button type="button" class="seg name" data-act="jingleplay" data-id="${jn.id}" aria-label="Play ${esc(jn.name)}">${icon('sound', 18)}<b>${esc(jn.name)}</b><small>${freeJ.findIndex(j => j.id === jn.id) + 1} of ${freeJ.length}</small></button><button type="button" class="seg step" data-act="jingle" data-d="1" aria-label="Next jingle">›</button></div>`;
     return `<label>Choose a sigil <small>${esc(SIGIL_NAMES[sigil] || '')}</small></label><div class="sigils" style="--pc:${color}">${SIGILS.map(g => `<button type="button" class="sig ${g === sigil ? 'on' : ''}" data-act="sigil" data-sigil="${g}" ${takenS.has(g) ? 'disabled' : ''} aria-label="${SIGIL_NAMES[g]}">${icon(g, 26)}</button>`).join('')}</div>
       <label>Choose a colour <small>${esc(COLOR_NAMES[ci] || '')}</small></label><div class="swatches">${COLOR_ORDER.map(i => { const c = PLAYER_COLORS[i]; return `<button type="button" class="swatch ${c === color ? 'on' : ''}" style="--pc:${c}" data-act="color" data-color="${c}" ${takenC.has(c) ? 'disabled' : ''} aria-label="${COLOR_NAMES[i]}" title="${COLOR_NAMES[i]}"></button>`; }).join('')}</div>
       ${jingles}`;
@@ -507,6 +513,7 @@ export class Phone {
     const controls = cap ? `<h3>Game length</h3><div class="opts">${Object.entries(L).map(([k, v]) => `<button class="opt ${s.length === k ? 'on' : ''}" data-act="length" data-v="${k}"><b>${v.label}</b><small>${esc(lengthBlurb(k, s.players.length, s.speed))}</small></button>`).join('')}</div>
       <h3>Turn timer</h3><div class="segs">${Object.entries(RULES.paces).map(([k, v]) => `<button class="seg ${(s.pace || 'steady') === k ? 'on' : ''}" data-act="pace" data-v="${k}">${v.label}</button>`).join('')}</div><p class="hint">When the timer runs out, that player's steward makes a sensible move for them.</p>
       <h3>Speed of the big screen</h3><div class="segs">${this.speedSegs()}</div>
+      <h3>House jingles</h3><div class="segs">${this.jingleSegs()}</div><p class="hint">${esc(jingleNote(s.jingles))}</p>
       <h3>Turn order</h3><div class="segs"><button class="seg ${s.order === 'seated' ? '' : 'on'}" data-act="order" data-v="shuffled">Shuffled</button><button class="seg ${s.order === 'seated' ? 'on' : ''}" data-act="order" data-v="seated">As seated</button></div><p class="hint">${s.order === 'seated' ? 'Houses play in the order listed above, which is the order they sat down. Join in the order you sit round the room.' : 'The order is drawn at random when the game starts.'}</p>
       <div class="row"><button class="btn ghost" data-act="addRival" ${s.players.length >= RULES.maxPlayers ? 'disabled' : ''}>Add a rival house</button></div>
       <button class="btn primary big" data-act="start" ${s.players.length < RULES.minPlayers ? 'disabled' : ''}>Start the game</button>${s.players.length < RULES.minPlayers ? `<p class="hint need">Seat at least three houses to begin: ${RULES.minPlayers - s.players.length} more to go. Rival houses count.</p>` : ''}`
@@ -530,7 +537,7 @@ export class Phone {
   // screen, with its jingle, so the gesture and the sound are both known before the first real roll.
   warmCard(me) {
     const m = (this.state.warm || {})[me.id], thrown = m && m.dice;
-    return `<div class="card warm"><div><b>Try your dice</b><p>Hold to shake them on the big screen, let go to throw. It does not count.</p></div><button class="btn primary" data-act="warm">Hold, then let go</button>${thrown ? `<p class="threw"><span class="dice">${m.dice.map(die).join('')}</span> You threw ${m.dice.reduce((x, y) => x + y, 0)}. Listen for your jingle on the big screen.</p>` : ''}</div>`;
+    return `<div class="card warm"><div><b>Try your dice</b><p>Hold to shake them on the big screen, let go to throw. It does not count.</p></div><button class="btn primary" data-act="warm">Hold, then let go</button>${thrown ? `<p class="threw"><span class="dice">${m.dice.map(die).join('')}</span> You threw ${m.dice.reduce((x, y) => x + y, 0)}.${jinglePlays(this.state.jingles, 'try') ? ' Listen for your jingle on the big screen.' : ''}</p>` : ''}</div>`;
   }
   // Tonight's scoreboard: wins and awards so far at this table, once a game has been played.
   nightList() {
@@ -538,6 +545,7 @@ export class Phone {
     const rows = s.players.map(p => ({ p, r: n.rows[p.id] || { wins: 0, played: 0, awards: [] } })).sort((a, b) => b.r.wins - a.r.wins || b.r.awards.length - a.r.awards.length);
     return `<h3>Tonight <small class="count">${n.games} ${n.games === 1 ? 'game' : 'games'} played</small></h3><ul class="seatlist wide awardlist nightlist">${rows.map(({ p, r }) => `<li><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 20)}</span><b>${esc(p.name)}</b><small>${r.wins} ${r.wins === 1 ? 'win' : 'wins'}${r.awards.length ? ' · ' + esc(r.awards.slice().reverse().map(k => (AWARDS[k] || {}).name).filter(Boolean).join(', ')) : ''}</small></li>`).join('')}</ul>`;
   }
+  jingleSegs() { const s = this.state; return Object.entries(RULES.jingles).map(([k, v]) => `<button class="seg ${(s.jingles || 'every') === k ? 'on' : ''}" data-act="jingles" data-v="${k}">${v.label}</button>`).join(''); }
   speedSegs() { const s = this.state; return Object.entries(RULES.speeds).map(([k, v]) => `<button class="seg ${(s.speed || 'slow') === k ? 'on' : ''}" data-act="speed" data-v="${k}">${v.label}</button>`).join(''); }
   // The result as a picture. It is drawn as soon as the ending appears, because a phone only opens its share
   // sheet straight from a tap: by then the picture has to be ready.
@@ -767,7 +775,7 @@ export class Phone {
   viewTable(me) {
     const s = this.state;
     const houses = s.players.map(p => `<li class="${p.out ? 'out' : ''}"><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 20)}</span><b>${esc(p.name)}</b><small>${p.out ? 'folded' : `${E.stopsOf(s, p.id).length} stops · worth ${E.netWorth(s, p.id)}`}${p.bot && !p.out ? ' · rival' : ''}</small><span>${p.out ? '' : money(p.cash)}</span>${this.isCaptain() && !p.out && !String(p.id).startsWith('bot-') && p.id !== me.id ? `<button class="btn sm ghost" data-act="auto" data-id="${esc(p.id)}" data-on="${p.bot ? '0' : '1'}">${p.bot ? 'Hand back' : 'Autopilot'}</button>` : ''}</li>`).join('');
-    const ctl = `<div class="tablectl">${this.isCaptain() ? `<div class="segs"><span>Speed</span>${this.speedSegs()}</div>` : `<p class="hint">Speed of the big screen: ${RULES.speeds[s.speed || 'slow'].label}. The captain can change it.</p>`}<button class="btn ${s.paused ? 'primary' : ''}" data-act="pause" data-on="${s.paused ? '0' : '1'}">${s.paused ? 'Resume the game' : 'Pause the game'}</button></div>`;
+    const ctl = `<div class="tablectl">${this.isCaptain() ? `<div class="segs"><span>Speed</span>${this.speedSegs()}</div><div class="segs jing"><span>Jingles</span><div class="trio">${this.jingleSegs()}</div></div>` : `<p class="hint">Speed of the big screen: ${RULES.speeds[s.speed || 'slow'].label}. The captain can change it.</p>`}<button class="btn ${s.paused ? 'primary' : ''}" data-act="pause" data-on="${s.paused ? '0' : '1'}">${s.paused ? 'Resume the game' : 'Pause the game'}</button></div>`;
     // The captain can make the round now being played the last one, and call that off again.
     const final = !!s.maxRounds && s.round >= s.maxRounds, armed = this.sureLast && Date.now() - this.sureLast < 8000;
     const last = !this.isCaptain() || s.phase !== 'playing' ? '' : s.called ? `<div class="lastctl"><button class="btn" data-act="lastRound" data-on="0">Call off the last round</button><p class="hint">You called this round the last. Calling it off puts the game back to ${s.called.was ? 'round ' + s.called.was : 'no round limit'}.</p></div>`
