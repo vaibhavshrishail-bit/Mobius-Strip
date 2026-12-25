@@ -79,3 +79,7 @@ Nothing is stored in a database.
 `js/qrcode.js` is Kazuhiko Arase's QR Code Generator (MIT). `js/supabase.js` is the Supabase
 JavaScript client (MIT).
 The typefaces in `fonts/` are Rokkitt, Sofia Sans Condensed and Sofia Sans Extra Condensed, all under the SIL Open Font License; the licence texts sit beside them.
+
+## Opening film review
+
+[Build and test the host lobby](cinema/README.md) before serving this branch. The preview requires a one-time media build.

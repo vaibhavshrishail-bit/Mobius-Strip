@@ -1,0 +1,75 @@
+// Host integration with a simulated DOM and media decoder. Run with Node 22+.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { TV } from '../js/tv.js';
+import { createGame, applyIntent } from '../js/engine.js';
+import { REALMS, REALM_STOPS } from '../js/data.js';
+
+let reduce = false, block = false, connected = true;
+globalThis.window = { matchMedia: () => ({matches:reduce}), qrcode:createRequire(import.meta.url)('../js/qrcode.js') };
+class NodeStub {
+  nodes = new Map();
+  style = {};
+  dataset = {};
+  classList = {toggle() {}};
+  paused = true;
+  currentTime = 0;
+  duration = 40;
+  readyState = 4;
+  appendChild(child) { this.last = child; }
+  remove() { this.removed = true; }
+  removeAttribute(attr) { delete this[attr]; }
+  querySelector(sel) {
+    if (!this.nodes.has(sel)) this.nodes.set(sel, new NodeStub());
+    return this.nodes.get(sel);
+  }
+  querySelectorAll() { return Array.from({length:8}, () => new NodeStub()); }
+  play() { if (block) return Promise.reject(Error('Autoplay blocked')); this.paused=false; this.onplaying(); return Promise.resolve(); }
+  pause() { this.paused=true; this.onpause?.(); }
+  load() {}
+}
+globalThis.document = { createElement:() => new NodeStub() };
+const tv = Object.assign(Object.create(TV.prototype), {
+  stage:new NodeStub(), root:new NodeStub(), $lobby:new NodeStub(), $ending:new NodeStub(), $opening:new NodeStub(),
+  board:{update(){},lot(){},focus(){},spot(){}}, toolsOpen(){}, audio(){},
+  state:createGame('TEST',17), opts:{
+    linkKind:'live', online:()=>connected, joinUrl:c=>'https://example.org/#join-'+c, act:it=>applyIntent(tv.state,'#host',it)
+  }
+});
+const click = dataset => tv.click({target:{closest:sel=>sel.includes('[data-act]') ? {dataset} : null}});
+tv.render();
+const film=tv.film, v=film.video;
+assert.match(film.join,/viewBox/);
+assert.match(film.roster,/data-act="start" disabled/);
+assert.match(v.src,/journey\.mp4$/);
+for (const [idx,id] of Object.keys(REALM_STOPS).entries()) {
+  v.currentTime = idx*5 + 2.5; v.ontimeupdate();
+  const cap=film.root.querySelector('.tour-caption');
+  assert.equal(cap.querySelector('h2').textContent,REALMS[id].name);
+  if (idx===3) assert.match(cap.querySelector('p').textContent,/Diagon Alley.*Hogsmeade.*Hogwarts/);
+}
+v.currentTime=0; v.ontimeupdate(); assert.equal(film.index,0);
+v.currentTime=12;
+assert.ok(applyIntent(tv.state,'p1',{k:'join',name:'One'}).ok);
+for (let i=1;i<3;i++) click({act:'addRival'});
+tv.render();
+assert.equal(tv.state.players.length,3);
+assert.doesNotMatch(film.roster,/data-act="start" disabled/);
+click({tool:'film'}); assert.equal(film.root.hidden,true); assert.match(tv.$lobby.innerHTML,/Back to film/);
+click({tool:'film'}); assert.equal(film.root.hidden,false);
+assert.equal(tv.film.video,v); assert.equal(v.currentTime,12);
+let frames=0;
+v.getVideoPlaybackQuality=()=>({totalVideoFrames:frames,droppedVideoFrames:frames/10});
+v.ontimeupdate(); frames=160; v.ontimeupdate();
+assert.match(v.src,/journey30/); v.onloadedmetadata(); assert.equal(v.currentTime,12);
+connected = false; tv.render(); assert.doesNotMatch(film.join,/viewBox/);
+v.onerror(); assert.equal(v.style.visibility,'hidden');
+click({act:'start'}); assert.equal(tv.state.phase,'playing');
+for (const method of ['renderHouses','renderNow','renderSpot','renderDesk']) tv[method]=()=>{};
+tv.render(); assert.equal(tv.film,null); assert.ok(v.paused && film.root.removed);
+tv.state=createGame('LOCAL',15); tv.opts.local=true; reduce=true; tv.render();
+assert.match(tv.film.join,/One-screen/); assert.ok(!tv.film.video.src);
+block=true; tv.film.button.onclick(); await Promise.resolve(); assert.equal(tv.film.button.textContent,'Play film');
+block=false; tv.film.button.onclick(); assert.equal(tv.film.button.textContent,'Pause film');
+tv.film.destroy();
+console.log('OK: chapters, wrap, lobby joins, setup, fallback, game start, cleanup, local mode and autoplay.');

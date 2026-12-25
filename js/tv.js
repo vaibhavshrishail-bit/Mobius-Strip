@@ -1,9 +1,10 @@
+import { LobbyFilm } from './lobby-film.js?v=tour1';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
 import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor } from './data.js?v=dbc61435';
 import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext } from './engine.js?v=dbc61435';
-import { Board, W, H, miniBoard } from './board.js?v=dbc61435';
+import { Board, W, H } from './board.js?v=dbc61435';
 import { fxTime } from './host.js?v=dbc61435';
 import { eventCard, cardHtml } from './cards.js?v=dbc61435';
 import { howStrip } from './howto.js?v=dbc61435';
@@ -77,12 +78,13 @@ export class TV {
     this.raf = () => { this.tickClock(); this.rafId = requestAnimationFrame(this.raf); }; this.rafId = requestAnimationFrame(this.raf);
   }
 
-  destroy() { cancelAnimationFrame(this.rafId); this.ro.disconnect(); document.removeEventListener('keydown', this.onKey); document.removeEventListener('pointerdown', this.onTap, true); document.removeEventListener('keydown', this.onTap, true); if (this.ac) this.ac.onstatechange = null; }
+  destroy() { if (this.film) this.film.destroy(); cancelAnimationFrame(this.rafId); this.ro.disconnect(); document.removeEventListener('keydown', this.onKey); document.removeEventListener('pointerdown', this.onTap, true); document.removeEventListener('keydown', this.onTap, true); if (this.ac) this.ac.onstatechange = null; }
 
   click(e) {
     if (e.target.closest('.opening')) { this.skip && this.skip(); return; }
     if (e.target.closest('.qrsheet')) { this.root.querySelector('.qrsheet').hidden = true; return; }
     const b = e.target.closest('[data-act],[data-tool]'); if (!b) return;
+    if (b.dataset.tool === 'film') { this.filmSettings = !this.filmSettings; this.render(); return; }
     if (b.dataset.tool === 'full') { const el = document.documentElement; try { (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen()).catch(() => {}); } catch (err) { /* not allowed here */ } return; }
     if (b.dataset.tool === 'menu') return this.toolsOpen(!this.root.querySelector('.tv-tools').classList.contains('open'));
     if (b.dataset.tool === 'qr') return this.showQr();
@@ -313,7 +315,10 @@ export class TV {
     const s = this.state; if (!s) return;
     this.board.update(s);
     this.root.dataset.phase = s.phase;
-    this.$lobby.hidden = s.phase !== 'lobby'; this.$ending.hidden = s.phase !== 'ended';
+    if (s.phase !== 'lobby' && this.film) {
+      this.film.destroy(); this.film = null; this.filmSettings = false;
+    }
+    this.$lobby.hidden = s.phase !== 'lobby' || !this.filmSettings; this.$ending.hidden = s.phase !== 'ended';
     this.root.querySelector('.hud').hidden = s.phase !== 'playing';
     if (s.phase !== 'playing') { this.board.lot(-1); this.board.focus(-1); this.board.spot(false); this.$opening.hidden = true; this.root.querySelector('.qrsheet').hidden = true; if (this.root.querySelector('.tv-tools.open')) this.toolsOpen(false); }
     if (s.phase === 'lobby') return this.renderLobby();
@@ -416,8 +421,30 @@ export class TV {
       : 'Open this page on your phone, choose Join a table, and enter the code.';
     const live = this.opts.online ? this.opts.online() : true;
     const linkNote = this.opts.local ? '' : this.opts.linkKind === 'live' ? (live ? 'Anyone can join from their own phone. No account needed.' : Date.now() - this.madeAt < 5000 ? 'Connecting the live link. Phones can join once it is up.' : 'The live link is not answering, so phones cannot join yet. Check this screen’s internet connection. If it stays down, close this table and choose “Play on one screen”.') : this.opts.linkKind === 'room' ? 'Phones signed in to this Claude account can join from anywhere.' : this.opts.linkLost ? 'This browser could not open the live link, so phones cannot join a table hosted here. Host on a laptop or a phone instead, and show that screen on the TV.' : this.opts.linkKind === 'tabs' ? (this.opts.inClaude ? 'The live link did not connect, so phones cannot reach this table yet. Close the table and host again.' : 'Preview link: other tabs in this browser can join.') : '';
+    if (this.film) this.film.root.hidden = !!this.filmSettings;
+    if (!this.filmSettings) {
+      if (this.pressing) { this.held = true; return; }
+      if (!this.film) this.film = new LobbyFilm(this.stage);
+      const count = s.players.length, missing = RULES.minPlayers - count;
+      const scan = url && live && !this.opts.linkLost && this.opts.linkKind !== 'tabs';
+      const join = this.opts.local ? `<h3>One-screen table</h3><p>${esc(how)}</p>` :
+        `<h3>${scan ? 'Scan to join' : 'Join the table'}</h3>
+         ${scan ? `<div class="qr">${qrSvg(url)}</div>` : `<p>${esc(linkNote || how)}</p>`}
+         <div class="tour-code">Table code <strong>${esc(s.code)}</strong></div>`;
+      this.film.update(join, `
+        <h4>Houses seated <span>${count} / ${RULES.maxPlayers}</span></h4>
+        <div class="seatgrid">${seats || '<p>Waiting for the first house</p>'}</div>
+        <div class="tour-actions">
+          ${this.opts.seat ? '<button data-tool="seat">Take a seat</button>' : ''}
+          <button data-act="addRival" ${count >= RULES.maxPlayers ? 'disabled' : ''}>Add rival</button>
+          <button data-tool="film">Settings</button>
+        </div>
+        <button class="tour-start" data-act="start" ${missing > 0 ? 'disabled' : ''}>Start game</button>
+        <p>${missing > 0 ? `Seat ${missing} more ${missing === 1 ? 'house' : 'houses'} to start` : esc(L[s.length].label) + ' · ' + (seated ? 'As seated' : 'Shuffled order')}</p>`);
+      return;
+    }
     const html = `
-      <header><div><h1>${esc(GAME_NAME)}</h1><p>${esc(TAGLINE)}</p></div>${miniBoard()}</header>
+      <header><div><h1>${esc(GAME_NAME)}</h1><p>${esc(TAGLINE)}</p></div><button class="btn" data-tool="film">Back to film</button></header>
       <div class="lobby-grid">
         <div class="panel join">${this.opts.local ? `<div class="local-note">${icon('table', 80)}<b>One-screen table</b></div>` : `${url ? `<div class="qr">${qrSvg(url)}</div>` : ''}<div class="code"><small>Table code</small><b>${esc(s.code)}</b></div>`}<p>${esc(how)}</p><small class="link-note">${esc(linkNote)}</small>${this.opts.seat ? '<button class="btn ghost sm" data-tool="seat">Take a seat on this screen</button>' : ''}</div>
         <div class="panel seats ${s.players.length > 4 ? 'many' : ''}"><h3>Houses at the table <span>${s.players.length} of ${RULES.maxPlayers}</span></h3><div class="seatgrid">${seats || '<p class="empty">No one seated yet.</p>'}</div>

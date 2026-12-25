@@ -1,0 +1,54 @@
+/* Composed on the same 1920 × 1080 stage as the board. */
+.tour {
+  position:absolute; inset:0; z-index:51; overflow:hidden; color:#fff8e8;
+  background:#0a1024 url(../cinema/media/still.jpg) center / cover no-repeat;
+}
+.tour video, .tour::after { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.tour::after {
+  content:"";
+  background:linear-gradient(0deg,rgba(5,8,24,.98),rgba(5,8,24,.72) 13%,transparent 24%,transparent 75%,rgba(5,8,24,.78)),
+    linear-gradient(270deg,rgba(5,8,24,.55),transparent 32%);
+}
+.tour-brand,.tour-caption,.tour-panel,.tour-toggle { position:absolute; z-index:1; }
+.tour-brand,.tour-caption { left:66px; text-shadow:0 3px 12px #0d1029; }
+.tour-brand { top:52px; }
+.tour-brand h1 { font:800 100px/.88 var(--display); letter-spacing:-4px; }
+.tour-brand p,.tour-caption p { margin:0 0 0 4px; font:600 28px/1.12 var(--ui); }
+.tour-caption { bottom:38px; }
+.tour-caption h2 { font:800 60px/1 var(--display); margin:9px 0 1px; }
+.tour-caption p { white-space:pre; color:#fff0ce; }
+.tour-route { display:flex; gap:10px; align-items:center; padding-left:6px; }
+.tour-route i { width:10px; height:10px; background:#fff6de80; transform:rotate(45deg); }
+.tour-route i.current { background:#ffd977; outline:2px solid #ffda78; outline-offset:2px; }
+.tour-route span { margin-left:10px; white-space:pre; text-transform:uppercase; font:700 20px var(--ui); letter-spacing:3px; color:#ffdd90; }
+.tour-panel {
+  top:100px; right:40px; bottom:40px; width:468px; padding:32px 26px 24px;
+  display:flex; flex-direction:column; align-items:stretch; text-align:center;
+  background:linear-gradient(157deg,#191e38f7,#0a1024f2); border:2px solid #dbc28b91;
+  box-shadow:0 18px 60px #06091d80; border-radius:26px;
+}
+.tour-join { flex:1; display:flex; flex-direction:column; gap:18px; align-items:center; justify-content:center; }
+.tour-join h3 { color:inherit; margin:0; font:800 47px/1.05 var(--display); }
+.tour-join .qr { width:266px; height:266px; border:none; border-radius:12px; background:#fbf6e9; padding:15px; }
+.tour-join p { font:500 24px/1.22 var(--ui); }
+.tour-code,.tour-roster h4 { display:flex; align-items:center; font:700 22px var(--ui); margin:0; letter-spacing:2px; text-transform:uppercase; }
+.tour-code { gap:22px; }
+.tour-code strong { font:800 46px/1 var(--display); letter-spacing:4px; color:#ffda80; }
+.tour-roster { margin-top:25px; padding-top:22px; border-top:1px solid #ffffff38; }
+.tour-roster h4 { justify-content:space-between; }
+.tour-roster h4 span { color:#ffda80; }
+.tour-roster .seatgrid { height:198px; margin:12px 0 14px; gap:6px; }
+.tour-roster .seatgrid p { grid-column:1/-1; margin:60px 0 0; color:#c8cce2; font-size:25px; }
+.tour-roster .seat { min-height:45px; height:45px; padding:3px 6px; background:#ffffff0e; border:none; gap:6px; }
+.tour-roster .seat b { font-size:22px; }
+.tour-roster .seat .tok { width:34px; height:34px; flex:none; }
+.tour-roster .seat small { display:none; }
+.tour-roster .seat .nth { min-width:20px; font-size:17px; }
+.tour-roster .seat .x { margin-left:auto; color:#ffdf9b; width:32px; flex:none; }
+.tour-actions { display:flex; gap:8px; }
+.tour-actions button,.tour-toggle { color:#fff7df; padding:10px; font:700 22px/1.15 var(--ui); background:#ffffff09; border:1px solid #ffffff5c; border-radius:9px; flex:1; }
+.tour-toggle { bottom:42px; right:548px; padding:12px 20px; background:#0b1026b3; }
+.tour-start { border:none; width:100%; background:#ffda80; color:#14192d; font:800 35px/1 var(--display); border-radius:12px; padding:18px; margin-top:14px; }
+.tour button:hover:not(:disabled),.tour button:focus-visible { outline:3px solid #ffda80; outline-offset:2px; }
+.tour button:disabled { opacity:.55; }
+.tour-roster > p { margin:10px 0 0; color:#e2e3ed; font:600 22px/1.1 var(--ui); }
