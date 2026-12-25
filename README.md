@@ -33,6 +33,9 @@ roll, claim, bid, build, mortgage and trade.
 - The awards are read out one at a time on the big screen before the result, each with its house's jingle. Phones give nothing away until they have been, and the captain or the big screen can skip
 - While the table fills, every seated phone can try its dice: hold to shake them beside its name on the big screen, let go to throw. It teaches the move and proves the sound works
 - A Calm switch on the big screen for a television that struggles: the fog stands still and there is no confetti, coin rain or flying dice
+- Between rounds the big screen runs an award race: one award and the house in front for it, a different one each round, starting with the houses furthest behind
+- Tonight's scoreboard: once a game has been played, the lobby shows every house's wins and awards for the evening, on the big screen and on the phones, and keeps counting through every rematch
+- Time left: the big screen shows how long the rest of the game should take at the pace this table is actually playing, to the nearest five minutes
 - Slow, Normal and Fast playback (a new table starts at Slow), and a pause any player can use
 - Nothing happens to a house silently: trade offers and their answers, the opening hand and the final round pop up on the phones involved, and a bar on every tab says when the table is waiting on you
 - How to play in eight pictures, with the full rules in words one tap behind, and tips on each phone the first time a player rolls, is offered a stop, bids or can build

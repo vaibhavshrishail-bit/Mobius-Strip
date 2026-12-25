@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText, diceFor } from './data.js?v=191f51a2';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText, diceFor, speedX } from './data.js?v=b687e3e5';
 export { roundsFor };
 
 let NOW = 0;
@@ -310,7 +310,7 @@ function proceed(state) {
   t.stage = 'done';
 }
 function nextTurn(state) {
-  const ps = state.players, cur = ps.findIndex(p => p.id === state.turn.p);
+  const ps = state.players, cur = ps.findIndex(p => p.id === state.turn.p); state.turnsDone = (state.turnsDone || 0) + 1;
   if (alive(state).length <= 1) return endGame(state, 'last');
   let idx = cur, wrapped = false;
   for (let k = 1; k <= ps.length; k++) {
@@ -326,6 +326,41 @@ function nextTurn(state) {
     if (state.length === 'saga' && state.round === RULES.fadeFrom + 1) say(state, 'Dusk falls on the Strip. The Firstlight Stipend shrinks every round from here.', 'warn');
   }
   newTurn(state, ps[idx].id, wrapped);
+}
+// What a house has to show for an award of kind k.
+function awardValue(state, k, q) { return k === 'cash' ? q.cash : k === 'stops' ? stopsOf(state, q.id).length : k === 'falls' ? (q.falls || 0) : (q.st && q.st[k]) || 0; }
+// For each kind of award, the house that clearly leads it right now. A tie leaves that kind with nobody.
+export function awardLeads(state) {
+  const live = state.players.filter(q => !q.out), lead = {};
+  for (const k of Object.keys(AWARDS)) {
+    const vals = live.map(q => ({ id: q.id, n: awardValue(state, k, q) })).sort((a, b) => b.n - a.n);
+    if (vals.length && vals[0].n > 0 && (vals.length < 2 || vals[0].n > vals[1].n)) lead[k] = vals[0];
+  }
+  return lead;
+}
+// The award race shown between rounds: one award and the house in front for it. A different award each round,
+// taken first from the houses furthest behind, so the table hears about more than the leader. The two awards
+// that are only settled at the end (stops held, Lumens in hand) are left out.
+export function awardRace(state) {
+  if (state.phase !== 'playing') return null;
+  const lead = awardLeads(state), worth = Object.fromEntries(state.players.map(p => [p.id, netWorth(state, p.id)]));
+  const runs = Object.keys(AWARDS).filter(k => k !== 'cash' && k !== 'stops' && lead[k]).map(k => ({ k, id: lead[k].id, n: lead[k].n }));
+  if (!runs.length) return null;
+  runs.sort((x, y) => worth[x.id] - worth[y.id]);
+  return runs[Math.max(0, state.round - 2) % runs.length]; // the first time it is shown is at the start of round 2
+}
+// How long the rest of the game should take at the pace this table is actually playing. Before a round has been
+// played it leans on the usual figure for the chosen speed; after that the table's own turns count for more and more.
+export function timeLeft(state, now = Date.now()) {
+  const t = state.turn; if (state.phase !== 'playing' || !state.maxRounds || !t) return null;
+  const ps = state.players, n = alive(state).length, cur = ps.findIndex(p => p.id === t.p); if (!n || cur < 0) return null;
+  const turns = 0.5 + ps.slice(cur + 1).filter(p => !p.out).length + Math.max(0, state.maxRounds - state.round) * n;
+  const usual = (RULES.secondsPerTurn + (speedX(state) - 1) * 10) * 1000, done = state.turnsDone || 0;
+  const spent = state.startedAt ? Math.max(0, (state.paused ? (state.pausedAt || now) : now) - state.startedAt - (state.pausedMs || 0)) : 0;
+  // The usual pace stands in for one round's worth of turns, so the first minutes do not swing the figure about.
+  // Capped at four times the usual pace: a table left closed for an hour and picked up again is not a table of slow players.
+  const each = state.startedAt ? Math.min(usual * 4, (usual * (n + 0.5) + spent) / (n + done + 0.5)) : usual;
+  return { ms: Math.round(each * turns), turns, each: Math.round(each) };
 }
 function endGame(state, why) {
   state.phase = 'ended'; state.endWhy = why;
@@ -345,13 +380,7 @@ function endGame(state, why) {
   // from the bottom of the standings up, so the houses that did not win are served first. Then every house still
   // without one takes the award it has the best claim to among those left: the kind where it stands highest at the
   // table and has something to show for it. A tie for the lead is settled then, for the house lower in the standings.
-  const live = state.players.filter(q => !q.out), kinds = Object.keys(AWARDS);
-  const val = (k, q) => k === 'cash' ? q.cash : k === 'stops' ? stopsOf(state, q.id).length : k === 'falls' ? (q.falls || 0) : (q.st && q.st[k]) || 0;
-  const lead = {};
-  for (const k of kinds) {
-    const vals = live.map(q => ({ id: q.id, n: val(k, q) })).sort((a, b) => b.n - a.n);
-    if (vals.length && vals[0].n > 0 && (vals.length < 2 || vals[0].n > vals[1].n)) lead[k] = vals[0];
-  }
+  const live = state.players.filter(q => !q.out), kinds = Object.keys(AWARDS), val = (k, q) => awardValue(state, k, q), lead = awardLeads(state);
   const given = new Set(), won = {}, upward = [...state.standings].reverse().filter(r => !r.out);
   for (const r of upward) {
     const k = kinds.find(x => lead[x] && lead[x].id === r.id && !given.has(x));
@@ -371,6 +400,11 @@ function endGame(state, why) {
   // The big screen reads the awards out one at a time before it shows the result. Until it has, or somebody skips
   // it, the result is not revealed and the phones wait.
   state.revealed = !state.awards.length; state.endedAt = NOW;
+  // Tonight's scoreboard: wins and awards, carried from game to game for as long as this table lasts.
+  const night = state.night || (state.night = { games: 0, rows: {} }); night.games++;
+  for (const q of state.players) { const r = night.rows[q.id] || (night.rows[q.id] = { wins: 0, played: 0, awards: [] }); r.played++; }
+  night.rows[w.id].wins++;
+  for (const a of state.awards) night.rows[a.id].awards.push(a.k);
   say(state, why === 'last' ? `${w.name} is the last house standing.` : why === 'ruin' ? `${w.name} holds the richest house on the Strip as the first house falls.` : `The final round is over. ${w.name} holds the richest house on the Strip.`, 'good', w.id);
   fx(state, { k: 'end', p: w.id });
 }
@@ -709,7 +743,7 @@ function startGame(state) {
   } else say(state, `Each house opens with ${RULES.startCash.toLocaleString('en-US')}. Coming home to ${STOPS[0].name} pays ${RULES.stipend}.${diceCount(state) === 3 ? ' A Sprint: three dice every turn.' : ''}`, 'info');
   state.story = { hist: [], toll: null, bid: null, realm: null, ruins: [], lead: null }; snapshot(state, 0);
   fx(state, { k: 'open', cash: L.cash || RULES.startCash, dealt });
-  state.phase = 'playing'; state.warm = null; state.revealed = true;
+  state.phase = 'playing'; state.warm = null; state.revealed = true; state.startedAt = NOW; state.turnsDone = 0; state.pausedMs = 0;
   say(state, `The Strip opens. ${state.players[0].name} takes the first turn.`, 'good');
   newTurn(state, state.players[0].id);
   return ok();
@@ -757,6 +791,7 @@ function lobbyIntent(state, pid, it) {
       } else m.on = !!it.on;
       m.at = NOW; return ok();
     }
+    case 'nightReset': if (!isCap) return err('Only the table captain can clear the scoreboard.'); state.night = null; return ok();
     case 'start': if (!isCap) return err('Only the table captain can start the game.'); return startGame(state);
     default: return err('The game has not started yet.');
   }
@@ -982,6 +1017,7 @@ function tableIntent(state, pid, it, now) {
     const gap = Math.max(0, now - (state.pausedAt || now));
     if (state.auction) state.auction.ends += gap;
     if (state.due) state.due += gap;
+    state.pausedMs = (state.pausedMs || 0) + gap;
     if (state.turn && state.turn.card) state.turn.card.at = (state.turn.card.at || now) + gap; // a card lying face down waits out the pause too
     state.paused = false; state.pausedAt = 0; state.pausedBy = null; state.resumedGap = gap;
   }

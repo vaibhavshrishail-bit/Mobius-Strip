@@ -359,6 +359,9 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 .desk { left: 1504px; width: 402px; padding: 62px 16px 12px; display: flex; flex-direction: column; gap: 10px; }
 .desk .round { display: flex; align-items: baseline; gap: 8px; }
 .desk .round b { font: 800 34px/1 var(--display); } .desk .round span { font: 600 20px var(--ui); color: var(--muted); }
+/* Time left at this table's pace, beside the round and clear of the Menu button. */
+.desk .round .left { margin-left: auto; margin-right: 62px; display: inline-flex; align-items: center; gap: 4px; font: 700 20px/1 var(--ui); color: var(--text); white-space: nowrap; align-self: center; }
+.bigtext .desk .round .left { font-size: 20px; }
 .desk .speed { flex-wrap: nowrap; gap: 5px; }
 .desk .speed > span { font: 700 18px var(--ui); margin-right: 2px; }
 .desk .seg { min-height: 38px; padding: 5px 9px; font-size: 18px; }
@@ -492,6 +495,19 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 .seat b { font: 700 27px/1 var(--ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seat small { font-size: 18px; } .seat .x { font-size: 32px; }
 .seats.many .seat { min-height: 54px; padding: 6px 10px; } .seats.many .seat b { font-size: 24px; }
+/* Wins tonight, beside a seated house's name. The second rule is for the roster over the lobby film, which is dark. */
+.seat .won { flex: none; display: inline-flex; align-items: center; gap: 3px; font: 800 20px/1 var(--display); color: #7a5a00; }
+.tour-roster .seat .won { color: #ffda80; font-size: 18px; }
+/* Tonight's scoreboard, in the lobby once a game has been played: wins and awards for every house at the table. */
+.howrow.tonight h3 { display: flex; align-items: center; gap: 14px; } .howrow.tonight h3 span { font: 600 22px var(--ui); color: var(--muted); margin-right: auto; }
+.howrow.tonight .btn.sm { font-size: 18px; }
+.nightgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.nightcard { display: flex; align-items: center; gap: 12px; min-height: 86px; padding: 8px 16px 8px 12px; background: #fff; border: var(--edge); border-radius: 10px; min-width: 0; }
+.nightcard.top { background: var(--gold); }
+.nightcard .tok { flex: none; width: 50px; height: 50px; }
+.nightcard .nm { min-width: 0; flex: 1; display: grid; gap: 3px; } .nightcard .nm b { font: 700 26px/1.05 var(--ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nightcard .nm small { font: 600 18px/1.15 var(--ui); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .nightcard.top .nm small { color: #4f4520; }
+.nightcard .wins { flex: none; display: grid; justify-items: center; } .nightcard .wins b { font: 800 44px/1 var(--display); } .nightcard .wins small { font: 600 18px/1 var(--ui); color: var(--muted); } .nightcard.top .wins small { color: #4f4520; }
 /* The practice dice a seated house can shake and throw from its phone while the table fills. */
 .seat .wdice { margin-left: auto; flex: none; display: flex; align-items: center; gap: 5px; }
 .seat .wdice:empty { display: none; }
@@ -575,6 +591,11 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 .rb-bar i { display: block; height: 100%; width: var(--w0); background: var(--pc); transition: width .9s ease .45s; }
 .roundbeat.go .rb-bar i { width: var(--w1); }
 .rb-n { font: 800 30px/1 var(--display); text-align: right; } .rb-row small { font: 700 22px/1 var(--ui); color: #5b5f7d; } .rb-row small.up { color: #1f8a5b; } .rb-row small.down { color: #d9482b; }
+/* The award race: one line under the bars. */
+.rb-race { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 3px solid rgba(29, 32, 56, .14); min-width: 0; }
+.rb-race small { flex: none; font: 700 20px/1 var(--ui); background: #1d2038; color: #fbf6e9; border-radius: 6px; padding: 6px 10px 4px; }
+.rb-race b { flex: none; font: 800 28px/1 var(--display); } .rb-race .tok { flex: none; width: 38px; height: 38px; }
+.rb-race .who { min-width: 0; font: 600 24px/1.1 var(--ui); color: #4a4e6d; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .rb-row, .rb-bar i { transition: none; } .stage.finalround::after, .fog i, .fog::before, .fog::after, .pips.citadel::after { animation: none; } }
 .finish { display: flex; flex-direction: column; gap: 14px; padding-top: 150px; min-width: 0; }
 .awards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -608,7 +629,7 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 .story.compact .story-legend { font-size: 15.5px; gap: 5px 14px; } .story.compact .story-marks { grid-template-columns: minmax(0, 1fr); font-size: 16px; }
 .story.compact .story-tip { font-size: 15px; min-width: 150px; padding: 6px 9px; }
 .rulesheet { z-index: 58; padding: 40px 60px; display: flex; flex-direction: column; gap: 26px; overflow: hidden; }
-.rulesheet header { display: flex; align-items: center; gap: 22px; padding-right: 300px; }
+.rulesheet header { display: flex; align-items: center; gap: 22px; padding-right: 392px; }
 .rulesheet header h1 { font-size: 72px; } .rulesheet header p { font: 600 26px var(--ui); color: var(--muted); margin-right: auto; }
 .rulesheet header .btn { font-size: 22px; }
 .rulesheet .howpics.big { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 30px 24px; margin-block: auto; }
@@ -668,6 +689,7 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 .card.warm [data-act="warm"].held { animation: holdshake .16s linear infinite; }
 .card.warm .threw { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; color: var(--text); font-weight: 600; }
 .card.warm .threw .dice { display: inline-flex; gap: 4px; flex: none; } .card.warm .threw .die { --d: 26px; }
+.pad h3 small.count { font: 600 15px var(--ui); color: var(--muted); margin-left: 6px; }
 .card.reading { text-align: center; } .card.reading h2 { margin-bottom: 6px; }
 .card.myaward { text-align: center; background: var(--gold); color: #1d2038; } .card.myaward h2 { font-size: 30px; margin: 4px 0; } .card.myaward p { margin: 0; font-weight: 600; }
 .card.myaward .eyebrow { background: #1d2038; color: #fbf6e9; }

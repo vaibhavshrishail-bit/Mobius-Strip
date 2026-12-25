@@ -1,6 +1,6 @@
 // Small moments that make the screens feel alive without getting in the way of the game:
 // confetti for the ending, and the picture of the table that is shown between rounds.
-import { icon, esc } from './icons.js?v=191f51a2';
+import { icon, esc } from './icons.js?v=b687e3e5';
 
 // No extras when the device asks for less motion, or when the big screen has been set to Calm.
 const still = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) || document.documentElement.classList.contains('calm');
@@ -22,13 +22,13 @@ export function confetti(root, colors, n = 90) {
 // The table between rounds: every house as a bar of what it is worth, richest on top. Each row starts where the
 // house stood a round ago and slides to where it stands now, so the eye sees who rose and who fell.
 // rows: [{ id, name, color, sigil, now, was }]
-export function standingsBars(rows, { title, note }) {
+export function standingsBars(rows, { title, note, extra }) {
   const max = Math.max(1, ...rows.map(r => Math.max(r.now, r.was))), H = 58;
   const before = [...rows].sort((a, b) => b.was - a.was), after = [...rows].sort((a, b) => b.now - a.now);
   const row = (r) => { const i0 = before.indexOf(r), i1 = after.indexOf(r), up = r.now - r.was;
     return `<div class="rb-row" style="--y0:${i0 * H}px;--y1:${i1 * H}px;--w0:${(r.was / max * 100).toFixed(1)}%;--w1:${(r.now / max * 100).toFixed(1)}%;--pc:${r.color}">
       <span class="tok">${icon(r.sigil, 22)}</span><b>${esc(r.name)}</b><div class="rb-bar"><i></i></div><span class="rb-n">${r.now.toLocaleString('en-US')}</span><small class="${up > 0 ? 'up' : up < 0 ? 'down' : ''}">${up > 0 ? '+' + up.toLocaleString('en-US') : up < 0 ? '−' + Math.abs(up).toLocaleString('en-US') : ''}</small></div>`; };
-  return `<div class="rb-card"><header><h2>${esc(title)}</h2>${note ? `<p>${esc(note)}</p>` : ''}</header><div class="rb-rows" style="height:${rows.length * H}px">${rows.map(row).join('')}</div></div>`;
+  return `<div class="rb-card"><header><h2>${esc(title)}</h2>${note ? `<p>${esc(note)}</p>` : ''}</header><div class="rb-rows" style="height:${rows.length * H}px">${rows.map(row).join('')}</div>${extra || ''}</div>`;
 }
 
 // The three best houses on their steps.

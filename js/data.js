@@ -296,6 +296,8 @@ export function roundsFor(length, players) {
   return L.rounds[Math.max(RULES.minPlayers, Math.min(RULES.maxPlayers, players)) - RULES.minPlayers];
 }
 // A plain-words description of a game length for the table as it stands now.
+// Time left, in the round figure a person would say: to the nearest five minutes, and never less than five.
+export const minutesLeft = (ms) => Math.max(5, Math.round(ms / 60000 / 5) * 5);
 export function lengthBlurb(length, players, speed) {
   const n = Math.max(RULES.minPlayers, Math.min(RULES.maxPlayers, players)), rounds = roundsFor(length, n);
   if (!rounds) return 'No round limit. The first house to be ruined ends the game, and the richest house wins. The Firstlight Stipend fades after round 20.';

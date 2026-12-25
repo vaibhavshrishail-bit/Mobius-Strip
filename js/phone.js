@@ -1,16 +1,16 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER } from './data.js?v=191f51a2';
-import * as E from './engine.js?v=191f51a2';
-import { fxTime } from './host.js?v=191f51a2';
-import { icon, money, esc, die, lumen } from './icons.js?v=191f51a2';
-import { stopArt } from './art.js?v=191f51a2';
-import { howStrip } from './howto.js?v=191f51a2';
-import { eventCard, cardHtml, tradeList } from './cards.js?v=191f51a2';
-import { storyHtml, wireStory } from './story.js?v=191f51a2';
-import { resultFile } from './share.js?v=191f51a2';
-import { Sound } from './sound.js?v=191f51a2';
-import { confetti } from './alive.js?v=191f51a2';
+import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER } from './data.js?v=b687e3e5';
+import * as E from './engine.js?v=b687e3e5';
+import { fxTime } from './host.js?v=b687e3e5';
+import { icon, money, esc, die, lumen } from './icons.js?v=b687e3e5';
+import { stopArt } from './art.js?v=b687e3e5';
+import { howStrip } from './howto.js?v=b687e3e5';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=b687e3e5';
+import { storyHtml, wireStory } from './story.js?v=b687e3e5';
+import { resultFile } from './share.js?v=b687e3e5';
+import { Sound } from './sound.js?v=b687e3e5';
+import { confetti } from './alive.js?v=b687e3e5';
 
 // Small choices a player makes for their own phone, kept on the phone.
 const ONE_SHOT = ['roll', 'buy', 'decline', 'endTurn', 'bid', 'pass', 'start', 'again', 'join', 'gate', 'stay', 'bail', 'lantern', 'trade', 'tradeAccept', 'tradeDecline', 'raise', 'bankrupt', 'claim', 'leave'];
@@ -521,7 +521,7 @@ export class Phone {
       <div class="youare"><span class="tok lg" style="--pc:${me.color}">${icon(me.sigil, 34)}</span><div><small>You are seated as</small><b>${esc(me.name)}</b></div><button class="btn ghost sm" data-act="edit">Change</button></div>
       ${this.warmCard(me)}
       <h3>Houses at the table</h3>${this.seatList(cap)}${controls}
-      <h3>How to play</h3><p class="tableline">${esc(tableLine(s))}</p>${howStrip('grid')}
+      ${this.nightList()}<h3>How to play</h3><p class="tableline">${esc(tableLine(s))}</p>${howStrip('grid')}
       <button class="btn ghost big" data-act="rulesOpen">${icon('book', 20)} The full rules in words</button>
       ${this.textCtl()}
       <button class="btn link" data-act="leaveSeat">Leave this table</button>`;
@@ -531,6 +531,12 @@ export class Phone {
   warmCard(me) {
     const m = (this.state.warm || {})[me.id], thrown = m && m.dice;
     return `<div class="card warm"><div><b>Try your dice</b><p>Hold to shake them on the big screen, let go to throw. It does not count.</p></div><button class="btn primary" data-act="warm">Hold, then let go</button>${thrown ? `<p class="threw"><span class="dice">${m.dice.map(die).join('')}</span> You threw ${m.dice.reduce((x, y) => x + y, 0)}. Listen for your jingle on the big screen.</p>` : ''}</div>`;
+  }
+  // Tonight's scoreboard: wins and awards so far at this table, once a game has been played.
+  nightList() {
+    const s = this.state, n = s.night; if (!n || !n.games) return '';
+    const rows = s.players.map(p => ({ p, r: n.rows[p.id] || { wins: 0, played: 0, awards: [] } })).sort((a, b) => b.r.wins - a.r.wins || b.r.awards.length - a.r.awards.length);
+    return `<h3>Tonight <small class="count">${n.games} ${n.games === 1 ? 'game' : 'games'} played</small></h3><ul class="seatlist wide awardlist nightlist">${rows.map(({ p, r }) => `<li><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 20)}</span><b>${esc(p.name)}</b><small>${r.wins} ${r.wins === 1 ? 'win' : 'wins'}${r.awards.length ? ' · ' + esc(r.awards.slice().reverse().map(k => (AWARDS[k] || {}).name).filter(Boolean).join(', ')) : ''}</small></li>`).join('')}</ul>`;
   }
   speedSegs() { const s = this.state; return Object.entries(RULES.speeds).map(([k, v]) => `<button class="seg ${(s.speed || 'slow') === k ? 'on' : ''}" data-act="speed" data-v="${k}">${v.label}</button>`).join(''); }
   // The result as a picture. It is drawn as soon as the ending appears, because a phone only opens its share
