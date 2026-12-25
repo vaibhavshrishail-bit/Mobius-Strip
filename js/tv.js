@@ -1,4 +1,4 @@
-import { LobbyFilm } from './lobby-film.js?v=562b60e1';
+import { LobbyFilm } from './lobby-film.js?v=atelier1';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
@@ -571,7 +571,7 @@ export class TV {
     if (this.film) this.film.root.hidden = !!this.filmSettings;
     if (!this.filmSettings) {
       if (this.pressing) { this.held = true; return; }
-      if (!this.film) this.film = new LobbyFilm(this.stage);
+      if (!this.film) this.film = new LobbyFilm(this.stage, () => !this.filmSettings && !this.soundOff());
       const count = s.players.length, missing = RULES.minPlayers - count;
       const scan = url && live && !this.opts.linkLost && this.opts.linkKind !== 'tabs';
       const join = this.opts.local ? `<h3>One-screen table</h3><p>${esc(how)}</p>` :
@@ -681,9 +681,9 @@ export class TV {
     this.endHtml = html; this.$ending.innerHTML = html; wireStory(this.$ending, s);
     this.recapKey = match;
     // The result is already on screen. The film is optional, even on a slow link.
-    import('./finale.js?v=562b60e1').then(({ mount }) => {
+    import('./finale.js?v=atelier1').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
-      this.recap = mount(this.$ending, s, this.liveEnd === match && !this.quiet());
+      this.recap = mount(this.$ending, s, this.liveEnd === match && !this.quiet(), () => !this.soundOff());
     }).catch(() => { /* Keep the interactive round chart. */ });
     const key = s.code + ':' + s.round + ':' + w.id + ':' + (s.endedAt || 0); if (this.confettiKey !== key) { this.confettiKey = key; confetti(this.stage, [w.color, '#f2b632', '#fbf6e9', w.color]); this.beep('win'); }
   }

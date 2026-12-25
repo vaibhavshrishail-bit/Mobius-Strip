@@ -1,7 +1,7 @@
 // Static, silent H.264. Native HLS on Apple devices, otherwise append the same
 // fragments to a single MediaSource so the video element survives every join.
 export function streamFilm(video, light, failed) {
-  const base = 'cinema/media/v3/' + (light ? '30/' : '60/');
+  const base = 'cinema/media/v4/' + (light ? '30/' : '60/');
   if (video.canPlayType('application/vnd.apple.mpegurl')) {
     video.src = base + 'index.m3u8';
     return () => {};

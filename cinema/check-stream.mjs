@@ -41,7 +41,7 @@ for (const light of [false,true]) {
   const video={canPlayType:()=>''};
   const stop=streamFilm(video,light,()=>reject(new Error('Stream failure')));
   await done;
-  const base='cinema/media/v3/'+(light?'30/':'60/');
+  const base='cinema/media/v4/'+(light?'30/':'60/');
   assert.equal(count,21);
   assert.match(codec,/^video\/mp4; codecs="avc1\.64[0-9a-f]{4}"$/);
   assert.deepEqual(requests, ['index.m3u8','init.mp4',...Array.from({length:20},(_,i)=>String(i).padStart(2,'0')+'.m4s')].map(name=>base+name));

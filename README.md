@@ -100,11 +100,11 @@ The typefaces in `fonts/` are Rokkitt, Sofia Sans Condensed and Sofia Sans Extra
 
 Choose **Host on this screen** to watch four pawns cross the Möbius strip. **Settings** opens the full setup controls. The number of demo pawns has no effect on the three-to-eight-house game. The host can start immediately, even if video playback is paused or unavailable.
 
-[Film source, rebuild instructions and tests](cinema/README.md)
+[4K master, playback files, music and rebuild instructions](cinema/atelier/README.md)
 
 ## Closing cinematic
 
-After the awards, the host shows the winner, standings and rematch button immediately. A 25-second animation plays next to them. Use **Pause**, **Replay**, **Expand** or **Round chart**. Escape exits the expanded view. Calm mode, reduced motion and reopening a finished table keep the chart visible until you select **Show recap** and **Play recap**. Phones keep their existing results view.
+After the awards, the host shows the winner, standings and rematch button immediately. A 30-second animation plays next to them. Use **Pause**, **Replay**, **Expand** or **Round chart**. Escape exits the expanded view. Calm mode, reduced motion and reopening a finished table keep the chart visible until you select **Show recap** and **Play recap**. Phones keep their existing results view.
 
 The game host runs the following sequence locally in `js/finale.js`. GitHub Pages serves the code and fonts. No AI service, keys, video upload, extra hosting job or manual edits are needed per match. It plays on the host without saving a video file.
 
@@ -113,8 +113,8 @@ The game host runs the following sequence locally in `js/finale.js`. GitHub Page
 | 0–5 | Two lanes on the twisted strip show final ownership in house colors, with flags and building levels. |
 | 5–10 | The leading traveler crosses the Twist. The distance is the engine's forward step count. The motion illustrates the journey. All tied leaders are named. |
 | 10–15 | The chart follows actual end-of-round net worth. A champion who overtook another house gets a comeback highlight. Otherwise the recap highlights the largest single-round gain or final worth. |
-| 15–20 | The champion's estate has a tower per held stop around a central seat. The spotlight goes to the highest building level, with list price breaking ties. |
-| 20–25 | The winner's color, crest, final worth and margin appear. Winner order comes directly from the game's standings. |
+| 15–22 | The champion's estate has a tower per held stop around a central seat. The spotlight goes to the highest building level, with list price breaking ties. |
+| 22–30 | The crown descends over the crest as fireworks light the skyline. The winner's color, crest, final worth and margin appear. Winner order comes directly from the game's standings. |
 
 ### Verify a change
 
@@ -123,6 +123,8 @@ Run these commands at the repository root with Node 22 or newer.
 ```sh
 node cinema/test-finale.mjs
 node cinema/test.mjs
+node cinema/test-score.mjs
+node cinema/check-stream.mjs
 ```
 
 The first test runs 180 games through the rules and bot engines, then checks playback and cleanup with a simulated screen. To check the real browser, start a table with rivals, call the last round and finish it. Skip or complete the awards. Check that the podium and rematch appear before the movie finishes. Toggle the chart, replay, expand and start a new game mid-replay. With Calm turned on, confirm the chart appears first. If the optional film module or canvas is unavailable, the chart and standings still work.

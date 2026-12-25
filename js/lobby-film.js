@@ -1,19 +1,21 @@
+import { scoreTrack } from './score-track.js?v=atelier1';
 // Only the host constructs a player. The QR and actions are kept outside the film.
 import { REALMS, REALM_STOPS, STOPS, GAME_NAME, TAGLINE } from './data.js?v=562b60e1';
-import { streamFilm } from './film-stream.js?v=562b60e1';
+import { streamFilm } from './film-stream.js?v=atelier1';
 import { esc } from './icons.js?v=562b60e1';
 
 const chapters = Object.entries(REALM_STOPS).map(([key, ids]) => ({
   ...REALMS[key], stops: ids.map(id => STOPS[id].name).join('   ·   ')
 }));
-const media = 'cinema/media/';
+const media = 'cinema/media/v4/';
 
 export class LobbyFilm {
-  constructor(stage) {
+  constructor(stage, sound) {
+    this.track=scoreTrack('tour',sound,true);
     const root = this.root = document.createElement('section');
     root.className = 'tour';
     root.innerHTML = `
-      <video muted loop playsinline preload="none" aria-hidden="true" poster="${media}still.jpg?v=tour3"></video>
+      <video muted loop playsinline preload="none" aria-hidden="true" poster="${media}still.jpg?v=tour4"></video>
       <div class="tour-brand"><h1>${esc(GAME_NAME)}</h1><p>${esc(TAGLINE)}</p></div>
       <div class="tour-caption">
         <div class="tour-route">${chapters.map(() => '<i></i>').join('')}<span></span></div>
@@ -30,11 +32,13 @@ export class LobbyFilm {
       else if (!this.stopStream || v.error) this.load(false);
       else this.play();
     };
-    v.onplaying = () => { this.button.textContent = 'Pause film'; this.sample = null; };
-    v.onpause = () => { this.button.textContent = 'Play film'; };
+    v.onwaiting = () => this.track.sync(v.currentTime,false);
+    v.onplaying = () => { this.track.sync(v.currentTime,true); this.button.textContent = 'Pause film'; this.sample = null; };
+    v.onpause = () => { this.track.sync(v.currentTime,false); this.button.textContent = 'Play film'; };
     v.ontimeupdate = () => {
       if (v.readyState < 2) return;
       this.caption(v.currentTime);
+      this.track.sync(v.currentTime,!v.paused && v.readyState>=3);
       if (this.light || !v.getVideoPlaybackQuality || v.paused || document.hidden) return;
       const q = v.getVideoPlaybackQuality();
       if (!this.sample) this.sample = q;
@@ -45,6 +49,7 @@ export class LobbyFilm {
       }
     };
     this.failed = v.onerror = () => {
+      this.track.sync(v.currentTime,false);
       if (!this.light) this.load(true);
       else {
         if (this.stopStream) this.stopStream();
@@ -109,7 +114,8 @@ export class LobbyFilm {
 
   destroy() {
     const v = this.video;
-    v.onplaying = v.onpause = v.onloadedmetadata = v.ontimeupdate = v.onerror = null;
+    this.track.destroy();
+    v.onwaiting = v.onplaying = v.onpause = v.onloadedmetadata = v.ontimeupdate = v.onerror = null;
     if (this.stopStream) this.stopStream();
     v.pause(); v.removeAttribute('src'); v.load();
     this.root.remove();

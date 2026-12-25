@@ -1,9 +1,10 @@
-// The last orbit. The host draws the same 25-second story on any replay.
+import { scoreTrack } from './score-track.js?v=atelier1';
+// The last orbit. The host draws the same 30-second story on any replay.
 // No requests for a render, no player names sent off the host, no writes to game state.
 import { STOPS, HALF_N, REALM_STOPS, REALMS } from './data.js?v=562b60e1';
 import { icon } from './icons.js?v=562b60e1';
 
-export const seconds = 25;
+export const seconds = 30;
 const {PI, sin, cos, abs, min, max, floor} = Math, TAU = 2*PI;
 const cap = x => min(1,max(0,x)), mix = (a,b,t) => a+(b-a)*t;
 const ease = t => (t=cap(t), t*t*(3-2*t));
@@ -256,9 +257,71 @@ export function painter(c, m, makeCanvas) {
   }
   // Each stop becomes a tower on the rotating model. Its height depends on the
   // real building level. The central seat carries the house flag.
+  // A succession of parallax ridges frames the estate. Night lights and flags
+  // use the winner's colors. All silhouettes have stable seeds across frames.
+  function valley(t,highlight) {
+    glow(1330+140*sin(.33*t),435,1090,highlight,.41);
+    for(let i=0;i<4;i++){
+      const y0=431+140*i,phase=(t*(8+i*8))%44;
+      const vertex=j=>{
+        const x=j*44-phase,u=x+phase+t*(8+i*8)-phase;
+        return [x,y0-104*cos(.004*u+5*i)-67*sin(.023*u+i*.91)-23*sin(.094*u+3*i)];
+      };
+      const pts=Array.from({length:48},(_,j)=>vertex(j-1));
+      fill([...pts,[2030,1080],[-50,1080]],linear(0,y0-180,0,y0+230,['#675283','#433564','#282240','#151530'][i],'#090f25'));
+      line(pts,'#d0acf93a',2);
+      if(i<3) {
+        for(let k=0;k<61;k++){
+          const x=(k*42+5000-t*(i+1)*18)%2480-200;
+          const y=y0+75+sin(k*6.1)*58;
+          const h=20+rng(k+32*i)*98;
+          c.fillStyle=['#413257','#2e2549','#181430'][i];c.fillRect(x,y-h,37,300);
+          const col=c.fillStyle;
+          fill([[x-3,y-h],[x+19,y-1.36*h],[x+40,y-h]],col);
+          c.fillStyle=k%5?'#ffc160aa':'#ffda7d';
+          for(let j=0;j<4;j++)c.fillRect(x+5+j*7,y-h+12+floor(rng(k+j)*3)*9,3,6);
+        }
+      }
+    }
+    c.fillStyle=linear(0,400,0,1070,'#04072100','#060c24d5');c.fillRect(0,400,1920,680);
+  }
+  // A projecting, rotating coronet with alternating metalwork and inlaid
+  // house stones. The reverse half is drawn first and occluded by the front.
+  function coronet(t,p) {
+    const turn=.85*(1-ramp(.4,2.4,t))+.14*sin((t-2.4)*1.2);
+    const downdraft=1-ramp(.15,1.73,t);
+    c.save();c.translate(0,-161-312*downdraft+9*sin(8*t)*Math.exp(-max(0,t-1.7)*3));
+    const at=(a,y,r=1)=>[sin(a+turn)*(167-y*.24)*r,y+cos(a+turn)*23*r];
+    const parts=[];
+    for(let j=0;j<10;j++){
+      const a=TAU*j/10,b=a-PI/10,d=a+PI/10;
+      const h=j%2?-91:-145, top=at(a,h), stone=at(a,-59);
+      parts.push({z:cos(a+turn),draw:()=>{
+        const brightness=cos(a+turn);
+        const base=at(a,-4),v=at(b,-28),w=at(d,-28);
+        const luster=linear(0,-139,0,17,'#fffdd2','#ffc665','#9e5419','#fff89e','#c67d2c');
+        fill([v,top,w,at(d,0),at(b,0)],brightness<0?'#67342b':luster);
+        fill([v,top,base,at(b,0)],brightness<0?'#291938':'#7e401f85');
+        line([v,top,w],brightness<0?brass:cream,3);
+        line([at(b,-17),at(d,-17)],brass,5);
+        line([at(b,-13),at(d,-13)],gold,4);
+        if(brightness>0){
+          gem(...stone,j%2?12:23,'#59251f');gem(...stone,j%2?9:19,cream);
+          gem(...stone,j%2?7:16,p.color);
+          glow(...top,40,gold,.86);disk(...top,8,cream);
+        }
+      }});
+    }
+    parts.sort((a,b)=>a.z-b.z).forEach(k=>k.draw());
+    for(const [h,col,r] of [[5,brass,13],[0,gold,8],[-3,cream,3]]){
+      line(Array.from({length:43},(_,i)=>at((i/42-.5)*PI-turn,h)),col,r);
+    }
+    c.restore();
+  }
   function estate(t){
     const {win:w,held}=m, accent=tint(w.color,.62),best=held[0];
-    const x=1340,y=704;
+    const x=1340,y=729;
+    valley(t,w.color);
     glow(x,502,694,w.color,.48);
     sun(x+105-35*t,360,124);
     for(let i=0;i<4;i++)ring(x,y,403+i*35,i?'#ffd28d46':gold,2,140+14*i);
@@ -285,6 +348,10 @@ export function painter(c, m, makeCanvas) {
         fill([edge(j),[u,top],edge(j+1)],['#292748','#58577d','#44406c','#252245','#12132d','#191839'][j+3]);
       }
       gem(u,top,9,cream);
+      for(let j=1;j<=4;j++) {
+        const yy=base-r*.28*j;
+        disk(u,yy,r*(1.22-j*.22),j===1?gold:'#a07250',1.7);
+      }
       if(!i){
         line([[u,top],[u,top-99]],gold,5);
         fill([[u+2,top-97],[u+128,top-86+8*sin(t*4)],[u+97,top-57],[u+128,top-21+5*sin(t*4)],[u+2,top-32]],w.color);
@@ -292,12 +359,42 @@ export function painter(c, m, makeCanvas) {
       }
     };
     const city=held.map((d,i)=>{
-      const a=TAU*i/held.length+t*.57;
-      return {z:sin(a),draw:()=>spire(x+cos(a)*264,y+sin(a)*86,min(57,595/held.length),
-        (94+22*(d.i%4)+d.level*29)*ramp(i*.035,1+i*.035,t)+3,d.i+1)};
+      const a=TAU*i/held.length+t*.43;
+      const z=sin(a),k=1/(1-.132*z);
+      const r=min(57,550/held.length)*k,h=(93+16*(d.i%4)+d.level*32)*ramp(.1+i*.06,1.66+i*.06,t)*k+5;
+      return {z,draw:()=>{
+        const u=x+cos(a)*255*k,v=y+z*80*k;
+        spire(u,v,r,h,d.i+1);
+        if(h>100){
+          const yy=v-h+39;
+          fill([[u-17,yy-19],[u+17,yy-19],[u+17,yy+20],[u,yy+31],[u-17,yy+20]],ink);
+          seal(w,u,yy,15,gold);
+        }
+      }};
     });
-    city.push({z:0,draw:()=>spire(x,y,83,90+216*ramp(0,1.15,t),0)});
+    city.push({z:0,draw:()=>{
+      for(const side of [-1,1])spire(x+side*93,y+9,39,62+194*ramp(.1,1.18,t),8);
+      spire(x,y,81,90+223*ramp(0,1.55,t),0);
+    }});
     city.sort((a,b)=>a.z-b.z).forEach(a=>a.draw());
+    // Walls rise around the lit buildings, all resting on the same dais.
+    const k=ramp(.66,2.48,t);
+    for(let j=-11;j<11;j++){
+      const gate=j===0||j===-1;
+      const wall=(i,l)=>[x+341*sin(i*PI/22),y+105*cos(i*PI/22)-l*k];
+      const hi=gate?26:55;
+      fill([wall(j,0),wall(j+1,0),wall(j+1,hi),wall(j,hi)],j%2?'#342947':'#28223b');
+      line([wall(j,hi),wall(j+1,hi)],gold,4);
+      if(!gate){
+        const [u,v]=wall(j+.5,18);
+        c.fillStyle=gold;c.fillRect(u-2,v-6*k,4,13*k);
+      }
+    }
+    for(const i of [-9,-5,-1,1,5,9]){
+      const u=x+340*sin(i*PI/22),v=y+103*cos(i*PI/22);
+      spire(u,v,22,89*k+2,4);
+    }
+    c.fillStyle=linear(0,0,920,0,'#070b21ef','#070b21bb','#070b2100');c.fillRect(0,120,920,890);
     const left=(str,j,size,col=cream,slab=false)=>label(str,132,j,size,col,678,slab,'left');
     left(w.name,298,85,cream,true);
     left(count(held.length,'stop')+' held',420,73,accent);
@@ -323,7 +420,19 @@ export function painter(c, m, makeCanvas) {
   }
   function victory(t){
     const {win:w}=m,x=960,y=469;
+    valley(t,w.color);
     const rise=ramp(.03,1.37,t);
+    for(let i=0;i<22;i++){
+      const a=i*TAU/22+.08*t;
+      const ray=(phi,r)=>[x+cos(phi)*r,y+sin(phi)*r];
+      fill([ray(a,210),ray(a-.08,1120),ray(a+.07,1120)],'#ffd37c0a');
+    }
+    const fall=ramp(.75,1.95,t);
+    for(let i=0;i<96;i++){
+      const u=(rng(i)*1920+140*sin(t*1.3+i)),v=((t*(132+rng(i+42)*94)+i*177)%1250)-110;
+      c.save();c.translate(u,v);c.rotate(i+t*2.6);c.globalAlpha*=fall*.89;
+      c.fillStyle=i%3?gold:w.color;c.fillRect(-5,-8,10*cos(t*4+i),19);c.restore();
+    }
     fireworks(t,344,335,0,gold);fireworks(t,1584,320,2,w.color);
     glow(x,y,612,w.color,.72);glow(x,y,430,gold,.46);
     c.save();c.translate(x,y);c.scale(.74+.26*rise,.74+.26*rise);
@@ -347,19 +456,15 @@ export function painter(c, m, makeCanvas) {
     disk(0,0,208,gilded);disk(0,0,197,ink);ring(0,0,187,gold,4);
     enamel(0,0,170,w.color);disk(0,0,148,'#090f29ac');ring(0,0,147,cream,3);
     seal(w,0,4,121,'#050619');seal(w,0,0,121,cream);
-    c.translate(0,-163-85*(1-rise));
-    const crown=[[-111,6],[-151,-111],[-70,-60],[0,-152],[70,-60],[151,-111],[111,6]];
-    fill(crown,gilded);line(crown,cream,5);
-    for(const [a,b] of [crown[1],crown[3],crown[5]]){glow(a,b,52,gold,.73);disk(a,b,11,cream);}
-    for(const a of [-79,0,79])gem(a,-31,a?13:24,a?ink:w.color);
-    c.fillStyle=gilded;c.fillRect(-114,10,228,17);
+    coronet(t,w);
     c.restore();
+    c.fillStyle=linear(0,717,0,1080,'#060a2000','#060a20d9','#060a20');c.fillRect(0,717,1920,363);
     label(w.name,960,854,133,cream,1690,true);
     const extra=m.margin>0?'   •   Won by '+fmt(m.margin):m.margin===0?'   •   Tied on worth':'   •   Last house standing';
     label(fmt(m.worth)+' lumens'+extra,960,976,58,gold,1660);
   }
   return time=>{
-    const t=min(seconds,max(0,time)),n=min(4,floor(t/5)),u=t-5*n;
+    const t=min(seconds,max(0,time)),n=t<15?floor(t/5):t<22?3:4,u=t-(n===4?22:5*n);
     c.save();c.scale(c.canvas.width/1920,c.canvas.height/1080);c.lineJoin='round';c.lineCap='round';
     heaven(t);
     if(n<2)journey(t);
@@ -373,10 +478,11 @@ export function painter(c, m, makeCanvas) {
     label('0'+(n+1)+'   /   05',1824,79,39,cream,240,false,'right');
     for(let i=0;i<5;i++){
       const x=87+i*351;line([[x,1042],[x+341,1042]],'#ffffff35',5);
-      if(t>i*5)line([[x,1042],[x+341*cap(t/5-i),1042]],gold,5);
+      const cue=[0,5,10,15,22,30];
+      if(t>cue[i])line([[x,1042],[x+341*cap((t-cue[i])/(cue[i+1]-cue[i])),1042]],gold,5);
     }
     // Brief eclipses mask the camera cuts after the continuous first ten seconds.
-    const d=min(abs(t-10),abs(t-15),abs(t-20));
+    const d=min(abs(t-10),abs(t-15),abs(t-22));
     if(d<.36) {c.fillStyle=ink;c.globalAlpha=1-ramp(0,.36,d);c.fillRect(0,0,1920,1080);}
     c.restore();
   };
@@ -384,7 +490,7 @@ export function painter(c, m, makeCanvas) {
 
 // Enhance the existing result only after the first frame succeeds. If the browser
 // lacks canvas or drops the module request, the original podium and chart remain.
-export function mount(root,state,autoplay) {
+export function mount(root,state,autoplay,sound) {
   const column=root.querySelector('.crown'), plot=column.querySelector('[data-story]');
   const makeCanvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
   const model=score(state);
@@ -405,6 +511,7 @@ export function mount(root,state,autoplay) {
   const ctx=canvas.getContext('2d',{alpha:false});
   const draw=painter(ctx,model,makeCanvas);
   let time=0,frame=0,last=null,running=false,wide=false,closed=false,slow=0,light=false;
+  const track=scoreTrack('winner',sound);
   function expand(on) {
     wide=on;root.classList.toggle('orbit-wide',wide);
     size.textContent=wide?'Show standings':'Expand';
@@ -412,7 +519,7 @@ export function mount(root,state,autoplay) {
     paint();
   }
   function pause(){
-    running=false;cancelAnimationFrame(frame);last=null;
+    running=false;track.sync(time,false);cancelAnimationFrame(frame);last=null;
     play.textContent=time===seconds?'Play again':time?'Resume':'Play recap';
     restart.hidden=time===seconds;
   }
@@ -430,6 +537,7 @@ export function mount(root,state,autoplay) {
       if(slow>=8 && !light){light=true;canvas.width=960;canvas.height=540;}
     }
     last=now;paint();
+    track.sync(time,running && time<seconds);
     if(closed)return;
     if(time>=seconds){pause();if(wide)expand(false);return;}
     frame=requestAnimationFrame(tick);
@@ -449,7 +557,7 @@ export function mount(root,state,autoplay) {
   function key(e){if(e.key==='Escape' && wide)expand(false);}
   function visible(){last=null;}
   function destroy(){
-    closed=true;pause();root.classList.remove('orbit-wide');if(plot)plot.hidden=false;
+    closed=true;pause();track.destroy();root.classList.remove('orbit-wide');if(plot)plot.hidden=false;
     document.removeEventListener('keydown',key);
     document.removeEventListener('visibilitychange',visible);wrap.remove();
   }

@@ -52,7 +52,7 @@ function step(t){assert.equal(queue.size,1);const f=queue.get(id);queue.delete(i
 for(const sigil of SIGILS){
   const model=score(equal);model.win.sigil=sigil;
   const draw=painter(ctx,model,()=>new Element());
-  for(const t of [0,7,13,17,23]) draw(t);
+  for(const t of [0,7,13,17,21,23,26,29.9,30]) draw(t);
 }
 const game=play(4), root=new Element(),col=root.querySelector('.crown'),plot=col.querySelector('[data-story]');
 const handle=mount(root,game,true),wrap=col.added,button=k=>wrap.querySelector('[data-'+k+']').onclick();
@@ -67,7 +67,7 @@ const tv=Object.assign(Object.create(TV.prototype),{state:game,$ending:root,stag
 game.revealed=true;tv.renderEnding();
 assert(root.innerHTML.includes('Set up a new game'));
 assert(root.innerHTML.includes(score(game).win.name));
-await import('../js/finale.js?v=orbit1');await new Promise(resolve=>setTimeout(resolve,10));
+await import('../js/finale.js?v=atelier1');await new Promise(resolve=>setTimeout(resolve,10));
 assert(tv.recap);step(0);const before=tv.recap;tv.renderEnding();assert.equal(before,tv.recap);
 tv.stopRecap();assert.equal(queue.size,0);assert.equal(handlers.size,0);
 tv.renderEnding();tv.stopRecap();await new Promise(resolve=>setTimeout(resolve,10));
