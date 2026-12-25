@@ -29,7 +29,7 @@ roll, claim, bid, build, mortgage and trade.
 - The richest house wears a crown on its token and its card, and between rounds the big screen shows every house's worth as bars
 - The board moves without getting in the way: buildings rise, a Citadel flies a pennant in its house colour, fog drifts over the Mist and thickens while a house is lost there, the Twist flashes as a house comes round it, and coins rain on Firstlight
 - Every house picks one of 24 jingles, played on the big screen when its turn starts
-- A proper ending: the screen wears a gold edge in the last round, then a podium, confetti, and an award for the houses that did not win, such as The Traveler, Paying the Troll and Lost in the Mist
+- A proper ending: the screen wears a gold edge in the last round, then a podium, confetti, and an award for every house at the table, such as The Traveler, Paying the Troll and Lost in the Mist
 - Slow, Normal and Fast playback (a new table starts at Slow), and a pause any player can use
 - Nothing happens to a house silently: trade offers and their answers, the opening hand and the final round pop up on the phones involved, and a bar on every tab says when the table is waiting on you
 - How to play in eight pictures, with the full rules in words one tap behind, and tips on each phone the first time a player rolls, is offered a stop, bids or can build

@@ -26,6 +26,7 @@ export const RULES = {
   auctionOpenMs: 14000,
   auctionBidMs: 8000,
   flipMs: 6000,          // how long a face-down card waits for its house before the host screen turns it over
+  shakeMs: 10000,        // the longest the dice rattle on the big screen for one held roll button
   exchangeBonus: 50,
   fadeFrom: 20,
   fadeStep: 10,
@@ -368,7 +369,7 @@ export const RULEBOOK = [
   { title: 'Where you land', lines: [
     'A free stop: claim it at its price, or pass and every phone bids for it.',
     'A stop another house holds: pay its toll. A mortgaged stop charges nothing.',
-    'Fate or Favor: draw a card. Its last sentence says exactly what happens.',
+    'Fate or Favor: a card lands face down. Turn it over on your phone. Its last sentence says exactly what happens.',
     `A tithe: pay ${LEVIES.map(x => `${pct(x.rate)}% at the ${x.name}`).join(' or ')}, of everything your house is worth. Never less than ${LEVIES[0].min}.`,
     `${STOPS[EXCHANGE_POS].name}: a random free stop goes to auction.`,
     `${STOPS.find(x => x.type === 'fogwall').name}: go to ${STOPS[MISTS_POS].name}, lost in the fog.`,

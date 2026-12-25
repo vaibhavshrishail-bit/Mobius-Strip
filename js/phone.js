@@ -1,16 +1,16 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER } from './data.js?v=bf49ee1f';
-import * as E from './engine.js?v=bf49ee1f';
-import { fxTime } from './host.js?v=bf49ee1f';
-import { icon, money, esc, die, lumen } from './icons.js?v=bf49ee1f';
-import { stopArt } from './art.js?v=bf49ee1f';
-import { howStrip } from './howto.js?v=bf49ee1f';
-import { eventCard, cardHtml, tradeList } from './cards.js?v=bf49ee1f';
-import { storyHtml, wireStory } from './story.js?v=bf49ee1f';
-import { resultFile } from './share.js?v=bf49ee1f';
-import { Sound } from './sound.js?v=bf49ee1f';
-import { confetti } from './alive.js?v=bf49ee1f';
+import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER } from './data.js?v=589ae5da';
+import * as E from './engine.js?v=589ae5da';
+import { fxTime } from './host.js?v=589ae5da';
+import { icon, money, esc, die, lumen } from './icons.js?v=589ae5da';
+import { stopArt } from './art.js?v=589ae5da';
+import { howStrip } from './howto.js?v=589ae5da';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=589ae5da';
+import { storyHtml, wireStory } from './story.js?v=589ae5da';
+import { resultFile } from './share.js?v=589ae5da';
+import { Sound } from './sound.js?v=589ae5da';
+import { confetti } from './alive.js?v=589ae5da';
 
 // Small choices a player makes for their own phone, kept on the phone.
 const ONE_SHOT = ['roll', 'buy', 'decline', 'endTurn', 'bid', 'pass', 'start', 'again', 'join', 'gate', 'stay', 'bail', 'lantern', 'trade', 'tradeAccept', 'tradeDecline', 'raise', 'bankrupt', 'claim', 'leave'];
@@ -18,7 +18,7 @@ const pref = (k) => { try { return localStorage.getItem(k); } catch (e) { return
 const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } };
 // What a new player is told the first time each thing comes up. Shown once per house per game, and never with Tips off.
 const COACH = {
-  roll: 'Tap to roll. Your token moves that many stops along the strip on the big screen, always left to right.',
+  roll: 'Tap to roll, or hold to shake the dice and let go to throw. Your token moves that many stops along the strip on the big screen, always left to right.',
   buy: 'Claim it and every house that lands here pays you a toll. Send it to auction and every phone bids, yours included.',
   auction: 'The highest bid when the bar empties wins the stop. Pass if it is too rich for you.',
   build: 'You hold a whole realm, so its tolls are doubled. Open Holdings to build: every lodge raises the toll again.',

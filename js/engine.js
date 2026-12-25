@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText, diceFor } from './data.js?v=bf49ee1f';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText, diceFor } from './data.js?v=589ae5da';
 export { roundsFor };
 
 let NOW = 0;
@@ -341,19 +341,33 @@ function endGame(state, why) {
     while (i > 0 && h[i - 1].w[wi] >= Math.max(...h[i - 1].w)) i--;
     state.story.lead = i > 1 && i < h.length ? { r: h[i].r, p: w.id } : null;
   }
-  // Awards. Each kind goes to the house that clearly leads it (a tie gives it to nobody). One award a house,
-  // handed out from the bottom of the standings up, so the houses that did not win are the first to get one.
+  // Awards, one a house and no award twice. First each kind goes to the house that clearly leads it, handed out
+  // from the bottom of the standings up, so the houses that did not win are served first. Then every house still
+  // without one takes the award it has the best claim to among those left: the kind where it stands highest at the
+  // table and has something to show for it. A tie for the lead is settled then, for the house lower in the standings.
+  const live = state.players.filter(q => !q.out), kinds = Object.keys(AWARDS);
+  const val = (k, q) => k === 'cash' ? q.cash : k === 'stops' ? stopsOf(state, q.id).length : k === 'falls' ? (q.falls || 0) : (q.st && q.st[k]) || 0;
   const lead = {};
-  for (const k of Object.keys(AWARDS)) {
-    const val = (q) => k === 'cash' ? q.cash : k === 'stops' ? stopsOf(state, q.id).length : k === 'falls' ? (q.falls || 0) : (q.st && q.st[k]) || 0;
-    const vals = state.players.filter(q => !q.out).map(q => ({ id: q.id, n: val(q) })).sort((a, b) => b.n - a.n);
+  for (const k of kinds) {
+    const vals = live.map(q => ({ id: q.id, n: val(k, q) })).sort((a, b) => b.n - a.n);
     if (vals.length && vals[0].n > 0 && (vals.length < 2 || vals[0].n > vals[1].n)) lead[k] = vals[0];
   }
-  state.awards = []; const given = new Set();
-  for (const r of [...state.standings].reverse()) {
-    const k = Object.keys(AWARDS).find(x => lead[x] && lead[x].id === r.id && !given.has(x));
-    if (k) { given.add(k); state.awards.push({ k, id: r.id, n: lead[k].n }); }
+  const given = new Set(), won = {}, upward = [...state.standings].reverse().filter(r => !r.out);
+  for (const r of upward) {
+    const k = kinds.find(x => lead[x] && lead[x].id === r.id && !given.has(x));
+    if (k) { given.add(k); won[r.id] = { k, id: r.id, n: lead[k].n }; }
   }
+  for (const r of upward) {
+    if (won[r.id]) continue;
+    const q = getP(state, r.id); let best = null;
+    for (const k of kinds) {
+      if (given.has(k)) continue; const n = val(k, q); if (!(n > 0)) continue;
+      const rank = live.filter(o => val(k, o) > n).length;
+      if (!best || rank < best.rank) best = { k, n, rank };
+    }
+    if (best) { given.add(best.k); won[r.id] = { k: best.k, id: r.id, n: best.n }; }
+  }
+  state.awards = upward.map(r => won[r.id]).filter(Boolean);
   say(state, why === 'last' ? `${w.name} is the last house standing.` : why === 'ruin' ? `${w.name} holds the richest house on the Strip as the first house falls.` : `The final round is over. ${w.name} holds the richest house on the Strip.`, 'good', w.id);
   fx(state, { k: 'end', p: w.id });
 }
@@ -542,6 +556,8 @@ export function tick(state, now) {
   NOW = now;
   if (state.paused) return false;
   if (state.phase === 'playing' && state.auction && now >= state.auction.ends) { finishAuction(state); state.v++; return true; }
+  // A phone that drops off the table while its roll button is held must not leave the dice rattling for good.
+  if (state.shake && now - (state.shakeAt || 0) > RULES.shakeMs) { state.shake = null; state.v++; return true; }
   return false;
 }
 
@@ -925,7 +941,7 @@ function callLast(state, pid, it) {
 function shakeIntent(state, pid, it) {
   const t = state.turn;
   if (state.phase !== 'playing' || !t || t.p !== pid || t.stage !== 'roll') { if (state.shake === pid) state.shake = null; return err('It is not your roll.'); }
-  state.shake = it.on ? pid : null; return ok();
+  state.shake = it.on && !state.paused ? pid : null; state.shakeAt = NOW; return ok();
 }
 
 // Speed and pause belong to the table, not to a turn, so they work in any phase.
@@ -939,11 +955,12 @@ function tableIntent(state, pid, it, now) {
   if (!seated) return err('You are not seated at this table.');
   if (state.phase !== 'playing') return err('There is nothing to pause yet.');
   const on = !!it.on; if (on === !!state.paused) return ok();
-  if (on) { state.paused = true; state.pausedAt = now; state.pausedBy = pid === '#host' ? null : pid; }
+  if (on) { state.paused = true; state.pausedAt = now; state.pausedBy = pid === '#host' ? null : pid; state.shake = null; }
   else {
     const gap = Math.max(0, now - (state.pausedAt || now));
     if (state.auction) state.auction.ends += gap;
     if (state.due) state.due += gap;
+    if (state.turn && state.turn.card) state.turn.card.at = (state.turn.card.at || now) + gap; // a card lying face down waits out the pause too
     state.paused = false; state.pausedAt = 0; state.pausedBy = null; state.resumedGap = gap;
   }
   return ok();

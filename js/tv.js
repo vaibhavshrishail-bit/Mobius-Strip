@@ -1,16 +1,16 @@
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor } from './data.js?v=bf49ee1f';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext } from './engine.js?v=bf49ee1f';
-import { Board, W, H, miniBoard } from './board.js?v=bf49ee1f';
-import { fxTime, ROUND_BEAT } from './host.js?v=bf49ee1f';
-import { confetti, standingsBars, podium } from './alive.js?v=bf49ee1f';
-import { eventCard, cardHtml } from './cards.js?v=bf49ee1f';
-import { howStrip } from './howto.js?v=bf49ee1f';
-import { Sound, stingOf } from './sound.js?v=bf49ee1f';
-import { storyHtml, wireStory } from './story.js?v=bf49ee1f';
-import { icon, money, esc, die, lumen } from './icons.js?v=bf49ee1f';
+import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor } from './data.js?v=589ae5da';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext } from './engine.js?v=589ae5da';
+import { Board, W, H, miniBoard } from './board.js?v=589ae5da';
+import { fxTime, ROUND_BEAT } from './host.js?v=589ae5da';
+import { confetti, standingsBars, podium } from './alive.js?v=589ae5da';
+import { eventCard, cardHtml } from './cards.js?v=589ae5da';
+import { howStrip } from './howto.js?v=589ae5da';
+import { Sound, stingOf } from './sound.js?v=589ae5da';
+import { storyHtml, wireStory } from './story.js?v=589ae5da';
+import { icon, money, esc, die, lumen } from './icons.js?v=589ae5da';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
