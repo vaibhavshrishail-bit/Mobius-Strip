@@ -1,16 +1,16 @@
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor } from './data.js?v=479100e9';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext } from './engine.js?v=479100e9';
-import { Board, W, H, miniBoard } from './board.js?v=479100e9';
-import { fxTime, ROUND_BEAT } from './host.js?v=479100e9';
-import { confetti, standingsBars, podium } from './alive.js?v=479100e9';
-import { eventCard, cardHtml } from './cards.js?v=479100e9';
-import { howStrip } from './howto.js?v=479100e9';
-import { Sound, stingOf } from './sound.js?v=479100e9';
-import { storyHtml, wireStory } from './story.js?v=479100e9';
-import { icon, money, esc, die, lumen } from './icons.js?v=479100e9';
+import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor } from './data.js?v=bf49ee1f';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext } from './engine.js?v=bf49ee1f';
+import { Board, W, H, miniBoard } from './board.js?v=bf49ee1f';
+import { fxTime, ROUND_BEAT } from './host.js?v=bf49ee1f';
+import { confetti, standingsBars, podium } from './alive.js?v=bf49ee1f';
+import { eventCard, cardHtml } from './cards.js?v=bf49ee1f';
+import { howStrip } from './howto.js?v=bf49ee1f';
+import { Sound, stingOf } from './sound.js?v=bf49ee1f';
+import { storyHtml, wireStory } from './story.js?v=bf49ee1f';
+import { icon, money, esc, die, lumen } from './icons.js?v=bf49ee1f';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -228,9 +228,10 @@ export class TV {
         this.dice = null; this.board.focus(-1); this.board.spot(false);
         if (!this.roundWorth) this.roundWorth = Object.fromEntries(s.players.map(p => [p.id, netWorth(s, p.id)]));
         if (f.nr) await this.roundBeat(f);
-        this.crownLeader(); this.render();
-        if (f.last && !this.finaleRung) { this.finaleRung = true; this.beep('finale'); }
-        const who = getP(s, f.p); this.jingle(who && who.jingle);
+        // One sound at a time: when the crown moves or the last round begins, the house jingle waits for that sound to finish.
+        let late = this.crownLeader() ? 0.6 : 0; this.render();
+        if (f.last && !this.finaleRung) { this.finaleRung = true; this.beep('finale', late); late += 1.1; }
+        const who = getP(s, f.p); this.jingle(who && who.jingle, late);
         return wait(f.nr ? Math.max(0, t - ROUND_BEAT * x) : t);
       }
       case 'dice': {
@@ -292,7 +293,7 @@ export class TV {
   }
   // ---------- moments ----------
   // A house's own jingle, when its turn begins.
-  jingle(id) { const ac = this.ac; if (!ac || !this.sound || this.muted || ac.state !== 'running') return; try { this.sound.jingle(id); } catch (e) { /* no sound, no harm */ } }
+  jingle(id, delay = 0) { const ac = this.ac; if (!ac || !this.sound || this.muted || ac.state !== 'running') return; try { this.sound.jingle(id, delay); } catch (e) { /* no sound, no harm */ } }
   // While a house holds its roll button down, the dice on the big screen rattle.
   shaking(pid) {
     if ((pid || null) === (this.shaker || null)) return; this.shaker = pid || null;
@@ -316,12 +317,13 @@ export class TV {
   }
   // The richest house wears the crown. It is only moved between turns, so it does not flicker with every coin.
   crownLeader() {
-    const s = this.state; if (!s || s.phase !== 'playing') return;
+    const s = this.state; if (!s || s.phase !== 'playing') return false;
     const rows = s.players.filter(p => !p.out).map(p => ({ id: p.id, w: netWorth(s, p.id) })).sort((a, b) => b.w - a.w);
     const lead = rows.length > 1 && rows[0].w > rows[1].w ? rows[0].id : null;
-    if (lead === this.leader) return;
+    if (lead === this.leader) return false;
     const first = this.leader === undefined; this.leader = lead; this.board.setLeader(lead);
-    if (lead && !first) { this.crownAt = Date.now(); this.beep('crown', 0.1); }
+    if (lead && !first) { this.crownAt = Date.now(); this.beep('crown', 0.1); return true; }
+    return false;
   }
   // Between rounds: three seconds of how every house stands, richest on top, each bar sliding to its new place.
   async roundBeat(f) {

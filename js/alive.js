@@ -1,6 +1,6 @@
 // Small moments that make the screens feel alive without getting in the way of the game:
 // confetti for the ending, and the picture of the table that is shown between rounds.
-import { icon, esc } from './icons.js?v=479100e9';
+import { icon, esc } from './icons.js?v=bf49ee1f';
 
 const still = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 

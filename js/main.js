@@ -1,13 +1,13 @@
 // Entry point: the start screen, and the three ways to sit at a table.
-import { Host, savedTable } from './host.js?v=479100e9';
-import { TV } from './tv.js?v=479100e9';
-import { Phone, rulesHtml } from './phone.js?v=479100e9';
-import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=479100e9';
-import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=479100e9';
-import { waitingOn, getP } from './engine.js?v=479100e9';
-import { miniBoard } from './board.js?v=479100e9';
-import { howStrip } from './howto.js?v=479100e9';
-import { icon, esc } from './icons.js?v=479100e9';
+import { Host, savedTable } from './host.js?v=bf49ee1f';
+import { TV } from './tv.js?v=bf49ee1f';
+import { Phone, rulesHtml } from './phone.js?v=bf49ee1f';
+import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=bf49ee1f';
+import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=bf49ee1f';
+import { waitingOn, getP } from './engine.js?v=bf49ee1f';
+import { miniBoard } from './board.js?v=bf49ee1f';
+import { howStrip } from './howto.js?v=bf49ee1f';
+import { icon, esc } from './icons.js?v=bf49ee1f';
 
 const app = document.getElementById('app');
 const CFG = window.GC_CONFIG || {};

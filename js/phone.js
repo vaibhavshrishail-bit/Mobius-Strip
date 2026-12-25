@@ -1,16 +1,16 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER } from './data.js?v=479100e9';
-import * as E from './engine.js?v=479100e9';
-import { fxTime } from './host.js?v=479100e9';
-import { icon, money, esc, die, lumen } from './icons.js?v=479100e9';
-import { stopArt } from './art.js?v=479100e9';
-import { howStrip } from './howto.js?v=479100e9';
-import { eventCard, cardHtml, tradeList } from './cards.js?v=479100e9';
-import { storyHtml, wireStory } from './story.js?v=479100e9';
-import { resultFile } from './share.js?v=479100e9';
-import { Sound } from './sound.js?v=479100e9';
-import { confetti } from './alive.js?v=479100e9';
+import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER } from './data.js?v=bf49ee1f';
+import * as E from './engine.js?v=bf49ee1f';
+import { fxTime } from './host.js?v=bf49ee1f';
+import { icon, money, esc, die, lumen } from './icons.js?v=bf49ee1f';
+import { stopArt } from './art.js?v=bf49ee1f';
+import { howStrip } from './howto.js?v=bf49ee1f';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=bf49ee1f';
+import { storyHtml, wireStory } from './story.js?v=bf49ee1f';
+import { resultFile } from './share.js?v=bf49ee1f';
+import { Sound } from './sound.js?v=bf49ee1f';
+import { confetti } from './alive.js?v=bf49ee1f';
 
 // Small choices a player makes for their own phone, kept on the phone.
 const ONE_SHOT = ['roll', 'buy', 'decline', 'endTurn', 'bid', 'pass', 'start', 'again', 'join', 'gate', 'stay', 'bail', 'lantern', 'trade', 'tradeAccept', 'tradeDecline', 'raise', 'bankrupt', 'claim', 'leave'];
