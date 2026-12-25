@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, GOALS, OMENS, goalNeed, roundsFor, twinOf, sideOf, cardText, diceFor, speedX, passWords } from './data.js?v=2ce88a87';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, GOALS, OMENS, goalNeed, roundsFor, twinOf, sideOf, cardText, diceFor, speedX, passWords, goalBase } from './data.js?v=e203c5f6';
 export { roundsFor };
 
 let NOW = 0;
@@ -272,7 +272,7 @@ export const goalsWon = (state, pid) => (state.goals || []).filter(g => wonGoal(
 export const barred = (state, pid) => (RULES.goalBar === 'realm' ? Object.keys(REALM_STOPS).some(k => ownsRealm(state, pid, k)) : RULES.goalBar === 'built' ? stopsOf(state, pid).some(id => state.owned[id].lv > 0) : false);
 export function goalPrize(state, g, pid) {
   const d = GOALS[g.id]; if (!d || wonGoal(g, pid) || barred(state, pid)) return 0;
-  const base = d.prize * (omenIs(state, 'rich') ? OMENS.rich.share : 1), first = !wonList(g).length;
+  const base = goalBase(g.id, state.length) * (omenIs(state, 'rich') ? OMENS.rich.share : 1), first = !wonList(g).length;
   return Math.round(base * (first ? 1 : RULES.goalLater) / 5) * 5;
 }
 // After every move: has a house reached a goal it has not won yet? If several have, the one that met it earliest

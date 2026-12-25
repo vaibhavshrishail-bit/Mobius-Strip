@@ -37,6 +37,7 @@ export const RULES = {
   underdog: { last: 100, low: 50 },  // extra stipend for the smallest house, and for the rest of the bottom half
   grant: 300,                        // what a ruined house starts again with
   goalLater: 0.5,                    // the share of a goal's prize for a house that reaches it after the first
+  goalSprint: 1000,                  // what a goal pays the first house in a Sprint, where 1,500 would outweigh the game itself
   goalBar: 'built',                  // 'built': a house with a building cannot win a goal. 'realm': nor one holding a whole realm. '': any house can
   goalFrom: 0.5,                     // the share of the game played before the goals open: 0.5 is half-time
   goalSagaRound: 11,                 // the round they open in a Saga, which has no set length
@@ -422,6 +423,8 @@ export const JINGLES = [
 
 // What a goal pays the first house to reach it. Every goal pays the same.
 const GOAL_PRIZE = Math.max(...Object.values(GOALS).map(g => g.prize));
+// What a goal pays the first house to reach it in a game of this length, before any omen.
+export const goalBase = (id, length) => (length === 'sprint' ? RULES.goalSprint : (GOALS[id] || {}).prize || 0);
 // How to play, as eight pictures with a few words each. The lobby, the phones and the start page all show
 // these; the full rules sit behind them for anyone who wants the detail.
 export const HOWTO = [
@@ -431,7 +434,7 @@ export const HOWTO = [
   { pic: 'build', head: 'Whole realm',    text: 'All of one colour doubles tolls. Then build.' },
   { pic: 'twin',  head: 'Twins',          text: 'Hold a stop: pay half on the one beneath or above it.' },
   { pic: 'twist', head: 'The Twist',      text: `Off the right edge you swap sides. Coming home pays ${RULES.stipend}.` },
-  { pic: 'goals', head: 'Goals',          text: `Three races from half-time. First house takes ${GOAL_PRIZE.toLocaleString('en-US')}, the rest half.` },
+  { pic: 'goals', head: 'Goals',          text: 'Three races from half-time. Be first for the full prize.' },
   { pic: 'win',   head: 'Richest wins',   text: 'Count up at the last round. Nobody is knocked out.' },
 ];
 
@@ -446,7 +449,7 @@ export const RULEBOOK = [
   ] },
   { title: `Tonight’s goals and ${OMEN_WORD}`, lines: [
     'Every game has three goals, shown at the start and on every phone. They open at half-time (round 11 in a Saga).',
-    `Each goal is a race. The first house to reach it takes ${GOAL_PRIZE.toLocaleString('en-US')} coins, and every house that reaches it later takes ${Math.round(GOAL_PRIZE * RULES.goalLater).toLocaleString('en-US')}, once.`,
+    `Each goal is a race. The first house to reach it takes ${GOAL_PRIZE.toLocaleString('en-US')} coins, and every house that reaches it later takes ${Math.round(GOAL_PRIZE * RULES.goalLater).toLocaleString('en-US')}, once. In a Sprint: ${RULES.goalSprint.toLocaleString('en-US')} and ${Math.round(RULES.goalSprint * RULES.goalLater).toLocaleString('en-US')}.`,
     'Reach a goal before they open and you keep your place in line: at half-time it pays in the order houses reached it.',
     'A house with a building cannot win a goal, so decide which comes first: the goals, or building.',
     `Every game also has one ${OMEN_WORD}: a single rule that is different tonight, for every house.`,

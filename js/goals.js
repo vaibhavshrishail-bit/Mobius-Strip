@@ -1,9 +1,9 @@
 // Tonight's three public goals and the omen, as markup. The big screen shows the board at the opening and between
 // rounds; every phone shows it with that house's own progress.
-import { GOALS, OMENS, OMEN_WORD, RULES, goalText } from './data.js?v=2ce88a87';
-import { goalAt, getP, wonGoal, goalsOpen, goalsOpenAt, barred } from './engine.js?v=2ce88a87';
-import { icon, esc, lumen } from './icons.js?v=2ce88a87';
-import { goalAhead, wonList } from './engine.js?v=2ce88a87';
+import { GOALS, OMENS, OMEN_WORD, RULES, goalText, goalBase } from './data.js?v=e203c5f6';
+import { goalAt, getP, wonGoal, goalsOpen, goalsOpenAt, barred } from './engine.js?v=e203c5f6';
+import { icon, esc, lumen } from './icons.js?v=e203c5f6';
+import { goalAhead, wonList } from './engine.js?v=e203c5f6';
 
 const GROUP_ICON = { estate: 'tower', road: 'compass', purse: 'coin' };
 const num = (n) => Number(n || 0).toLocaleString('en-US');
@@ -11,7 +11,7 @@ const num = (n) => Number(n || 0).toLocaleString('en-US');
 export const omenNote = (state) => { const o = OMENS[state.omen]; return !o ? '' : state.omen === 'pot' && state.pot > 0 ? `${o.text} It holds ${num(state.pot)} now.` : o.text; };
 // What a goal pays tonight: the whole prize to the first house, half to a later one, and half as much again
 // under Rich Pickings.
-export const prizeTonight = (state, id, later = false) => Math.round(GOALS[id].prize * (state.omen === 'rich' ? OMENS.rich.share : 1) * (later ? RULES.goalLater : 1) / 5) * 5;
+export const prizeTonight = (state, id, later = false) => Math.round(goalBase(id, state.length) * (state.omen === 'rich' ? OMENS.rich.share : 1) * (later ? RULES.goalLater : 1) / 5) * 5;
 // How far one house has got, in a few words.
 export function goalProgress(g, at) {
   if (at.note) return at.note;
