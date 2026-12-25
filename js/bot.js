@@ -1,6 +1,6 @@
 // Rival houses: a simple, readable AI that plays by the same intents as people.
-import { STOPS, RULES, REALMS, OWNABLE, GATES, WORKS, REALM_STOPS, twinOf } from './data.js?v=d5d5aac8';
-import { getP, hasDebt, totalDebt, liquidationValue, stopsOf, whyNotBuild, whyNotUnmortgage, unmortgageCost, buildCost, tradeProblem } from './engine.js?v=d5d5aac8';
+import { STOPS, RULES, REALMS, OWNABLE, GATES, WORKS, REALM_STOPS, twinOf } from './data.js?v=85a7b8ea';
+import { getP, hasDebt, totalDebt, liquidationValue, stopsOf, whyNotBuild, whyNotUnmortgage, unmortgageCost, buildCost, tradeProblem, bailCost } from './engine.js?v=85a7b8ea';
 
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; }
 
@@ -117,7 +117,7 @@ export function botIntent(state, pid) {
       if (p.inMists) {
         if (p.lanterns > 0) return { k: 'lantern' };
         const open = OWNABLE.filter(id => !state.owned[id]).length;
-        if (open > 5 && p.cash >= RULES.bail + 200) return { k: 'bail' };
+        if (open > 5 && p.cash >= bailCost(state) + 200) return { k: 'bail' };
         return { k: 'roll' };
       }
       return (t.rolls === 0 && proposal(state, p)) || manage(state, p) || { k: 'roll' };

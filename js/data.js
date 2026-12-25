@@ -318,6 +318,62 @@ export function lengthBlurb(length, players, speed) {
 export const LEVEL_NAMES = ['No buildings', '1 lodge', '2 lodges', '3 lodges', '4 lodges', 'Citadel'];
 
 // End-of-game awards, in the order they are considered. Up to four are given out.
+// ---------- public goals ----------
+// Twenty-four goals in three groups of eight. Every game draws one from each group and announces all three at the
+// start. The first house to reach a goal takes its prize from the bank, and each goal is won once.
+// `of` is what it takes: a number, or a function of the game length and the number of houses. `not` lists the
+// lengths a goal is left out of, because that kind of game would not reach it. `text` says what to do.
+const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${['', '', '', 'three', 'four', 'five'][n] || n} times`);
+const word = (n) => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'][n] || String(n);
+export const GOAL_GROUPS = { estate: 'Estate', road: 'Road', purse: 'Purse' };
+export const GOALS = {
+  // Estate: what a house holds.
+  twin:    { group: 'estate', name: 'Twin Keys',        prize: 150, of: 1, text: () => 'Hold a stop and its twin, the stop straight above or beneath it.' },
+  realm:   { group: 'estate', name: 'Whole Realm',      prize: 200, of: 0, text: () => 'Hold every stop of one realm.' },
+  gates:   { group: 'estate', name: 'Gatekeeper',       prize: 150, of: 2, text: () => 'Hold two Waygates.' },
+  works:   { group: 'estate', name: 'Gate and Works',   prize: 150, of: 2, text: () => 'Hold a Waygate and one of the Works.' },
+  land:    { group: 'estate', name: 'Land Baron',       prize: 150, of: (len, n) => (n <= 4 ? 6 : n <= 6 ? 5 : 4), text: (n) => `Hold ${word(n)} stops of any kind.` },
+  reach:   { group: 'estate', name: 'Far Reach',        prize: 150, of: 4, text: () => 'Hold stops in four different realms.' },
+  lodges:  { group: 'estate', name: 'Three Lodges',     prize: 200, of: 3, not: ['sprint'], text: () => 'Raise three buildings.' },
+  citadel: { group: 'estate', name: 'First Citadel',    prize: 250, of: 5, not: ['sprint'], text: () => 'Raise a Citadel.' },
+  // Road: where a house travels.
+  home:    { group: 'road', name: 'Homecoming',         prize: 150, of: (len) => (len === 'sprint' ? 2 : 3), text: (n) => `Come home to ${STOPS[0].name} ${times(n)}.` },
+  tour:    { group: 'road', name: 'Grand Tour',         prize: 200, of: (len) => (len === 'sprint' ? 2 : 3), text: (n) => `Stop at ${word(n)} different Waygates.` },
+  walker:  { group: 'road', name: 'Realm Walker',       prize: 150, of: (len) => (len === 'sprint' ? 4 : 6), text: (n) => `Set foot in ${word(n)} different realms.` },
+  dice:    { group: 'road', name: 'Hot Dice',           prize: 100, of: 3, not: ['sprint'], text: () => 'Roll doubles three times.' },
+  cards:   { group: 'road', name: 'Card Reader',        prize: 100, of: (len) => (len === 'sprint' ? 2 : 3), text: (n) => `Turn over ${word(n)} cards.` },
+  mist:    { group: 'road', name: 'Through the Mist',   prize: 150, of: 1, not: ['sprint'], text: () => 'Walk out of the Mist on a roll of the dice.' },
+  tithes:  { group: 'road', name: 'Paid in Full',       prize: 150, of: 2, not: ['sprint'], text: () => 'Pay both tithes.' },
+  steps:   { group: 'road', name: 'Long Road',          prize: 150, of: (len, n) => Math.max(40, Math.round((roundsFor(len, n) || 28) * 3.5 * diceFor(len) * 0.5 / 10) * 10), text: (n) => `Walk ${n} stops.` },
+  // Purse: money and dealings.
+  gavel:   { group: 'purse', name: 'The Gavel',         prize: 150, of: 2, text: () => 'Win two auctions.' },
+  deals:   { group: 'purse', name: 'Handshake',         prize: 150, of: 2, text: () => 'Make two trades that move a stop.' },
+  coffers: { group: 'purse', name: 'Full Coffers',      prize: 150, of: (len) => (len === 'sprint' ? 200 : 300), text: (n) => `Collect ${n} Lumens in tolls.` },
+  weary:   { group: 'purse', name: 'Toll Weary',        prize: 150, of: (len) => (len === 'sprint' ? 200 : 300), text: (n) => `Pay ${n} Lumens in tolls.` },
+  purse:   { group: 'purse', name: 'Full Purse',        prize: 100, of: () => RULES.startCash + 500, text: (n) => `Hold ${n.toLocaleString('en-US')} Lumens in hand.` },
+  rise:    { group: 'purse', name: 'Rise Again',        prize: 150, of: 1, not: ['sprint', 'saga'], text: () => 'Be ruined and start again.' },
+  rush:    { group: 'purse', name: 'Land Rush',         prize: 100, of: (len, n) => (n <= 4 ? 5 : n <= 6 ? 4 : 3), text: (n) => `Claim ${word(n)} stops at their list price.` },
+  small:   { group: 'purse', name: 'Small but Mighty',  prize: 150, of: (len) => (len === 'sprint' ? 1 : 2), text: (n) => `Come home ${times(n)} as the smallest house.` },
+};
+// What a goal asks for at this table, fixed when the game starts.
+export const goalNeed = (id, length, houses) => { const g = GOALS[id]; return typeof g.of === 'function' ? g.of(length, houses) : g.of; };
+export const goalText = (g) => GOALS[g.id].text(g.of);
+
+// ---------- the omen ----------
+// One rule that is different tonight, drawn from eight when the game starts and announced with the goals.
+// OMEN_WORD is what the table calls it; change it here and every screen follows.
+export const OMEN_WORD = 'omen';
+export const OMENS = {
+  doubles: { name: 'Lucky Doubles',  amt: 50,  not: ['sprint'], text: 'Every roll of doubles pays 50 from the bank.' },
+  dawn:    { name: 'Bright Dawn',    amt: 100, text: `Coming home to ${STOPS[0].name} pays an extra 100.` },
+  mist:    { name: 'Thin Mist',      text: 'A guide out of the Mist costs nothing.' },
+  lantern: { name: 'Lantern Night',  text: 'Every house starts with a Lantern.' },
+  build:   { name: 'Builders’ Moon', not: ['sprint'], text: 'The first building each house raises is paid back by the bank.' },
+  realm:   { name: 'Realm Bounty',   amt: 100, text: 'The first house to complete each realm collects 100 from the bank.' },
+  fog:     { name: 'Blind Fog',      text: 'A house lost in the Mist collects no tolls.' },
+  pot:     { name: 'The Tithe Pot',  text: `Tithes go into a pot. Ring the bell at ${STOPS[EXCHANGE_POS].name} to take it.` },
+};
+
 // Awards for the ending. Each goes to the house that clearly leads it, and the ones shown are chosen so that
 // as many different houses as possible get one, starting from the bottom of the standings. They are listed
 // in the order they are tried, silliest first.
@@ -425,6 +481,11 @@ export const RULEBOOK = [
     'If you cannot pay, sell buildings for half their cost and mortgage stops until you can.',
     'If even that is not enough, your house is ruined. The bank buys back your stops, pays what it can to whoever you owe, and the stops go back on the market.',
     `Nobody is knocked out. A ruined house starts again with a Second Wind of ${RULES.grant} and plays on. In a Saga, the first ruin ends the game.`,
+  ] },
+  { title: 'Goals and the omen', lines: [
+    'Every game has three public goals, announced at the start and listed on every phone. The first house to reach one takes its prize from the bank. Each goal is won once.',
+    'If two houses reach a goal at the same moment, the house whose move did it takes the prize.',
+    `Every game also has one ${OMEN_WORD}: a single rule that is different tonight. It is drawn from eight and applies to every house.`,
   ] },
   { title: 'The turn timer', lines: [
     'With the timer on, a player who runs out of time has the move made by their steward: it rolls, decides on the stop on offer, or ends the turn. It never trades or builds.',

@@ -1,17 +1,19 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote } from './data.js?v=d5d5aac8';
-import * as E from './engine.js?v=d5d5aac8';
-import { fxTime } from './host.js?v=d5d5aac8';
-import { icon, money, esc, die, lumen } from './icons.js?v=d5d5aac8';
-import { stopArt } from './art.js?v=d5d5aac8';
-import { howStrip } from './howto.js?v=d5d5aac8';
-import { eventCard, cardHtml, tradeList } from './cards.js?v=d5d5aac8';
-import { storyHtml, wireStory } from './story.js?v=d5d5aac8';
-import { resultFile } from './share.js?v=d5d5aac8';
-import { Sound } from './sound.js?v=d5d5aac8';
-import { confetti } from './alive.js?v=d5d5aac8';
+import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=85a7b8ea';
+import * as E from './engine.js?v=85a7b8ea';
+import { fxTime } from './host.js?v=85a7b8ea';
+import { icon, money, esc, die, lumen } from './icons.js?v=85a7b8ea';
+import { stopArt } from './art.js?v=85a7b8ea';
+import { howStrip } from './howto.js?v=85a7b8ea';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=85a7b8ea';
+import { storyHtml, wireStory } from './story.js?v=85a7b8ea';
+import { resultFile } from './share.js?v=85a7b8ea';
+import { Sound } from './sound.js?v=85a7b8ea';
+import { confetti } from './alive.js?v=85a7b8ea';
+import { goalBoard } from './goals.js?v=85a7b8ea';
 
+const list = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '');
 // When a house's jingle plays, under each setting the table can choose.
 const JWHEN = { every: 'plays when your turn starts', first: 'plays on your turns in the first round', off: 'jingles are off at this table for now' };
 
@@ -105,6 +107,10 @@ export class Phone {
       this.later(`No bids. ${STOPS[f.stop].name} stays unclaimed.`, 'info');
     } else if ((f.k === 'lastcall' || (f.k === 'turn' && f.last)) && !this.finalShown) {
       this.finalShown = true; this.notices.push({ k: 'final', f, me });
+    } else if (f.k === 'goal' && GOALS[f.g]) {
+      this.later(f.p === me ? `+${f.amt} · You reached the goal ${GOALS[f.g].name}` : `${name(f.p)} reached the goal ${GOALS[f.g].name}`, f.p === me ? 'good' : 'info');
+    } else if (f.k === 'cash' && f.why === 'omen' && f.p === me && OMENS[f.o]) {
+      this.later(`+${f.amt} · ${OMENS[f.o].name}`, 'good');
     } else if (f.k === 'realm' && f.p !== me && REALMS[f.realm]) {
       this.later(`${name(f.p)} now holds all of ${REALMS[f.realm].name}. Tolls there are doubled.`, 'info');
     } else if (f.k === 'playon') {
@@ -199,7 +205,7 @@ export class Phone {
     const dealt = (n.f.dealt && n.f.dealt[n.me]) || [], order = s.players.filter(p => !p.out), at = order.findIndex(p => p.id === n.me);
     const nth = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'][at] || 'later';
     const stops = dealt.length ? `<dl class="notice-list"><div><dt>Your ${dealt.length} stops to start with</dt><dd>${dealt.map(id => `<span class="nstop" style="${bandStyle(STOPS[id])}">${esc(STOPS[id].name)}</span>`).join('')}</dd></div></dl>` : '';
-    return wrap('good', s.length === 'sprint' ? 'Sprint game' : s.length === 'saga' ? 'Saga game' : 'Standard game', `You start with ${Number(n.f.cash).toLocaleString('en-US')} Lumens`, `${stops}<p>${diceFor(s.length) === 3 ? 'A Sprint: you roll three dice every turn. ' : ''}${at === 0 ? 'You roll first.' : `You roll ${nth}, after ${esc(order[at - 1].name)}.`} ${s.maxRounds ? `The richest house after ${s.maxRounds} rounds wins.` : 'The game ends when the first house is ruined, and the richest house wins.'}</p>`);
+    return wrap('good', s.length === 'sprint' ? 'Sprint game' : s.length === 'saga' ? 'Saga game' : 'Standard game', `You start with ${Number(n.f.cash).toLocaleString('en-US')} Lumens`, `${stops}<p>${diceFor(s.length) === 3 ? 'A Sprint: you roll three dice every turn. ' : ''}${at === 0 ? 'You roll first.' : `You roll ${nth}, after ${esc(order[at - 1].name)}.`} ${s.maxRounds ? `The richest house after ${s.maxRounds} rounds wins.` : 'The game ends when the first house is ruined, and the richest house wins.'}</p>${s.goals ? `<p class="notice-night"><b>Tonight’s goals:</b> ${esc(list(s.goals.map(g => GOALS[g.id].name)))}. ${OMENS[s.omen] ? `<b>The ${OMEN_WORD}:</b> ${esc(OMENS[s.omen].name)}. ` : ''}They are on your Play screen.</p>` : ''}`);
   }
 
   // ---------- tips for new players ----------
@@ -699,7 +705,7 @@ export class Phone {
         if (!t.rolls && me.recap && !this.io.local) out.push(this.sinceCard(me.recap));
         if (me.inMists) out.push(`<div class="card act"><small class="eyebrow">Lost in the Mist</small><h2>Find your way out</h2><p class="muted">Roll ${three ? 'any pair' : 'doubles'} to walk free. Try ${me.mistTurns + 1} of 3. After the third you pay a guide and move on.</p>
           <button class="btn primary big" data-act="roll">Roll for ${three ? 'a pair' : 'doubles'}</button>
-          <div class="row"><button class="btn ghost" data-act="bail" ${me.cash < RULES.bail ? 'disabled' : ''}>Pay a guide ${RULES.bail}</button>${me.lanterns ? '<button class="btn ghost" data-act="lantern">Use a Lantern</button>' : ''}</div><p class="hint due" hidden></p></div>`);
+          <div class="row"><button class="btn ghost" data-act="bail" ${me.cash < E.bailCost(s) ? 'disabled' : ''}>${E.bailCost(s) ? `Pay a guide ${E.bailCost(s)}` : 'Take a guide, free tonight'}</button>${me.lanterns ? '<button class="btn ghost" data-act="lantern">Use a Lantern</button>' : ''}</div><p class="hint due" hidden></p></div>`);
         else { const canBuildNow = E.stopsOf(s, me.id).some(id => !E.whyNotBuild(s, me.id, id)); out.push(`<div class="card act"><small class="eyebrow">${t.rolls ? (three ? 'Triples' : 'Doubles') : 'Your turn'}</small>${this.coach(me, 'roll')}<button class="btn primary roll" data-act="roll">${icon('dice', 34)}<span>${t.rolls ? 'Roll again' : 'Roll the dice'}</span></button><p class="hint">${this.shakeOn() ? 'Shake your phone to roll, or tap. ' : ''}You can build or trade before you roll.</p>${canBuildNow ? this.coach(me, 'build') + '<button class="btn ghost big" data-act="tab" data-tab="deeds">Build first</button>' : ''}<p class="hint due" hidden></p></div>`); }
       } else if (t.stage === 'card') {
         const deck = t.card && t.card.deck === 'favor' ? 'Favor' : 'Fate';
@@ -722,6 +728,7 @@ export class Phone {
       out.push(`<div class="card wait"><span class="tok lg" style="--pc:${cur.color}">${icon(cur.sigil, 30)}</span><div><small class="eyebrow">Now playing</small><h2>${esc(cur.name)}</h2><p class="muted">${what}</p>${nextUp ? '<p class="upnext"><b>You are up next</b></p>' : ''}</div></div>`);
     }
     if (!s.auction && !(mine && t.stage === 'buy')) out.push(`<button class="here" data-act="stop" data-stop="${me.pos}" style="${bandStyle(STOPS[me.pos])}">${icon(stopGlyph(STOPS[me.pos]), 20)}<span>You are at <b>${esc(STOPS[me.pos].name)}</b>, in the ${SIDES[sideOf(me.pos)].short}</span><i>details</i></button>`);
+    if (s.goals) out.push(`<div class="card goals">${goalBoard(s, me.id)}</div>`);
     out.push(`<h3>Chronicle</h3><ul class="log">${s.log.slice(-5).reverse().map(l => `<li class="k-${l.kind}">${esc(l.text)}</li>`).join('')}</ul>`);
     return out.join('');
   }

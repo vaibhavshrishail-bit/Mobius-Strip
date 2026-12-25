@@ -1,17 +1,18 @@
-import { LobbyFilm } from './lobby-film.js?v=d5d5aac8';
+import { LobbyFilm } from './lobby-film.js?v=85a7b8ea';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=d5d5aac8';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft } from './engine.js?v=d5d5aac8';
-import { Board, W, H } from './board.js?v=d5d5aac8';
-import { fxTime, ROUND_BEAT } from './host.js?v=d5d5aac8';
-import { confetti, standingsBars, podium } from './alive.js?v=d5d5aac8';
-import { eventCard, cardHtml } from './cards.js?v=d5d5aac8';
-import { howStrip } from './howto.js?v=d5d5aac8';
-import { Sound, stingOf } from './sound.js?v=d5d5aac8';
-import { storyHtml, wireStory } from './story.js?v=d5d5aac8';
-import { icon, money, esc, die, lumen } from './icons.js?v=d5d5aac8';
+import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=85a7b8ea';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft } from './engine.js?v=85a7b8ea';
+import { Board, W, H } from './board.js?v=85a7b8ea';
+import { fxTime, ROUND_BEAT } from './host.js?v=85a7b8ea';
+import { confetti, standingsBars, podium } from './alive.js?v=85a7b8ea';
+import { eventCard, cardHtml } from './cards.js?v=85a7b8ea';
+import { goalBoard } from './goals.js?v=85a7b8ea';
+import { howStrip } from './howto.js?v=85a7b8ea';
+import { Sound, stingOf } from './sound.js?v=85a7b8ea';
+import { storyHtml, wireStory } from './story.js?v=85a7b8ea';
+import { icon, money, esc, die, lumen } from './icons.js?v=85a7b8ea';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -299,7 +300,8 @@ export class TV {
       case 'draw': this.faceDown = true; this.renderNow(); this.beep('card'); return wait(t);
       case 'card': { const el = this.$spot.firstElementChild; if (this.faceDown && el) { el.classList.remove('fresh'); el.classList.add('turned'); this.beep('flip'); } this.faceDown = false; this.renderNow(); if (!el || !el.classList.contains('turned')) this.beep('card'); this.beep(f.deck, 0.3); return wait(t); }
       case 'end': this.render(); this.beep('win'); return;
-      case 'cash': this.coins('bank', f.p, f.amt); this.float(f.p, f.amt); if (f.why === 'stipend') { this.coinRain(0); this.beep('home'); this.beep('rain', 0.25); } else this.beep('coin'); this.renderHouses(); return t ? wait(t) : undefined;
+      case 'cash': this.coins('bank', f.p, f.amt); this.float(f.p, f.amt); if (f.why === 'stipend') { this.coinRain(0); this.beep('home'); this.beep('rain', 0.25); } else if (f.why === 'omen') { this.beep('omen'); this.beep('coin', 0.5); } else if (f.why !== 'goal') this.beep('coin'); this.renderHouses(); return t ? wait(t) : undefined;
+      case 'goal': this.renderHouses(); this.beep('goal'); return wait(t);
       case 'pay': this.coins(f.from, f.to, f.amt); this.float(f.from, -f.amt); if (f.to !== 'bank') this.float(f.to, f.amt); this.renderHouses(); return;
       case 'toll': case 'levy': this.board.pulse(f.stop, 'pulse'); this.renderNow(); this.beep(f.k, 0.55); return wait(t);
       case 'buy': case 'sold': this.board.update(s); this.board.pulse(f.stop, 'claim'); this.board.lot(-1); this.beep(f.k === 'buy' ? 'claim' : 'sold'); this.renderNow(); return wait(t);
@@ -373,7 +375,7 @@ export class TV {
     const race = awardRace(s), rp = race && getP(s, race.id), rd = race && AWARDS[race.k];
     const raceHtml = rp && rd ? `<footer class="rb-race"><small>Award race</small><b>${esc(rd.name)}</b><span class="tok" style="--pc:${rp.color}">${icon(rp.sigil, 20)}</span><span class="who">${esc(rp.name)}, ${esc(rd.line(race.n))} so far</span></footer>` : '';
     const tl = !f.last && timeLeft(s), about = tl ? ` · about ${minutesLeft(tl.ms)} minutes left` : '';
-    el.innerHTML = standingsBars(rows, { title: f.last ? 'Final round' : `Round ${f.r}`, note: f.last ? 'When every house has had its turn, the richest house wins.' : s.maxRounds ? `of ${s.maxRounds}${about}` : '', extra: raceHtml });
+    el.innerHTML = standingsBars(rows, { title: f.last ? 'Final round' : `Round ${f.r}`, note: f.last ? 'When every house has had its turn, the richest house wins.' : s.maxRounds ? `of ${s.maxRounds}${about}` : '', extra: raceHtml }) + (s.goals ? `<aside class="rb-night">${goalBoard(s)}</aside>` : '');
     el.hidden = false; el.classList.remove('go'); void el.offsetWidth; this.beep('round');
     requestAnimationFrame(() => el.classList.add('go'));
     await this.hold(ROUND_BEAT * Math.min(speedX(s), 1.3));
@@ -429,8 +431,10 @@ export class TV {
       <p>${any ? 'One cheap, one middling and one dear, dealt so every house opens worth about the same.' : `That buys about six average stops. All ${count} together cost ${total.toLocaleString('en-US')}, so nobody can have everything.`} Coming home to ${esc(STOPS[0].name)} pays ${RULES.stipend}.${diceFor(s.length) === 3 ? ` <b>A Sprint: three dice every turn, ${s.maxRounds} rounds.</b>` : ''}</p>
       <div class="open-grid ${s.players.length > 4 ? 'many' : ''}">${s.players.map(p => `<div class="open-house"><span class="tok lg" style="--pc:${p.color}">${icon(p.sigil, 30)}</span><b>${esc(p.name)}</b><span class="cash">${money(f.cash)}</span>
         ${(dealt[p.id] || []).length ? `<ul>${dealt[p.id].slice().sort((a, b) => a - b).map(id => `<li style="--c:${stopColor(STOPS[id])}"><i></i>${esc(STOPS[id].name)}<em>${STOPS[id].price}</em></li>`).join('')}</ul>` : ''}</div>`).join('')}</div>
+      ${goalBoard(s)}
       <small>${esc(s.players[0].name)} takes the first turn.</small></div>`;
-    this.$opening.hidden = false;
+    this.$opening.classList.toggle('with-goals', !!s.goals);
+    this.$opening.hidden = false; if (s.goals) this.beep('omen', 0.5);
   }
 
   // ---------- render ----------
@@ -677,7 +681,7 @@ export class TV {
     this.endHtml = html; this.$ending.innerHTML = html; wireStory(this.$ending, s);
     this.recapKey = match;
     // The result is already on screen. The film is optional, even on a slow link.
-    import('./finale.js?v=d5d5aac8').then(({ mount }) => {
+    import('./finale.js?v=85a7b8ea').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
       this.recap = mount(this.$ending, s, this.liveEnd === match && !this.quiet());
     }).catch(() => { /* Keep the interactive round chart. */ });

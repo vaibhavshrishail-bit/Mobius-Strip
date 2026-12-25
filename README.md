@@ -28,6 +28,8 @@ roll, claim, bid, build, mortgage and trade.
 - Auctions have theatre: a paddle goes up in the bidder's colour for every bid, and the last seconds are called going once, going twice
 - The richest house wears a crown on its token and its card, and between rounds the big screen shows every house's worth as bars
 - The board moves without getting in the way: buildings rise, a Citadel flies a pennant in its house colour, fog drifts over the Mist and thickens while a house is lost there, the Twist flashes as a house comes round it, and coins rain on Firstlight
+- Three public goals every game, drawn from 24 (one each from Estate, Road and Purse): the first house to reach one takes its prize in Lumens. They are announced at the start, shown between rounds, and listed on every phone with that house's own progress
+- One omen every game, drawn from eight: a single rule that is different tonight, such as Lucky Doubles, Thin Mist or The Tithe Pot. Over an evening of rematches no goal or omen comes up twice until all of its kind have
 - Every house picks one of 24 jingles, played on the big screen when its turn starts. The captain or the big screen can set them to every turn, the first round only, or off
 - A proper ending: the screen wears a gold edge in the last round, then a podium, confetti, and an award for every house at the table, such as The Traveler, Paying the Troll and Lost in the Mist
 - The awards are read out one at a time on the big screen before the result, each with its house's jingle. Phones give nothing away until they have been, and the captain or the big screen can skip

@@ -1,7 +1,7 @@
 // Every sound in the game is made here from oscillators and filtered noise: no audio files to load.
 // Each realm has a short sting of its own that plays when a token lands there, and the dice, cards,
 // coins and stamps have theirs. The same patches can be rendered offline, which is how they are tested.
-import { STOPS } from './data.js?v=d5d5aac8';
+import { STOPS } from './data.js?v=85a7b8ea';
 
 const NOTE = (n) => 440 * 2 ** ((n - 69) / 12); // MIDI note number to hertz
 
@@ -94,6 +94,8 @@ const PATCH = {
 Object.assign(PATCH, {
   rattle: (s, t) => { for (const [dt, f] of [[0, 2900], [0.05, 2300], [0.11, 3300]]) { s.noise(t + dt, { f, q: 5, d: 0.03, g: 0.09 }); s.tone(t + dt, { f: 170 + (f % 70), f1: 120, d: 0.03, g: 0.04 }); } },
   gavel: (s, t) => { s.tone(t, { f: 210, f1: 90, d: 0.09, g: 0.26 }); s.noise(t, { f: 1400, type: 'lowpass', d: 0.04, g: 0.2 }); },
+  goal: (s, t) => { [76, 81, 84, 88].forEach((n, i) => s.bell(t + i * 0.1, NOTE(n), 0.6, 0.045)); s.mallet(t + 0.44, NOTE(93), 0.5, 0.06); PATCH.coin(s, t + 0.62); },
+  omen: (s, t) => { s.bell(t, NOTE(67), 1.1, 0.06); s.bell(t + 0.2, NOTE(74), 0.9, 0.05); s.tone(t + 0.4, { f: NOTE(79), type: 'triangle', d: 0.5, g: 0.04 }); },
   crown: (s, t) => { [84, 88, 91, 96].forEach((n, i) => s.bell(t + i * 0.07, NOTE(n), 0.5, 0.04)); },
   pop: (s, t) => { s.tone(t, { f: 300, f1: 900, d: 0.09, g: 0.12 }); s.noise(t + 0.02, { f: 2600, q: 2, d: 0.03, g: 0.07 }); },
   rain: (s, t) => { for (let i = 0; i < 7; i++) { const dt = i * 0.075, f = [1568, 1976, 2349, 1760, 2637, 2093, 3136][i]; s.tone(t + dt, { f, type: 'triangle', d: 0.14, g: 0.06 }); s.noise(t + dt, { f: 6500, type: 'highpass', d: 0.015, g: 0.025 }); } },
