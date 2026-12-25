@@ -1,6 +1,6 @@
 // Only the host constructs a player. The QR and actions are kept outside the film.
-import { REALMS, REALM_STOPS, STOPS, GAME_NAME, TAGLINE } from './data.js?v=dbc61435';
-import { esc } from './icons.js?v=dbc61435';
+import { REALMS, REALM_STOPS, STOPS, GAME_NAME, TAGLINE } from './data.js?v=191f51a2';
+import { esc } from './icons.js?v=191f51a2';
 
 const chapters = Object.entries(REALM_STOPS).map(([key, ids]) => ({
   ...REALMS[key], stops: ids.map(id => STOPS[id].name).join('   ·   ')
@@ -12,7 +12,7 @@ export class LobbyFilm {
     const root = this.root = document.createElement('section');
     root.className = 'tour';
     root.innerHTML = `
-      <video muted loop playsinline preload="none" aria-hidden="true" poster="${media}still.jpg"></video>
+      <video muted loop playsinline preload="none" aria-hidden="true" poster="${media}still.jpg?v=tour2"></video>
       <div class="tour-brand"><h1>${esc(GAME_NAME)}</h1><p>${esc(TAGLINE)}</p></div>
       <div class="tour-caption">
         <div class="tour-route">${chapters.map(() => '<i></i>').join('')}<span></span></div>
@@ -48,20 +48,35 @@ export class LobbyFilm {
       else {
         this.button.textContent = 'Retry film';
         v.style.visibility = 'hidden';
-        this.caption(17.45);
+        this.caption(0);
       }
     };
-    this.caption(17.45);
+    this.caption(0);
     if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       this.load(!!(navigator.connection && navigator.connection.saveData));
     }
   }
 
   caption(t) {
-    const idx = Math.floor(t / 5) % chapters.length;
+    // Captions stay tied to the media clock through seeking, buffering and loopback.
+    // -1 is the overhead view, 8 and 9 are opposite passes of the same twist.
+    const idx = t < 4 || t >= 38 ? -1
+      : t < 16 ? Math.floor((t - 4) / 3)
+      : t < 22 ? 8
+      : t < 34 ? 4 + Math.floor((t - 22) / 3)
+      : 9;
     if (idx === this.index) return;
     this.index = idx;
-    const c = chapters[idx], box = this.root.querySelector('.tour-caption');
+    const box = this.root.querySelector('.tour-caption');
+    box.hidden = idx === -1;
+    if (box.hidden) return;
+    box.querySelector('.tour-route').hidden = idx >= 8;
+    if (idx >= 8) {
+      box.querySelector('h2').textContent = 'The Twist';
+      box.querySelector('p').textContent = idx === 8 ? 'From the Above to the Below' : 'From the Below to the Above';
+      return;
+    }
+    const c = chapters[idx];
     box.querySelector('h2').textContent = c.name;
     box.querySelector('p').textContent = c.stops;
     box.querySelector('span').textContent = `The ${c.side}   /   0${idx + 1}`;
@@ -74,7 +89,7 @@ export class LobbyFilm {
     this.sample = null;
     v.style.visibility = '';
     v.onloadedmetadata = () => { if (at > 0 && at < v.duration) v.currentTime = at; };
-    v.src = media + (light ? 'journey30.mp4' : 'journey.mp4');
+    v.src = media + (light ? 'journey30.mp4?v=tour2' : 'journey.mp4?v=tour2');
     this.play();
   }
 

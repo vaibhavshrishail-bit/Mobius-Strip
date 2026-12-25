@@ -1,64 +1,124 @@
-// The same travelling shot wraps around the strip every 40 seconds.
-void background(float u){
- float phase=t*tau/40;
- int j=int(floorf(u)); float f=ramp(.29,.71,u-j);auto &a=R[(j+8)%8],&b=R[(j+9)%8];
- sky=mix(rgb(a.sky),rgb(b.sky),f);haze=mix(rgb(a.haze),rgb(b.haze),f);mtn=mix(rgb(a.mtn),rgb(b.mtn),f);
+// Camera and lighting for one 40-second, two-lap long take.
+void universe(){
+ V base=mix({14,19,48},{6,12,37},night),glimmer=mix({85,56,83},{30,51,116},night);
+ float yaw=t*tau/40;
  for(int y=0;y<h;y++){
-  float v=float(y)/h;
-  V c=mix(sky,haze,.03f+.97f*ramp(.02,.46,v));
-  if(v>.49f)c=mix(c,sky*.43f,ramp(.49,.89,v));
-  fill_n(col.data()+y*w,w,pack(c));
+   float u=y/float(h);
+   V c=mix(base,glimmer,.7f*ramp(.1,.62,u));
+   c=mix(c,{12,13,36},ramp(.61,.98,u));
+   for(int x=0;x<w;x+=8){
+    float q=float(x)/w;
+    float ribbon=u-.49f+.29f*sinf(4*q+.52f*sinf(yaw))+.043f*sinf(q*12+2*yaw);
+    float a=.018f/(.018f+ribbon*ribbon);
+    V band=mix({30,22,52},{15,59,82},q);
+    fill_n(col.data()+y*w+x,min(8,w-x),pack(c*.8f+band*(a*.71f)));
+   }
  }
- ox=oy=oz=0;scale=1;
- for(int d=-3;d<=3;d++){
-  int section=int(floorf(u+.5f))+d;
-  seed=87535+((section+8)%8)*723;
-  ox=section*tile;
-  for(int n=0;n<68;n++){
-   float x=rr(-7,7),y=rr(-3,14),z=rr(-22,-9),r=rr(.012,.044);
-   float a=sin(phase*(n%4+1)+n);
-   if(n%7==0){x+=.63f*a;y+=.34f*cosf(phase*3+n);}
-   Screen p=project(pos({x,y,z}));
-   if(p.x>0&&p.x<w&&p.y>0&&p.y<h){
-    float k=focal*p.w*r*(1+.26f*a);
-    Col c=pack(mix(haze,{255,245,213},.66f+.25f*a));
-    int L=max(0,int(p.x-k)),U=min(w,int(p.x+k+1));
-    for(int i=max(0,int(p.y-k));i<min(h,int(p.y+k+1));i++)for(int l=L;l<U;l++)
-      if(sq(l+.5f-p.x)+sq(i+.5f-p.y)<k*k)col[i*w+l]=c;
+ // A fixed star sphere provides an inertial reference while the track banks.
+ seed=280723;
+ for(int i=0;i<17700;i++){
+   V v={rr(-1,1),rr(-1,1),rr(-1,1)};
+   float pulse=.72f+.27f*sinf(yaw*(1+i%4)+i);
+   float size=rr(.33,1.36);
+   if(v.dot(v)>1||dir.dot(v)<.01f)continue;
+   auto a=project(eye+v*100);
+   if(a.x<0||a.x>=w||a.y<0||a.y>=h)continue;
+   float k=(w/1920.f)*size*(i%13==0?2.14f:1);
+   V tint=i%3?V{188,211,255}:V{255,209,156};
+   for(int j=max(0,int(a.y-k-1));j<min(h,int(a.y+k+2));j++)
+    for(int l=max(0,int(a.x-k-1));l<min(w,int(a.x+k+2));l++){
+     float d=sq(j+.5f-a.y)+sq(l+.5f-a.x);
+     col[j*w+l]=pack(rgb(col[j*w+l])+tint*(sat(k+.46f-sqrtf(d))*pulse));
+    }
+   if(i%27==0)lights.push_back({a.x/SS,a.y/SS,W*.011f,tint*.24f,999});
+ }
+}
+void orrery(){
+ raw=true;
+ // Suspended sun and moon. Small brass ticks and thin orbital markings.
+ V E=eye.unit(),X=right,Y=up;
+ for(int side:{1,-1}){
+  V p={2.38f*side,2.72f*side,0};
+  float vanish=1-ramp(33.8,35.1,t)*ramp(38.7,37.9,t);
+  if(vanish<.001f)continue;
+  float r=vanish*(side>0?1.34f:1.14f)*(.37f+.63f*wide)*ramp(.2,5.2,sqrtf((eye-p).dot(eye-p)));
+  Col c=side>0?0xffc04c:0xbddcff;
+  auto polar=[&](float a,float rr){return p+(X*cosf(a)+Y*sinf(a))*rr;};
+  for(int i=0;i<96;i++){
+   float a=tau*i/96+side*t*tau/40,b=a+tau/96;
+   for(float rr:{1.16f,1.78f}){
+    float radius=rr*r;
+    quad(polar(a,radius),polar(a,radius+.025f),polar(b,radius+.025f),polar(b,radius),shade(c,rr>1.3?.44f:.8f)|lit);
+   }
+   if(i%3==0){
+    float lo=r*1.27f,hi=r*(i%12?1.42f:1.65f);
+    face(polar(a-.033f,lo),polar(a,hi),polar(a+.033f,lo),c|lit);
+   }
+   for(int j=0;j<7;j++){
+    float v=j/7.f,u=(j+1)/7.f;
+    Col m=pack(mix(rgb(c),{255,254,226},side>0?.99f-.72f*v*v:.93f-.59f*v*v))|lit;
+    quad(polar(a,r*v),polar(b,r*v),polar(b,r*u),polar(a,r*u),m);
    }
   }
- }
- // Layered ridgelines surround the board like the walls of a painted theatre.
- for(int layer=0;layer<3;layer++){
-  float base=layer==0?-.75f:layer==1?-1.8f:-2.9f;
-  for(int ix=0;ix<w;ix++){
-   float q=float(ix)/w-.5f,alpha=q+(center*(layer+1)*.0028f)+layer*.36f+.037f*sinf(phase*2);
-   float s=sin(tau*alpha/(tile*8*.0028f*(layer+1))*2);
-   float u1=alpha*tau/(tile*8*.0028f*(layer+1));
-   float top=.29f+layer*.074f+.053f*s+.04f*sinf(5*u1)+.016f*sinf(13*u1)+.007f*sinf(27*u1);
-   float bot=.60f+layer*.064f;
-   Col c=pack(mix(mtn,haze,.60f-layer*.20f));
-   for(int y=max(0,int(h*top));y<min(h,int(bot*h));y++)col[y*w+ix]=c;
+  if(side<0){
+    // Inset dark blue lunar disc leaves a silver crescent.
+    V offset=(X*.302f+Y*.185f)*r-dir*(.017f*r);
+    for(int i=0;i<64;i++) {
+      float a=tau*i/64,b=a+tau/64;
+      face(p+offset,polar(a,.754f*r)+offset,polar(b,.754f*r)+offset,0x21355c|lit);
+    }
   }
+  glow(p.x,p.y,p.z,r*5.4f,c,side>0?.50:.28);
  }
+ raw=false;
+}
+void camera(){
+ float d=bend(center);
+ float a=t>28?t-40:t;
+ wide=ramp(-2.76f,-.12f,a)*ramp(5.03f,.52f,a);
+ turn=1-ramp(3,17,fabsf(d));
+ night=ramp(17,21,t)*ramp(38.7,35,t);
+ float phase=t*tau/40;
+ float u=center-.18f+.66f*sinf(phase*4);
+ Basis B=basis(u);
+ float elev=.41f+.085f*cosf(3*phase)+turn*(t>30?.33f:.47f);
+ float dist=16.23f+.75f*cosf(phase*4)+turn*2.6f;
+ V focus=B.origin+B.n*2.14f+B.b*(.22f+road(u)*.29f);
+ V delta=B.n*sinf(elev)+B.b*cosf(elev);
+ float yaw=-.19f+a*.30f, tilt=.483f+.073f*sinf(.96f*a);
+ V homeDir={sinf(yaw)*cosf(tilt),sinf(tilt),cosf(yaw)*cosf(tilt)};
+ V view=delta*dist-B.along*(1.7f+turn*4.1f);
+ V wideEye=homeDir*62;
+ // Exit via an overhead arc. Keep clear of the underside and the two lights.
+ float lift=4*wide*(1-wide);
+ eye=mix(focus+view,wideEye,wide)+V{0,10.f,1.f}*lift*(t>30?1.f:.19f);
+ focus=mix(focus,{0,.12f,2.f},wide);
+ dir=(focus-eye).unit();
+ V tangent=mix(B.along,V{1,0,0},wide);
+ right=(tangent-dir*tangent.dot(dir)).unit();
+ up=right.cross(dir);
+ float bank=.025f*sinf(phase*3)+.57f*turn*sinf(d*.19f)*(1-wide);
+ right=right*cosf(bank)+up*sinf(bank);up=right.cross(dir);
+ cx=w*(.407f-.017f*wide);cy=h*(.473f-.015f*wide);
+ focal=w*(.78f+.172f*wide);
+ farShift=wide*60.f+turn*4.f;
+ fog=mix({89,68,87},{50,55,108},night);
 }
 void finish(){
  // Resolve supersampled surfaces, contact shade and atmospheric falloff.
  for(int y=0;y<H;y++){
-  V row=dir+up*((.5f*h-y*SS-1)/focal);
+  V row=dir+up*((cy-y*SS-.5f)/focal);
   for(int x=0;x<W;x++){
    int i=SS*(y*w+x);
    V c=rgb(col[i]);
    if(SS==2)c=(c+rgb(col[i+1])+rgb(col[i+w])+rgb(col[i+w+1]))*.25f;
    float z=depth[i],oc=0;
-   if(z>.023f&&!(col[i]&lit)){
-     V v=eye+(row+right*((x*SS+1-.5f*w)/focal))*(1/z);
-     float shadowing=shadeAt(v);
-     c=c*V{1-.40f*shadowing,1-.33f*shadowing,1-.21f*shadowing};
-     float grade=ramp(3.1f,7.f,-v.z);
-     c=mix(c,mtn,.34f*grade);
+   if(z>.022f && !(col[i]&lit)){
+     V p=eye+(row+right*((x*SS+.5f-cx)/focal))*(1/z);
+     float q=shadeAt(p);
+     c=c*V{1-.42f*q,1-.36f*q,1-.24f*q};
    }
-   if(z>.025f&&y>14&&y<H-14&&x>14&&x<W-14){
+   if(z>.008f&&y>14&&y<H-14&&x>14&&x<W-14){
     for(int k:{3,10}){
      int o=k*SS;
      auto ao=[&](int q){float d=depth[i+q]-z;return d>.00032f*k&&d<.003f*k?1.f:0.f;};
@@ -66,13 +126,17 @@ void finish(){
     }
    }
    float vx=x*(2.f/W)-1,vy=y*(2.f/H)-1;
-   c=c*((1.f-.056f*oc)*(1.08f-.215f*vx*vx-.275f*vy*vy));
+   c=c*((1.f-.056f*oc)*(1.116f-.178f*vx*vx-.226f*vy*vy));
    c=V{c.x*1.038f-3,c.y*1.04f-4,c.z*.995f+1};
    int off=3*(y*W+x);
    out[off]=clamp(c.x,0.f,255.f);out[off+1]=clamp(c.y,0.f,255.f);out[off+2]=clamp(c.z,0.f,255.f);
   }
  }
  for(auto &g:lights){
+  if(g.x>=0&&g.x<W&&g.y>=0&&g.y<H){
+   float z=depth[int(g.y)*w*SS+int(g.x)*SS];
+   if(z>0&&1/z<g.near-1.25f)continue;
+  }
   float k=1/sq(g.r);
   for(int y=max(0,int(g.y-g.r));y<=min(H-1,int(g.y+g.r));y++){
    float dy=sq(y+.5f-g.y);
@@ -86,26 +150,35 @@ void finish(){
  }
 }
 void frame(float time){
- t=time;lights.clear();fill(shadow.begin(),shadow.end(),0.f);fill(depth.begin(),depth.end(),0.f);
- float u=(time-2.5f)*.2f,phase=time*tau/40;
- center=(u-.048f*sinf(u*tau))*tile;origin=int(center*48)-SW/2;
- V focus={center+1.84f,1.44f+.13f*cosf(phase*3),0};
- eye={center-1.9f+2.1f*sinf(2*phase),6.71f+.93f*cosf(phase*3),13.84f+.61f*sinf(phase*4+.28f)};
- float reveal=powf(.5f+.5f*cosf(phase*2),10);
- eye.y+=reveal*3.1f;
- eye.z+=reveal*1.88f;
- dir=(focus-eye).unit();right=dir.cross({0,1,0}).unit();up=right.cross(dir);
- float bank=.085f*sinf(phase*4)*reveal+.014f*sinf(phase*3);
- right=right*cosf(bank)+up*sinf(bank);up=right.cross(dir);
- focal=.777f*w;lightdir=V{-.78f,.83f,.35f}.unit();
- background(u);
- int near=int(floorf(u+.5f));
- for(int i=near-2;i<=near+2;i++){
-   int n=(i+8)%8;
-   ox=tile*i;oy=oz=0;scale=1;seed=54227+237*n;
-   island(n,time-(2.5f+i*5));
+ t=time;center=progress(t);
+ lights.clear();fill(depth.begin(),depth.end(),0.f);
+ camera();
+ if(!shadow){
+   casting=true;
+   for(int i=0;i<8;i++){
+     ox=22+i%4*16+(i/4)*L;
+     auto a=basis(ox);
+     lightFor(a.n,a.along,a.b);
+     oy=oz=0;scale=1;seed=54227+237*i;
+     shadow=shadows.data()+(i/4)*SW*SH;
+     float now=t;t=0;
+     island(i,-3);
+     t=now;
+   }
+   casting=false;
  }
  ox=oy=oz=0;scale=1;
- players(time);
+ universe();orrery();
+ deck();
+ for(int i=0;i<8;i++){
+   ox=22+i%4*16+(i/4)*L;
+   auto a=basis(ox);
+   lightFor(a.n,a.along,a.b);
+   if(dir.dot(a.origin-eye)<-10)continue;
+   oy=oz=0;scale=1;seed=54227+237*i;
+   island(i,wrap(time-(5.5f+i%4*3.f+(i/4)*18)+6,40)-6);
+ }
+ ox=oy=oz=0;scale=1;
+ players();
  finish();
 }

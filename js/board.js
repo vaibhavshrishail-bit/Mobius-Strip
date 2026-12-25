@@ -3,10 +3,10 @@
 // At the right-hand end the strip makes its half twist: a token riding the top goes off the edge and
 // comes back in on the left along the underside, and the other way round.
 // An SVG holds the two skies and the strip, so it stays sharp at any size. Tiles and tokens are DOM.
-import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=dbc61435';
-import { rentFor } from './engine.js?v=dbc61435';
-import { icon, lumen, esc } from './icons.js?v=dbc61435';
-import { stopArt } from './art.js?v=dbc61435';
+import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=191f51a2';
+import { rentFor } from './engine.js?v=191f51a2';
+import { icon, lumen, esc } from './icons.js?v=191f51a2';
+import { stopArt } from './art.js?v=191f51a2';
 
 export const W = 1920, H = 1080;
 const X0 = 34, PITCH = 98, TILE_W = 92;       // eighteen columns, one per pair of twins
@@ -64,8 +64,8 @@ function boardSvg() {
   let s = `<svg class="map" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">`;
   s += `<rect width="${W}" height="${ROAD_Y}" fill="${DAY}"/><rect y="${ROAD_Y}" width="${W}" height="${H - ROAD_Y}" fill="${NIGHT}"/>`;
   // A sun over the twist and a moon under it, printed flat.
-  s += `<circle cx="${W - 62}" cy="${TOP_Y + 62}" r="44" fill="#fbf0c3"/><circle cx="${W - 62}" cy="${TOP_Y + 62}" r="30" fill="#f6c94c"/>`;
-  s += `<path d="M${W - 48} ${LOW_Y + 122}a34 34 0 1 0 14 64a27 27 0 0 1-14-64z" fill="#e8e2f6"/>`;
+  s += `<g class="sun"><circle cx="${W - 62}" cy="${TOP_Y + 62}" r="44" fill="#fbf0c3"/><circle cx="${W - 62}" cy="${TOP_Y + 62}" r="30" fill="#f6c94c"/></g>`;
+  s += `<path class="moon" d="M${W - 48} ${LOW_Y + 122}a34 34 0 1 0 14 64a27 27 0 0 1-14-64z" fill="#e8e2f6"/>`;
   for (const [x, y, r] of [[W - 100, LOW_Y + 112, 3], [W - 20, LOW_Y + 206, 2.4], [W - 106, LOW_Y + 200, 2], [W - 24, LOW_Y + 100, 2], [16, LOW_Y + 40, 2.2], [20, LOW_Y + 170, 1.8], [12, LOW_Y + 270, 2.4], [W - 70, H - 30, 2]]) s += `<circle cx="${x}" cy="${y}" r="${r}" fill="#e8e2f6"/>`;
   // The strip itself: the day face on top, the night face beneath, one fold between them.
   s += `<rect x="-4" y="${top}" width="${TW0 + 4}" height="${LANE}" fill="${ROAD_DAY}"/><rect x="-4" y="${ROAD_Y}" width="${TW0 + 4}" height="${LANE}" fill="${ROAD_NIGHT}"/>`;
@@ -139,8 +139,12 @@ export class Board {
       el.style.cssText = `left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px;${bandStyle(s)}`;
       const band = `<div class="band">${icon(stopGlyph(s), 20)}<span class="built"></span></div>`, art = `<div class="pic">${stopArt(s.id, 'poster')}</div>`, text = `<b class="name"><span class="nm">${s.name.split(' ').map(w => `<i>${esc(w)}</i>`).join(' ')}</span></b><div class="foot"></div>`;
       el.innerHTML = c.below ? band + text + art : art + text + band;
+      // Fog drifts over the Mist all game long, and thickens while a house is lost in it.
+      if (s.type === 'mists') { el.insertAdjacentHTML('beforeend', '<div class="fog" aria-hidden="true"><i></i><i></i><i></i></div>'); this.mistEl = el; }
       layer.appendChild(el); this.stopEls.push(el);
     });
+    // A light that runs along a lane when a house comes round the Twist onto it.
+    this.sweep = document.createElement('div'); this.sweep.className = 'sweep'; this.sweep.style.cssText = `left:0;width:${TWIST_X}px;height:${LANE}px`; root.appendChild(this.sweep);
     this.tokens = document.createElement('div'); this.tokens.className = 'tokens'; root.appendChild(this.tokens);
     this.fitNames();
     // Fit again whenever a font arrives (the large-text face is only fetched when that switch is first used).
@@ -166,6 +170,7 @@ export class Board {
   // Who holds what, what it costs to land there, and what has been built.
   update(state) {
     const byId = {}; for (const p of state.players) byId[p.id] = p;
+    if (this.mistEl) this.mistEl.classList.toggle('fogged', state.phase === 'playing' && state.players.some(p => p.inMists && !p.out));
     STOPS.forEach((s) => {
       const el = this.stopEls[s.id], o = state.owned[s.id], owner = o ? byId[o.o] : null, foot = el.querySelector('.foot'), built = el.querySelector('.built');
       let html, pips = '';
@@ -238,6 +243,15 @@ export class Board {
   lot(stop) { this.stopEls.forEach((el, i) => el.classList.toggle('lot', i === stop)); }
   // While a move is being played out, every stop but the one in play (and its twin, and a lot at auction) steps back.
   spot(on) { this.root.classList.toggle('dimmed', !!on); }
+  // A building has just gone up (or come down) on this stop.
+  rise(stop, down) { const el = this.stopEls[stop]; if (!el) return; const c = down ? 'fall' : 'rise'; el.classList.remove('rise', 'fall'); void el.offsetWidth; el.classList.add(c); setTimeout(() => el.classList.remove(c), 1000); }
+  // A house has come round the Twist: the turn itself flashes, and a light runs along the lane it arrives on.
+  twistFx(down) {
+    this.root.classList.remove('twisting'); void this.root.offsetWidth; this.root.classList.add('twisting'); clearTimeout(this.twistTimer); this.twistTimer = setTimeout(() => this.root.classList.remove('twisting'), 1300);
+    const sw = this.sweep; sw.style.top = (down ? ROAD_Y : ROAD_Y - LANE) + 'px'; sw.classList.remove('go', 'night'); void sw.offsetWidth; sw.classList.toggle('night', !!down); sw.classList.add('go');
+  }
+  // The richest house wears a crown on its token.
+  setLeader(pid) { for (const [id, el] of Object.entries(this.tokenEls)) el.classList.toggle('lead', id === pid); }
   // A whole realm has just been completed: its stops stand out together and ring once.
   crown(ids) { this.stopEls.forEach((el, i) => { const on = ids.includes(i); el.classList.toggle('crowned', on); if (on) this.pulse(i, 'claim'); }); this.root.classList.toggle('crowning', ids.length > 0); }
 }

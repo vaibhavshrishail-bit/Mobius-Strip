@@ -1,14 +1,16 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER } from './data.js?v=dbc61435';
-import * as E from './engine.js?v=dbc61435';
-import { fxTime } from './host.js?v=dbc61435';
-import { icon, money, esc, die, lumen } from './icons.js?v=dbc61435';
-import { stopArt } from './art.js?v=dbc61435';
-import { howStrip } from './howto.js?v=dbc61435';
-import { eventCard, cardHtml, tradeList } from './cards.js?v=dbc61435';
-import { storyHtml, wireStory } from './story.js?v=dbc61435';
-import { resultFile } from './share.js?v=dbc61435';
+import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER } from './data.js?v=191f51a2';
+import * as E from './engine.js?v=191f51a2';
+import { fxTime } from './host.js?v=191f51a2';
+import { icon, money, esc, die, lumen } from './icons.js?v=191f51a2';
+import { stopArt } from './art.js?v=191f51a2';
+import { howStrip } from './howto.js?v=191f51a2';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=191f51a2';
+import { storyHtml, wireStory } from './story.js?v=191f51a2';
+import { resultFile } from './share.js?v=191f51a2';
+import { Sound } from './sound.js?v=191f51a2';
+import { confetti } from './alive.js?v=191f51a2';
 
 // Small choices a player makes for their own phone, kept on the phone.
 const ONE_SHOT = ['roll', 'buy', 'decline', 'endTurn', 'bid', 'pass', 'start', 'again', 'join', 'gate', 'stay', 'bail', 'lantern', 'trade', 'tradeAccept', 'tradeDecline', 'raise', 'bankrupt', 'claim', 'leave'];
@@ -16,7 +18,7 @@ const pref = (k) => { try { return localStorage.getItem(k); } catch (e) { return
 const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } };
 // What a new player is told the first time each thing comes up. Shown once per house per game, and never with Tips off.
 const COACH = {
-  roll: 'Tap to roll. Your token moves that many stops along the strip on the big screen, always left to right.',
+  roll: 'Tap to roll, or hold to shake the dice and let go to throw. Your token moves that many stops along the strip on the big screen, always left to right.',
   buy: 'Claim it and every house that lands here pays you a toll. Send it to auction and every phone bids, yours included.',
   auction: 'The highest bid when the bar empties wins the stop. Pass if it is too rich for you.',
   build: 'You hold a whole realm, so its tolls are doubled. Open Holdings to build: every lodge raises the toll again.',
@@ -46,6 +48,10 @@ export class Phone {
     // mid-tap and the tap would do nothing. The redraw is held and done as soon as the finger lifts.
     const lift = (ms) => { clearTimeout(this.pressTimer); this.pressTimer = setTimeout(() => this.release(), ms); };
     root.addEventListener('pointerdown', () => { this.pressing = true; lift(1500); }, true);
+    // Holding the roll button shakes the dice on the big screen; letting go throws them (the tap that follows rolls).
+    const stopShake = (send) => { clearTimeout(this.holdTimer); if (this.holding) { this.holding = false; if (send) this.send({ k: this.holdKind, on: false }, this.holdAs); } const b = root.querySelector('[data-act="roll"].held, [data-act="warm"].held'); if (b) b.classList.remove('held'); };
+    root.addEventListener('pointerdown', (e) => { const b = e.target && e.target.closest && e.target.closest('[data-act="roll"], [data-act="warm"]'); if (!b || b.disabled) return; const warm = b.dataset.act === 'warm'; clearTimeout(this.holdTimer); this.holdTimer = setTimeout(() => { const s = this.state, me = this.actor(); if (!s || s.phase !== (warm ? 'lobby' : 'playing') || !me) return; this.holdAs = me.id; this.holdKind = warm ? 'warm' : 'shake'; this.holding = true; b.classList.add('held'); this.send({ k: this.holdKind, on: true }, this.holdAs); }, 170); }, true);
+    root.addEventListener('pointerup', () => stopShake(false), true); root.addEventListener('pointercancel', () => stopShake(true), true); root.addEventListener('pointerleave', () => stopShake(true), true);
     root.addEventListener('pointerup', () => lift(350), true); root.addEventListener('pointercancel', () => lift(0), true); // some phones send the click a moment after the finger lifts
     root.addEventListener('click', (e) => { clearTimeout(this.pressTimer); this.pressing = false; const out = this.click(e); if (this.renderHeld) this.release(); return out; });
     root.addEventListener('input', (e) => { if (e.target.id === 'house-name') this.form.name = e.target.value; });
@@ -55,6 +61,16 @@ export class Phone {
   }
   release() { this.pressing = false; if (this.renderHeld) { this.renderHeld = false; this.render(); } }
   destroy() { clearInterval(this.clock); clearTimeout(this.wake); clearTimeout(this.pressTimer); clearTimeout(this.sureTimer); clearTimeout(this.lastTimer); if (this.onResize) window.removeEventListener('resize', this.onResize); if (this.onMotion) window.removeEventListener('devicemotion', this.onMotion); }
+
+  // ---------- sound on the phone: only ever a jingle a player asks to hear ----------
+  playJingle(id) {
+    try {
+      if (!this.ac) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; this.ac = new AC(); }
+      if (!this.snd) this.snd = new Sound(this.ac);
+      if (this.ac.state !== 'running' && this.ac.resume) this.ac.resume();
+      this.snd.jingle(id);
+    } catch (e) { /* this phone stays quiet */ }
+  }
 
   // ---------- text size ----------
   // Large text draws the whole pad a little bigger and lays it out in correspondingly less room, so every
@@ -119,7 +135,7 @@ export class Phone {
     if (s.turn.p !== me.id) return null;
     const st = s.turn.stage;
     if (st === 'done' && !E.canImprove(s, me.id) && !s.trades.some(x => x.to === me.id)) return null; // ends by itself
-    return { text: st === 'roll' ? (me.inMists ? 'Your turn: find your way out of the Mist' : 'Your turn to roll') : st === 'buy' ? `Your turn: ${STOPS[s.turn.offer].name} is unclaimed` : st === 'gate' ? 'Your turn: step through a Waygate?' : 'Your turn: end it when you are ready', go: 'Play', tone: 'turn' };
+    return { text: st === 'card' ? 'Your turn: turn your card over' : st === 'roll' ? (me.inMists ? 'Your turn: find your way out of the Mist' : 'Your turn to roll') : st === 'buy' ? `Your turn: ${STOPS[s.turn.offer].name} is unclaimed` : st === 'gate' ? 'Your turn: step through a Waygate?' : 'Your turn: end it when you are ready', go: 'Play', tone: 'turn' };
   }
 
   // ---------- trade popups ----------
@@ -316,12 +332,12 @@ export class Phone {
     const name = (this.root.querySelector('#house-name') || {}).value || this.form.name;
     if (!E.cleanName(name)) return this.toast('Give your house a name.');
     if (this.editing) { // a seated player changing their own name, sigil or colour in the lobby
-      const { sigil, color } = this.picks(this.io.me());
-      return this.send({ k: 'profile', name, sigil, color }).then((r) => { if (r && r.ok) { this.editing = false; this.form = { name: '', sigil: null, color: null }; this.screen = ''; this.render(); } });
+      const { sigil, color, jingle } = this.picks(this.io.me());
+      return this.send({ k: 'profile', name, sigil, color, jingle }).then((r) => { if (r && r.ok) { this.editing = false; this.form = { name: '', sigil: null, color: null }; this.screen = ''; this.render(); } });
     }
-    const { sigil, color } = this.picks(null);
+    const { sigil, color, jingle } = this.picks(null);
     const id = this.io.local ? 'local-' + Date.now().toString(36) + Math.floor(Math.random() * 99) : undefined;
-    this.send({ k: 'join', name, sigil, color }, id).then((r) => { if (r && r.ok) { this.form = { name: '', sigil: null, color: null }; this.screen = ''; this.render(); } });
+    this.send({ k: 'join', name, sigil, color, jingle }, id).then((r) => { if (r && r.ok) { this.form = { name: '', sigil: null, color: null }; this.screen = ''; this.render(); } });
   }
 
   click(e) {
@@ -339,7 +355,7 @@ export class Phone {
       case 'as': this.as = d.id; this.draft = null; this.sureAt = 0; return this.render();
       case 'sigil': this.form.sigil = d.sigil; this.form.name = (this.root.querySelector('#house-name') || {}).value || this.form.name; this.screen = ''; return this.render();
       case 'color': this.form.color = d.color; this.form.name = (this.root.querySelector('#house-name') || {}).value || this.form.name; this.screen = ''; return this.render();
-      case 'edit': this.editing = true; this.form = { name: me ? me.name : '', sigil: me ? me.sigil : null, color: me ? me.color : null }; this.screen = ''; return this.render();
+      case 'edit': this.editing = true; this.form = { name: me ? me.name : '', sigil: me ? me.sigil : null, color: me ? me.color : null, jingle: me ? me.jingle : null }; this.screen = ''; return this.render();
       case 'editDone': this.editing = false; this.form = { name: '', sigil: null, color: null }; this.screen = ''; return this.render();
       case 'rulesOpen': this.sheet = { rules: true }; return this.renderSheet();
       case 'join': return this.join();
@@ -355,6 +371,14 @@ export class Phone {
       case 'length': return this.send({ k: 'length', v: d.v }, this.capId());
       case 'pace': return this.send({ k: 'pace', v: d.v }, this.capId());
       case 'order': return this.send({ k: 'order', v: d.v }, this.capId());
+      case 'jingle': { // step to the next or previous jingle that no other house has taken, and play it
+        const { jingle, freeJ } = this.picks(this.editing ? this.io.me() : null), i = Math.max(0, freeJ.findIndex(j => j.id === jingle)), nx = freeJ[(i + Number(d.d) + freeJ.length) % freeJ.length];
+        this.form.jingle = nx.id; this.form.name = (this.root.querySelector('#house-name') || {}).value || this.form.name; this.playJingle(nx.id); this.screen = ''; return this.render();
+      }
+      case 'jingleplay': return this.playJingle(d.id);
+      case 'flip': return this.send({ k: 'flip' }, mine);
+      case 'warm': return this.send({ k: 'warm', throw: true }, mine);
+      case 'reveal': return this.send({ k: 'reveal' }, this.capId() || mine);
       case 'text': this.bigText = d.v === 'large'; try { localStorage.setItem('gc-phone-text', this.bigText ? 'large' : 'standard'); } catch (e) { /* no storage */ } this.sizeText(); this.screen = ''; return this.render();
       case 'share': return this.shareResult();
       case 'addRival': return this.send({ k: 'addRival' }, this.capId());
@@ -414,7 +438,7 @@ export class Phone {
       this.screen = ''; return this.put(this.viewLobby(me));
     }
     // The ending is drawn once per result, so the chart's readout is not wiped by a repeated update.
-    if (s.phase === 'ended') { this.$tabs.hidden = true; const key = 'end:' + s.v; if (this.screen !== key) { this.put(this.viewEnded()); this.screen = key; wireStory(this.$body, s); this.readyResult(); } return; }
+    if (s.phase === 'ended') { this.$tabs.hidden = true; const key = 'end:' + s.v; if (this.screen !== key) { this.put(this.viewEnded()); this.screen = key; if (!this.awaiting()) { wireStory(this.$body, s); this.readyResult(); const w = s.standings && E.getP(s, s.standings[0].id), ck = s.code + ':' + s.round + ':' + (s.endedAt || 0); if (w && this.confettiKey !== ck && !this.io.local && w.id === this.io.me()) { this.confettiKey = ck; confetti(this.$pad, [w.color, '#f2b632', '#fbf6e9']); } } } return; }
     this.screen = '';
     if (!me && s.phase === 'playing') { this.$tabs.hidden = true; return this.put(this.viewSpectator()); }
     this.$tabs.hidden = false;
@@ -441,13 +465,17 @@ export class Phone {
     const takenS = new Set(others.map(p => p.sigil)), takenC = new Set(others.map(p => p.color));
     const sigil = this.form.sigil && !takenS.has(this.form.sigil) ? this.form.sigil : SIGILS.find(x => !takenS.has(x));
     const color = this.form.color && !takenC.has(this.form.color) ? this.form.color : PLAYER_COLORS.find(x => !takenC.has(x));
-    return { takenS, takenC, sigil, color };
+    const takenJ = new Set(others.map(p => p.jingle)), free = JINGLES.filter(j => !takenJ.has(j.id));
+    const jingle = this.form.jingle && !takenJ.has(this.form.jingle) ? this.form.jingle : (free[0] || JINGLES[0]).id;
+    return { takenS, takenC, sigil, color, jingle, freeJ: free };
   }
   sigilPicker(except) {
-    const { takenS, takenC, sigil, color } = this.picks(except);
-    const ci = PLAYER_COLORS.indexOf(color);
+    const { takenS, takenC, sigil, color, jingle, freeJ } = this.picks(except);
+    const ci = PLAYER_COLORS.indexOf(color), jn = JINGLES.find(j => j.id === jingle) || JINGLES[0];
+    const jingles = `<label>Choose a jingle <small>plays when your turn starts</small></label><div class="jingles"><button type="button" class="seg step" data-act="jingle" data-d="-1" aria-label="Previous jingle">‹</button><button type="button" class="seg name" data-act="jingleplay" data-id="${jn.id}" aria-label="Play ${esc(jn.name)}">${icon('sound', 18)}<b>${esc(jn.name)}</b><small>${freeJ.findIndex(j => j.id === jn.id) + 1} of ${freeJ.length}</small></button><button type="button" class="seg step" data-act="jingle" data-d="1" aria-label="Next jingle">›</button></div>`;
     return `<label>Choose a sigil <small>${esc(SIGIL_NAMES[sigil] || '')}</small></label><div class="sigils" style="--pc:${color}">${SIGILS.map(g => `<button type="button" class="sig ${g === sigil ? 'on' : ''}" data-act="sigil" data-sigil="${g}" ${takenS.has(g) ? 'disabled' : ''} aria-label="${SIGIL_NAMES[g]}">${icon(g, 26)}</button>`).join('')}</div>
-      <label>Choose a colour <small>${esc(COLOR_NAMES[ci] || '')}</small></label><div class="swatches">${COLOR_ORDER.map(i => { const c = PLAYER_COLORS[i]; return `<button type="button" class="swatch ${c === color ? 'on' : ''}" style="--pc:${c}" data-act="color" data-color="${c}" ${takenC.has(c) ? 'disabled' : ''} aria-label="${COLOR_NAMES[i]}" title="${COLOR_NAMES[i]}"></button>`; }).join('')}</div>`;
+      <label>Choose a colour <small>${esc(COLOR_NAMES[ci] || '')}</small></label><div class="swatches">${COLOR_ORDER.map(i => { const c = PLAYER_COLORS[i]; return `<button type="button" class="swatch ${c === color ? 'on' : ''}" style="--pc:${c}" data-act="color" data-color="${c}" ${takenC.has(c) ? 'disabled' : ''} aria-label="${COLOR_NAMES[i]}" title="${COLOR_NAMES[i]}"></button>`; }).join('')}</div>
+      ${jingles}`;
   }
   joinForm(label, except = null) {
     return `<form class="joinform"><label for="house-name">Name your house</label>
@@ -491,11 +519,18 @@ export class Phone {
     }
     return `<div class="brand"><small>Table ${esc(s.code)}</small><h1>${esc(GAME_NAME)}</h1></div>
       <div class="youare"><span class="tok lg" style="--pc:${me.color}">${icon(me.sigil, 34)}</span><div><small>You are seated as</small><b>${esc(me.name)}</b></div><button class="btn ghost sm" data-act="edit">Change</button></div>
+      ${this.warmCard(me)}
       <h3>Houses at the table</h3>${this.seatList(cap)}${controls}
       <h3>How to play</h3><p class="tableline">${esc(tableLine(s))}</p>${howStrip('grid')}
       <button class="btn ghost big" data-act="rulesOpen">${icon('book', 20)} The full rules in words</button>
       ${this.textCtl()}
       <button class="btn link" data-act="leaveSeat">Leave this table</button>`;
+  }
+  // While the table fills, a seated house can try its dice. They rattle and land beside its name on the big
+  // screen, with its jingle, so the gesture and the sound are both known before the first real roll.
+  warmCard(me) {
+    const m = (this.state.warm || {})[me.id], thrown = m && m.dice;
+    return `<div class="card warm"><div><b>Try your dice</b><p>Hold to shake them on the big screen, let go to throw. It does not count.</p></div><button class="btn primary" data-act="warm">Hold, then let go</button>${thrown ? `<p class="threw"><span class="dice">${m.dice.map(die).join('')}</span> You threw ${m.dice.reduce((x, y) => x + y, 0)}. Listen for your jingle on the big screen.</p>` : ''}</div>`;
   }
   speedSegs() { const s = this.state; return Object.entries(RULES.speeds).map(([k, v]) => `<button class="seg ${(s.speed || 'slow') === k ? 'on' : ''}" data-act="speed" data-v="${k}">${v.label}</button>`).join(''); }
   // The result as a picture. It is drawn as soon as the ending appears, because a phone only opens its share
@@ -538,11 +573,25 @@ export class Phone {
       <ul class="seatlist">${seats.map(p => `<li><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 20)}</span><b>${esc(p.name)}</b><button class="btn ghost sm" data-act="claim" data-id="${esc(p.id)}">This is me</button></li>`).join('')}</ul>
       <button class="btn link" data-act="leave">Back</button>`;
   }
+  // True while the big screen is still reading the awards out. If that screen goes quiet (closed, asleep, off
+  // the network), the phone stops waiting by itself once the reading must be long over.
+  awaiting() {
+    const s = this.state; if (!s || s.phase !== 'ended' || s.revealed !== false) return false;
+    const k = s.code + ':' + (s.endedAt || 0);
+    if (this.cerKey !== k) { this.cerKey = k; clearTimeout(this.cerTimer); this.cerTimer = setTimeout(() => { this.cerOver = k; this.screen = ''; this.render(); }, 1200 + (s.awards || []).length * RULES.awardMs + 9000); }
+    return this.cerOver !== k;
+  }
   viewEnded() {
     const s = this.state, w = E.getP(s, s.standings[0].id);
+    // The big screen reads the awards out before the result. Until it has, this phone gives nothing away.
+    if (this.awaiting()) return `<div class="brand who"><small>The game is over</small><h1>The awards</h1></div>
+      <div class="card reading"><h2>Watch the big screen</h2><p class="muted">The awards are being read out, one for every house. The result comes right after.</p></div>
+      ${this.isCaptain() ? '<button class="btn ghost big" data-act="reveal">Skip to the result</button>' : ''}`;
     const awards = (s.awards || []).map((a) => { const p = E.getP(s, a.id), d = AWARDS[a.k]; return p && d ? `<li><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 20)}</span><b>${esc(d.name)}</b><small>${esc(p.name)} ${esc(d.line(a.n))}</small></li>` : ''; }).join('');
+    const meId = this.io.local ? null : this.io.me(), own = (s.awards || []).find(a => a.id === meId), od = own && AWARDS[own.k];
+    const mineAward = od ? `<div class="card myaward"><small class="eyebrow">Your award</small><h2>${esc(od.name)}</h2><p>You ${esc(od.line(own.n))}.</p></div>` : '';
     return `<div class="brand who"><small>${s.endWhy === 'last' ? 'Last house standing' : s.endWhy === 'ruin' ? 'Richest house as the first house falls' : 'Richest house on the Strip'}</small><h1>${esc(w.name)}</h1></div>
-      ${storyHtml(s, true)}
+      ${mineAward}${storyHtml(s, true)}
       ${awards ? `<h3>Awards</h3><ul class="seatlist wide awardlist">${awards}</ul>` : ''}<h3>Standings</h3>
       <ol class="standings">${s.standings.map((r, i) => { const p = E.getP(s, r.id); return `<li class="${r.out ? 'out' : ''}"><i>${i + 1}</i><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 20)}</span><b>${esc(p.name)}</b><span>${r.out ? 'folded' : money(r.worth)}</span></li>`; }).join('')}</ol>
       <button class="btn ghost big share" data-act="share">${icon('share', 20)} Share the result</button>
@@ -616,7 +665,7 @@ export class Phone {
     const moving = Date.now() < this.busyUntil;
     const nextUp = !me.out && s.turn && s.turn.p !== me.id && s.players.filter(p => !p.out).length > 2 && (E.upNext(s, s.turn.p, 1)[0] || {}).id === me.id; // this house plays after the one playing now
     if (s.paused) out.push(`<div class="card paused"><h2>Paused</h2><p class="muted">${s.pausedBy && E.getP(s, s.pausedBy) ? esc(E.getP(s, s.pausedBy).name) + ' paused the game.' : 'The game is paused at the big screen.'} Clocks are stopped.</p><button class="btn big" data-act="pause" data-on="0">Resume the game</button></div>`);
-    else if (!moving) { const mineNow = this.myCard(me); if (mineNow) out.push(mineNow); }
+    else if (!moving && !(s.turn && s.turn.p === me.id && s.turn.stage === 'card')) { const mineNow = this.myCard(me); if (mineNow) out.push(mineNow); }
 
     if (me.bot && !this.io.local && !s.paused) out.push(`<div class="card auto"><h2>A rival AI is playing for you</h2><p class="muted">It takes your turns, bids and answers offers until you take over again.</p><button class="btn primary big" data-act="auto" data-id="${esc(me.id)}" data-on="0">Take back control</button></div>`);
     if (s.paused) {
@@ -638,6 +687,9 @@ export class Phone {
           <button class="btn primary big" data-act="roll">Roll for ${three ? 'a pair' : 'doubles'}</button>
           <div class="row"><button class="btn ghost" data-act="bail" ${me.cash < RULES.bail ? 'disabled' : ''}>Pay a guide ${RULES.bail}</button>${me.lanterns ? '<button class="btn ghost" data-act="lantern">Use a Lantern</button>' : ''}</div><p class="hint due" hidden></p></div>`);
         else { const canBuildNow = E.stopsOf(s, me.id).some(id => !E.whyNotBuild(s, me.id, id)); out.push(`<div class="card act"><small class="eyebrow">${t.rolls ? (three ? 'Triples' : 'Doubles') : 'Your turn'}</small>${this.coach(me, 'roll')}<button class="btn primary roll" data-act="roll">${icon('dice', 34)}<span>${t.rolls ? 'Roll again' : 'Roll the dice'}</span></button><p class="hint">${this.shakeOn() ? 'Shake your phone to roll, or tap. ' : ''}You can build or trade before you roll.</p>${canBuildNow ? this.coach(me, 'build') + '<button class="btn ghost big" data-act="tab" data-tab="deeds">Build first</button>' : ''}<p class="hint due" hidden></p></div>`); }
+      } else if (t.stage === 'card') {
+        const deck = t.card && t.card.deck === 'favor' ? 'Favor' : 'Fate';
+        out.push(`<div class="card act flipcard"><small class="eyebrow">Your turn</small><button class="cardback ${deck.toLowerCase()}" data-act="flip" aria-label="Turn the ${deck} card over"><i>${icon(deck === 'Fate' ? 'fate' : 'favor', 54)}</i><b>${deck}</b></button><button class="btn primary big" data-act="flip">Turn it over</button><p class="hint">It turns itself over if you leave it.</p></div>`);
       } else if (t.stage === 'buy') {
         const st = STOPS[t.offer], short = me.cash < st.price;
         out.push(this.stopCard(st.id, `${this.coach(me, 'buy')}<div class="row"><button class="btn primary" data-act="buy" ${short ? 'disabled' : ''}>Claim for ${st.price}</button><button class="btn ghost" data-act="decline">Send to auction</button></div>${short ? '<p class="hint">You are short. Mortgage something in Holdings, or let it go to auction.</p>' : ''}<p class="hint due" hidden></p>`));
@@ -652,7 +704,7 @@ export class Phone {
         out.push(`<div class="card wait"><p>Waiting for ${esc(s.debts.map(x => E.getP(s, x.from).name).join(', '))} to raise funds.</p></div>`);
       }
     } else {
-      const what = s.debts.length ? `${esc(s.debts.map(x => E.getP(s, x.from).name).join(', '))} must raise funds` : t.stage === 'buy' ? `Deciding on ${esc(STOPS[t.offer].name)}` : t.stage === 'roll' ? 'About to roll' : 'Wrapping up';
+      const what = s.debts.length ? `${esc(s.debts.map(x => E.getP(s, x.from).name).join(', '))} must raise funds` : t.stage === 'buy' ? `Deciding on ${esc(STOPS[t.offer].name)}` : t.stage === 'card' ? 'Has a card to turn over' : t.stage === 'roll' ? 'About to roll' : 'Wrapping up';
       out.push(`<div class="card wait"><span class="tok lg" style="--pc:${cur.color}">${icon(cur.sigil, 30)}</span><div><small class="eyebrow">Now playing</small><h2>${esc(cur.name)}</h2><p class="muted">${what}</p>${nextUp ? '<p class="upnext"><b>You are up next</b></p>' : ''}</div></div>`);
     }
     if (!s.auction && !(mine && t.stage === 'buy')) out.push(`<button class="here" data-act="stop" data-stop="${me.pos}" style="${bandStyle(STOPS[me.pos])}">${icon(stopGlyph(STOPS[me.pos]), 20)}<span>You are at <b>${esc(STOPS[me.pos].name)}</b>, in the ${SIDES[sideOf(me.pos)].short}</span><i>details</i></button>`);

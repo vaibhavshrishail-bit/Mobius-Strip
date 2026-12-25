@@ -42,17 +42,24 @@ Realm R[]={
 {0x160f35,0xc780cf,0x4d3b78,0x281e45,0x59477d,0xd8b5ff},
 {0x090f22,0xbf662d,0x48353c,0x272431,0x3b3741,0xffcc6d}};
 struct Screen{float x,y,w;};
-struct Glow{float x,y,r;V c;};
+struct Glow{float x,y,r;V c;float near;};
 struct Stage{
  int W,H,SS,w,h; vector<float> depth;vector<Col> col;vector<unsigned char> out;
  vector<Glow> lights;
- float t,center,focal,ox,oy,oz,scale=1,ax=0,az=0; V eye,right,up,dir,sky,haze,mtn,lightdir;
+ float t,center,focal,ox,oy,oz,scale=1; V eye,right,up,dir,lightdir;
  uint32_t seed;
- static const int SW=1536,SH=704;
- vector<float> shadow=vector<float>(SW*SH);
- int origin;
+ #include "ribbon.h"
+ static const int SW=1480,SH=1480;
+ vector<float> shadows=vector<float>(SW*SH*2);
+ float *shadow=nullptr;
+ // Separate light maps keep each face lit from its own sky.
+ bool casting=false;
+ Screen lampSpace(V v,float face) {
+   float z=face*v.y;
+   return {(v.x+z*.53f)*30+SW*.5f,(v.z-z*.34f)*30+SH*.5f,z+5};
+ }
  void cast(V a,V b,V c){
-   auto tx=[&](V p){return Screen{p.x*48-origin+.72f*p.y*48,352+48*(p.z+.24f*p.y),p.y+5};};
+   auto tx=[&](V p){return lampSpace(p,normal.y);};
    Screen A=tx(a),B=tx(b),C=tx(c);
    if(A.y>B.y)swap(A,B);
    if(A.y>C.y)swap(A,C);
@@ -68,27 +75,30 @@ struct Stage{
     float q=y+.5f-A.y,x=A.x+q*(C.x-A.x)/(C.y-A.y),z=y+.5f<B.y?A.x+q*left:B.x+(y+.5f-B.y)*right;
     if(x>z)swap(x,z);
     int lo=max(0,int(ceilf(x-.5f))),hi=min(SW,int(ceilf(z-.5f)));
-    float *p=shadow.data()+SW*y;
+    float *p=shadow+SW*y;
     float d=A.w+q*ky+(.5f-A.x)*kx;
     for(int j=lo;j<hi;j++)p[j]=max(p[j],d+j*kx);
    }
  }
  float shadeAt(V v){
-  float x=v.x*48-origin+.72f*v.y*48-.5f,y=352+48*(v.z+.24f*v.y)-.5f;
+  float sign=v.y>0?1.f:-1.f;
+  Screen q=lampSpace(v,sign);
+  float x=q.x-.5f,y=q.y-.5f;
   int i=x,j=y;
   if(i<2||i>=SW-3||j<2||j>=SH-3)return 0;
-  float* z=shadow.data()+SW*j+i;
-  float n=v.y+5.076f;
+  float* z=shadows.data()+(sign<0?SW*SH:0)+SW*j+i;
+  float n=q.w+.092f;
   auto tap=[&](int a){return sat((z[a]-n)*9);};
   float l=tap(0)+tap(SW)+tap(1)+tap(1+SW);
   return (l*2+tap(-1)+tap(SW-1)+tap(2)+tap(SW+2)+tap(-SW)+tap(1-SW)+tap(2*SW)+tap(2*SW+1))*.0625f;
  }
+
  float rnd(){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;return (seed&0xffffff)/16777216.f;}
  float rr(float a,float b){return a+(b-a)*rnd();}
  Stage(int x,int y,int aa):W(x),H(y),SS(aa),w(W*aa),h(H*aa),depth(w*h),col(w*h),out(W*H*3){}
  Screen project(V a){
-  V v=a-eye;float z=dir.dot(v),q=1/max(.01f,z);
-  return {.5f*w+focal*right.dot(v)*q,.5f*h-focal*up.dot(v)*q,q};
+  V v=a-eye;float z=dir.dot(v),q=1/max(.34f,z);
+  return {cx+focal*right.dot(v)*q,cy-focal*up.dot(v)*q,z<.34f?-1.f:q};
  }
  void tri(Screen a,Screen b,Screen c,Col color){
   if(a.y>b.y)swap(a,b);
@@ -112,33 +122,36 @@ struct Stage{
    for(int x=start;x<end;x++){float p=base+x*dw;if(p>z[x]){z[x]=p;d[x]=color;}}
   }
  }
- V pos(V a){return {a.x+ox,a.y*scale+oy,a.z+oz};}
+ V pos(V a){return map(a.x+ox,a.y*scale+oy,a.z+oz);}
  void face(V a,V b,V c,Col mat,V d={},bool quad=false){
   a=pos(a);b=pos(b);c=pos(c);V p=(a+b+c)*.3333333f;
-  cast(a,b,c);if(quad)cast(a,c,pos(d));
+
+  if(casting){cast(a,b,c);if(quad)cast(a,c,pos(d));return;}
   Screen A=project(a),B=project(b),C=project(c),D=quad?project(pos(d)):A;
+  if(min({A.w,B.w,C.w,D.w})<0)return;
   if(min({A.x,B.x,C.x,D.x})>=w||max({A.x,B.x,C.x,D.x})<=0||min({A.y,B.y,C.y,D.y})>=h||max({A.y,B.y,C.y,D.y})<=0)return;
   V base=rgb(mat),color=base;
   if(!(mat&lit)){
    V n=(b-a).cross(c-a).unit(),v=(eye-p).unit();
    if(n.dot(v)<0)n=n*(-1);
-   float sun=max(0.f,n.dot(lightdir)),hemi=.62f+.15f*n.y;
+   float sun=max(0.f,n.dot(lightdir)),hemi=.61f+.155f*n.dot(normal);
    float rim=sq(1-n.dot(v));
    float spec=max(0.f,n.dot((v+lightdir).unit()));
    float shine=sq(sq(sq(spec)));
    color=base*V{hemi+.59f*sun,hemi+.48f*sun,hemi+.39f*sun+.09f};
    if(mat&metal)color=color*(.80f+.32f*sq(sinf(n.x*5+n.y*8+n.z*3)))+V{255,221,148}*(shine*.95f+rim*.54f);
    else color=color+V{34,31,36}*(shine+.42f*rim);
-   color=color*(.89f+.11f*sat(p.y*.95f));
+   color=color*(.83f+.17f*sat((p.dot(normal)-.33f)*.86f));
   }
-  color=mix(color,haze,.65f*ramp(3,18,-p.z));
+  color=mix(color,fog,.78f*ramp(17+farShift,36+farShift,1/A.w));
   Col co=pack(color)|(mat&lit);
   tri(A,B,C,co);if(quad)tri(A,C,D,co);
  }
  void quad(V a,V b,V c,V d,Col m){face(a,b,c,m,d,true);}
  void glow(float x,float y,float z,float r,Col c,float amount=.64f){
+  if(casting)return;
   auto a=project(pos({x,y,z}));float rad=focal*a.w*r;
-  if(a.x>-rad&&a.x<w+rad&&a.y>-rad&&a.y<h+rad)lights.push_back({a.x/SS,a.y/SS,rad/SS,rgb(c)*amount});
+  if(a.w>0 && a.x>-rad&&a.x<w+rad&&a.y>-rad&&a.y<h+rad)lights.push_back({a.x/SS,a.y/SS,rad/SS,rgb(c)*amount,1.f/a.w});
  }
  void box(float x,float y,float z,float dx,float dy,float dz,Col c,float rot=0){
   float co=cosf(rot),s=sinf(rot);V u={dx*.5f*co,0,dx*.5f*s},v={-dz*.5f*s,0,dz*.5f*co},e={0,dy,0},o={x,y,z};
@@ -174,6 +187,7 @@ struct Stage{
  #include "scenes.h"
  #include "camera.h"
 };
+#ifndef CHECK_GEOMETRY
 int main(int argc,char** argv){
  // usage: tour WIDTH SS FPS FIRST_FRAME COUNT THREADS
  if(argc!=7)return 2;
@@ -184,7 +198,7 @@ int main(int argc,char** argv){
   Stage scene(W,H,aa);
   #pragma omp for ordered schedule(dynamic,1)
   for(int i=0;i<N;i++){
-   float at=float(first+i)/fps;
+   float at=fmodf(float(first+i)/fps,40.f);
    scene.frame(at);
    // Two shutter positions spanning one third of a frame, both with 2x spatial supersampling.
    if(fps==60){
@@ -199,4 +213,6 @@ int main(int argc,char** argv){
    }
   }
  }
+ return 0;
 }
+#endif

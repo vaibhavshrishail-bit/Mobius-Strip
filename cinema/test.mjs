@@ -30,7 +30,7 @@ class NodeStub {
 }
 globalThis.document = { createElement:() => new NodeStub() };
 const tv = Object.assign(Object.create(TV.prototype), {
-  stage:new NodeStub(), root:new NodeStub(), $lobby:new NodeStub(), $ending:new NodeStub(), $opening:new NodeStub(),
+  stage:new NodeStub(), root:new NodeStub(), $lobby:new NodeStub(), $ending:new NodeStub(), $cer:new NodeStub(), $opening:new NodeStub(),
   board:{update(){},lot(){},focus(){},spot(){}}, toolsOpen(){}, audio(){},
   state:createGame('TEST',17), opts:{
     linkKind:'live', online:()=>connected, joinUrl:c=>'https://example.org/#join-'+c, act:it=>applyIntent(tv.state,'#host',it)
@@ -41,14 +41,24 @@ tv.render();
 const film=tv.film, v=film.video;
 assert.match(film.join,/viewBox/);
 assert.match(film.roster,/data-act="start" disabled/);
-assert.match(v.src,/journey\.mp4$/);
+assert.match(v.src,/journey\.mp4\?v=tour2$/);
 for (const [idx,id] of Object.keys(REALM_STOPS).entries()) {
-  v.currentTime = idx*5 + 2.5; v.ontimeupdate();
+  v.currentTime = (idx<4 ? 5.5 : 23.5) + 3*(idx%4); v.ontimeupdate();
   const cap=film.root.querySelector('.tour-caption');
+  assert.equal(cap.hidden,false);
   assert.equal(cap.querySelector('h2').textContent,REALMS[id].name);
   if (idx===3) assert.match(cap.querySelector('p').textContent,/Diagon Alley.*Hogsmeade.*Hogwarts/);
 }
-v.currentTime=0; v.ontimeupdate(); assert.equal(film.index,0);
+for (const [time,index] of [[0,-1],[4,0],[16,8],[19,8],[22,4],[34,9],[37,9],[38,-1],[39.99,-1],[0,-1]]) {
+  v.currentTime=time; v.ontimeupdate();
+  assert.equal(film.index,index);
+  const cap=film.root.querySelector('.tour-caption');
+  assert.equal(cap.hidden,index===-1);
+  if (index>=8) {
+    assert.equal(cap.querySelector('h2').textContent,'The Twist');
+    assert.match(cap.querySelector('p').textContent,index===8?/to the Below/:/to the Above/);
+  }
+}
 v.currentTime=12;
 assert.ok(applyIntent(tv.state,'p1',{k:'join',name:'One'}).ok);
 for (let i=1;i<3;i++) click({act:'addRival'});

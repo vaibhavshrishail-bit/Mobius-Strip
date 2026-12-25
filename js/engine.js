@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText, diceFor } from './data.js?v=dbc61435';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, roundsFor, twinOf, sideOf, cardText, diceFor } from './data.js?v=191f51a2';
 export { roundsFor };
 
 let NOW = 0;
@@ -267,7 +267,7 @@ export function stipendNow(state) {
 }
 function advance(state, p, steps) {
   const from = p.pos, lap = from + steps >= N;
-  p.pos = (from + steps) % N;
+  p.pos = (from + steps) % N; if (p.st) p.st.steps += steps;
   fx(state, { k: 'move', p: p.id, from, to: p.pos, steps });
   if (from < HALF_N && from + steps >= HALF_N && !lap) say(state, `${p.name} takes the Twist down into the Below.`, 'info', p.id);
   if (lap) {
@@ -294,11 +294,11 @@ function toMists(state, p, why = 'card') {
 }
 
 // ---------- turn flow ----------
-function newTurn(state, pid) {
-  const up = getP(state, pid);
+function newTurn(state, pid, nr = false) {
+  const up = getP(state, pid); state.shake = null;
   if (up) { const a = up.since; up.recap = a && (a.in || a.out || a.notes.length) ? a : null; up.since = null; }
   state.turn = { p: pid, stage: 'roll', dice: null, doubles: 0, again: false, rolls: 0, offer: null };
-  fx(state, { k: 'turn', p: pid, r: state.round, last: !!state.maxRounds && state.round === state.maxRounds });
+  fx(state, { k: 'turn', p: pid, r: state.round, last: !!state.maxRounds && state.round === state.maxRounds, ...(nr ? { nr: true } : {}) });
 }
 function proceed(state) {
   const t = state.turn;
@@ -325,7 +325,7 @@ function nextTurn(state) {
     if (state.maxRounds && state.round === state.maxRounds) say(state, 'Final round.', 'warn');
     if (state.length === 'saga' && state.round === RULES.fadeFrom + 1) say(state, 'Dusk falls on the Strip. The Firstlight Stipend shrinks every round from here.', 'warn');
   }
-  newTurn(state, ps[idx].id);
+  newTurn(state, ps[idx].id, wrapped);
 }
 function endGame(state, why) {
   state.phase = 'ended'; state.endWhy = why;
@@ -341,12 +341,36 @@ function endGame(state, why) {
     while (i > 0 && h[i - 1].w[wi] >= Math.max(...h[i - 1].w)) i--;
     state.story.lead = i > 1 && i < h.length ? { r: h[i].r, p: w.id } : null;
   }
-  state.awards = [];
-  for (const k of Object.keys(AWARDS)) {
-    let best = null;
-    for (const q of state.players) { const n = (q.st && q.st[k]) || 0; if (n > 0 && (!best || n > best.n)) best = { k, id: q.id, n }; }
-    if (best && state.awards.length < 4) state.awards.push(best);
+  // Awards, one a house and no award twice. First each kind goes to the house that clearly leads it, handed out
+  // from the bottom of the standings up, so the houses that did not win are served first. Then every house still
+  // without one takes the award it has the best claim to among those left: the kind where it stands highest at the
+  // table and has something to show for it. A tie for the lead is settled then, for the house lower in the standings.
+  const live = state.players.filter(q => !q.out), kinds = Object.keys(AWARDS);
+  const val = (k, q) => k === 'cash' ? q.cash : k === 'stops' ? stopsOf(state, q.id).length : k === 'falls' ? (q.falls || 0) : (q.st && q.st[k]) || 0;
+  const lead = {};
+  for (const k of kinds) {
+    const vals = live.map(q => ({ id: q.id, n: val(k, q) })).sort((a, b) => b.n - a.n);
+    if (vals.length && vals[0].n > 0 && (vals.length < 2 || vals[0].n > vals[1].n)) lead[k] = vals[0];
   }
+  const given = new Set(), won = {}, upward = [...state.standings].reverse().filter(r => !r.out);
+  for (const r of upward) {
+    const k = kinds.find(x => lead[x] && lead[x].id === r.id && !given.has(x));
+    if (k) { given.add(k); won[r.id] = { k, id: r.id, n: lead[k].n }; }
+  }
+  for (const r of upward) {
+    if (won[r.id]) continue;
+    const q = getP(state, r.id); let best = null;
+    for (const k of kinds) {
+      if (given.has(k)) continue; const n = val(k, q); if (!(n > 0)) continue;
+      const rank = live.filter(o => val(k, o) > n).length;
+      if (!best || rank < best.rank) best = { k, n, rank };
+    }
+    if (best) { given.add(best.k); won[r.id] = { k: best.k, id: r.id, n: best.n }; }
+  }
+  state.awards = upward.map(r => won[r.id]).filter(Boolean);
+  // The big screen reads the awards out one at a time before it shows the result. Until it has, or somebody skips
+  // it, the result is not revealed and the phones wait.
+  state.revealed = !state.awards.length; state.endedAt = NOW;
   say(state, why === 'last' ? `${w.name} is the last house standing.` : why === 'ruin' ? `${w.name} holds the richest house on the Strip as the first house falls.` : `The final round is over. ${w.name} holds the richest house on the Strip.`, 'good', w.id);
   fx(state, { k: 'end', p: w.id });
 }
@@ -376,11 +400,15 @@ function land(state, p, depth = 0) {
       const amt = levyFor(state, p.id, s.id), worth = netWorth(state, p.id);
       say(state, `${p.name} pays the ${s.name}: ${amt}, ${amt === s.min ? 'the minimum' : `which is ${Math.round(s.rate * 100)}% of a house worth ${worth}`}.`, 'toll', p.id);
       fx(state, { k: 'levy', p: p.id, stop: s.id, amt, worth, min: amt === s.min });
+      if (p.st) p.st.tithes += amt;
       charge(state, p, 'bank', amt, 'levy');
       break;
     }
     case 'fate': case 'favor':
-      return drawCard(state, p, s.type, depth);
+      // The card waits face down. Its house turns it over (the host screen does so if nobody taps).
+      t.stage = 'card'; t.card = { deck: s.type, depth, at: NOW };
+      fx(state, { k: 'draw', p: p.id, deck: s.type, stop: s.id });
+      return;
     case 'fogwall':
       say(state, `${p.name} walks through Mistgate and surfaces in the Mist, straight above.`, 'warn', p.id);
       toMists(state, p, 'fogwall');
@@ -415,6 +443,7 @@ function drawCard(state, p, deck, depth) {
   const side = sideOf(p.pos);
   say(state, `${p.name} draws ${deck === 'fate' ? 'Fate' : 'Favor'}: ${cardText(deck, i, side)}`, 'card', p.id);
   fx(state, { k: 'card', p: p.id, deck, i, side });
+  if (p.st) p.st.cards++;
   const chain = depth < 6;
   switch (e.k) {
     case 'money':
@@ -462,7 +491,7 @@ function doRoll(state, p) {
   // With two dice, doubles do both jobs. With three (a Sprint), all three must match to go again,
   // and any two the same walk a house out of the Mist.
   const dbl = kinds === 1, pair = kinds < n;
-  t.dice = d; t.rolls++;
+  t.dice = d; t.rolls++; state.shake = null;
   fx(state, { k: 'dice', p: p.id, d });
   if (p.inMists) {
     if (pair) {
@@ -486,7 +515,7 @@ function doRoll(state, p) {
       say(state, `${p.name} rolls a third ${n === 2 ? 'double' : 'triple'}. The fog closes in.`, 'warn', p.id);
       toMists(state, p, 'doubles'); t.stage = 'done'; return;
     }
-    t.again = true;
+    t.again = true; if (p.st) p.st.again++;
   } else t.again = false;
   say(state, `${p.name} rolls ${sum}${dbl ? (n === 2 ? ' on doubles' : ' on triples') : ''}.`, 'info', p.id);
   advance(state, p, sum);
@@ -530,6 +559,12 @@ export function tick(state, now) {
   NOW = now;
   if (state.paused) return false;
   if (state.phase === 'playing' && state.auction && now >= state.auction.ends) { finishAuction(state); state.v++; return true; }
+  // A phone that drops off the table while its roll button is held must not leave the dice rattling for good.
+  if (state.shake && now - (state.shakeAt || 0) > RULES.shakeMs) { state.shake = null; state.v++; return true; }
+  // The same in the lobby, where a seated house may try its dice.
+  if (state.phase === 'lobby' && state.warm) { let any = false; for (const m of Object.values(state.warm)) if (m.on && now - (m.at || 0) > RULES.shakeMs) { m.on = false; any = true; } if (any) { state.v++; return true; } }
+  // If the big screen never reports that the awards have been read out, the result is shown anyway.
+  if (state.phase === 'ended' && state.revealed === false && now - (state.endedAt || 0) > RULES.ceremonyMaxMs) { state.revealed = true; state.v++; return true; }
   return false;
 }
 
@@ -566,6 +601,7 @@ function doTrade(state, tr) {
   noteRealm(state, A.id); noteRealm(state, B.id);
   // What changed hands travels with the event, so every screen can say it: give is what A handed over, want what A received.
   fx(state, { k: 'trade', a: A.id, b: B.id, give: tr.give, want: tr.want });
+  if (A.st) A.st.trades++; if (B.st) B.st.trades++;
   memo(state, A, `You traded with ${B.name}`); memo(state, B, `You traded with ${A.name}`);
   crown(state, A.id, tr.want.stops); crown(state, B.id, tr.give.stops);
 }
@@ -624,15 +660,17 @@ function doBankrupt(state, p) {
 }
 
 // ---------- lobby ----------
-function seat(state, { id, name, sigil, color, bot }) {
+function seat(state, { id, name, sigil, color, jingle, bot }) {
   if (state.players.length >= RULES.maxPlayers) return err('The table is full.');
   if (state.players.some(p => p.id === id)) return ok();
   const used = new Set(state.players.map(p => p.sigil)), usedC = new Set(state.players.map(p => p.color));
   if (!SIGILS.includes(sigil) || used.has(sigil)) sigil = SIGILS.find(s => !used.has(s));
   if (!PLAYER_COLORS.includes(color) || usedC.has(color)) color = PLAYER_COLORS.find(c => !usedC.has(c));
+  const usedJ = new Set(state.players.map(p => p.jingle));
+  if (!JINGLES.some(j => j.id === jingle) || usedJ.has(jingle)) jingle = (JINGLES.find(j => !usedJ.has(j.id)) || JINGLES[0]).id;
   name = cleanName(name) || `House ${state.players.length + 1}`;
   if (state.players.some(p => p.name.toLowerCase() === name.toLowerCase())) name = (name.slice(0, 13) + ' ' + (state.players.length + 1));
-  state.players.push({ id, name, sigil, color, cash: 0, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, bot: !!bot });
+  state.players.push({ id, name, sigil, color, jingle, cash: 0, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, bot: !!bot });
   if (!state.captain && !bot) state.captain = id;
   return ok();
 }
@@ -644,7 +682,7 @@ function startGame(state) {
   state.maxRounds = roundsFor(state.length, state.players.length); state.round = 1; state.called = null;
   state.owned = {}; state.debts = []; state.trades = []; state.auction = null; state.bank = 0; state.standings = null; state.endWhy = null; state.awards = null; state.due = 0; state.paused = false; state.pausedAt = 0;
   state.log = []; state.fx = [];
-  for (const p of state.players) Object.assign(p, { cash: L.cash || RULES.startCash, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, outAt: 0, falls: 0, since: null, recap: null, st: { tolls: 0, paid: 0, top: 0, mists: 0, laps: 0, built: 0 } });
+  for (const p of state.players) Object.assign(p, { cash: L.cash || RULES.startCash, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, outAt: 0, falls: 0, since: null, recap: null, st: { tolls: 0, paid: 0, top: 0, mists: 0, laps: 0, built: 0, steps: 0, cards: 0, again: 0, tithes: 0, trades: 0 } });
   state.decks.fate = shuffle(state, CARDS.fate.map((_, i) => i));
   state.decks.favor = shuffle(state, CARDS.favor.map((_, i) => i));
   const dealt = {};
@@ -671,7 +709,7 @@ function startGame(state) {
   } else say(state, `Each house opens with ${RULES.startCash.toLocaleString('en-US')}. Coming home to ${STOPS[0].name} pays ${RULES.stipend}.${diceCount(state) === 3 ? ' A Sprint: three dice every turn.' : ''}`, 'info');
   state.story = { hist: [], toll: null, bid: null, realm: null, ruins: [], lead: null }; snapshot(state, 0);
   fx(state, { k: 'open', cash: L.cash || RULES.startCash, dealt });
-  state.phase = 'playing';
+  state.phase = 'playing'; state.warm = null; state.revealed = true;
   say(state, `The Strip opens. ${state.players[0].name} takes the first turn.`, 'good');
   newTurn(state, state.players[0].id);
   return ok();
@@ -679,17 +717,18 @@ function startGame(state) {
 function lobbyIntent(state, pid, it) {
   const isCap = pid === state.captain || pid === '#host';
   switch (it.k) {
-    case 'join': return seat(state, { id: pid, name: it.name, sigil: it.sigil, color: it.color, bot: false });
+    case 'join': return seat(state, { id: pid, name: it.name, sigil: it.sigil, color: it.color, jingle: it.jingle, bot: false });
     case 'profile': {
       const p = getP(state, pid); if (!p) return err('Take a seat first.');
       const nm = cleanName(it.name); if (nm && !state.players.some(q => q !== p && q.name.toLowerCase() === nm.toLowerCase())) p.name = nm;
       if (SIGILS.includes(it.sigil) && !state.players.some(q => q !== p && q.sigil === it.sigil)) p.sigil = it.sigil;
       if (PLAYER_COLORS.includes(it.color) && !state.players.some(q => q !== p && q.color === it.color)) p.color = it.color;
+      if (JINGLES.some(j => j.id === it.jingle) && !state.players.some(q => q !== p && q.jingle === it.jingle)) p.jingle = it.jingle;
       return ok();
     }
     case 'leave': {
       const i = state.players.findIndex(p => p.id === pid); if (i < 0) return err('Not seated.');
-      state.players.splice(i, 1);
+      state.players.splice(i, 1); if (state.warm) delete state.warm[pid];
       if (state.captain === pid) state.captain = (state.players.find(p => !p.bot) || {}).id || null;
       return ok();
     }
@@ -706,6 +745,17 @@ function lobbyIntent(state, pid, it) {
       if (!isCap) return err('Only the table captain can remove rivals.');
       const i = state.players.findIndex(p => p.id === it.id && p.bot); if (i < 0) return err('No such rival.');
       state.players.splice(i, 1); return ok();
+    }
+    case 'warm': {
+      // A try of the dice while the table fills. Nothing here counts, and these dice are not the game's dice.
+      const p = getP(state, pid); if (!p || p.bot) return err('Take a seat first.');
+      const all = state.warm || (state.warm = {}), m = all[pid] || (all[pid] = { on: false, dice: null, n: 0, at: 0 });
+      if (it.throw) {
+        if (state.wseed === undefined) state.wseed = (state.seed ^ 0x5bd1e995) | 0;
+        const next = () => { state.wseed = (Math.imul(state.wseed, 1664525) + 1013904223) | 0; return (state.wseed >>> 8) / 16777216; };
+        m.dice = Array.from({ length: diceCount(state) }, () => 1 + Math.floor(next() * 6)); m.n++; m.on = false;
+      } else m.on = !!it.on;
+      m.at = NOW; return ok();
     }
     case 'start': if (!isCap) return err('Only the table captain can start the game.'); return startGame(state);
     default: return err('The game has not started yet.');
@@ -788,6 +838,11 @@ function playIntent(state, pid, it) {
     case 'stay':
       if (!mine || t.stage !== 'gate') return err('No Waygate is open to you.');
       proceed(state); return ok();
+    case 'flip': {
+      if (!mine || t.stage !== 'card' || !t.card) return err('There is no card to turn over.');
+      const c = t.card; t.card = null; t.stage = 'done';
+      drawCard(state, p, c.deck, c.depth); return ok();
+    }
     case 'endTurn':
       if (!mine || t.stage !== 'done') return err('You cannot end your turn yet.');
       nextTurn(state); return ok();
@@ -856,10 +911,14 @@ function playIntent(state, pid, it) {
 }
 
 function endedIntent(state, pid, it) {
+  if (it.k === 'reveal') {
+    if (pid !== state.captain && pid !== '#host') return err('Only the table captain can skip the awards.');
+    state.revealed = true; return ok();
+  }
   if (it.k !== 'again') return err('The game is over.');
   if (pid !== state.captain && pid !== '#host') return err('Only the table captain can set up a new game.');
   state.phase = 'lobby'; state.turn = null; state.owned = {}; state.round = 0; state.standings = null; state.endWhy = null; state.called = null;
-  state.log = []; state.fx = []; state.debts = []; state.trades = []; state.auction = null; state.bank = 0; state.awards = null; state.due = 0; state.paused = false; state.pausedAt = 0; state.story = null;
+  state.log = []; state.fx = []; state.debts = []; state.trades = []; state.auction = null; state.bank = 0; state.awards = null; state.due = 0; state.paused = false; state.pausedAt = 0; state.story = null; state.revealed = true; state.warm = null;
   for (const p of state.players) Object.assign(p, { cash: 0, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, outAt: 0, falls: 0, since: null, recap: null, st: null });
   return ok();
 }
@@ -899,6 +958,14 @@ function callLast(state, pid, it) {
   return ok();
 }
 
+// A house that is holding its roll button down is shaking the dice: the big screen rattles them until it lets go.
+// This changes nothing in the game. It only says who is shaking.
+function shakeIntent(state, pid, it) {
+  const t = state.turn;
+  if (state.phase !== 'playing' || !t || t.p !== pid || t.stage !== 'roll') { if (state.shake === pid) state.shake = null; return err('It is not your roll.'); }
+  state.shake = it.on && !state.paused ? pid : null; state.shakeAt = NOW; return ok();
+}
+
 // Speed and pause belong to the table, not to a turn, so they work in any phase.
 function tableIntent(state, pid, it, now) {
   const seated = pid === '#host' || !!getP(state, pid);
@@ -910,11 +977,12 @@ function tableIntent(state, pid, it, now) {
   if (!seated) return err('You are not seated at this table.');
   if (state.phase !== 'playing') return err('There is nothing to pause yet.');
   const on = !!it.on; if (on === !!state.paused) return ok();
-  if (on) { state.paused = true; state.pausedAt = now; state.pausedBy = pid === '#host' ? null : pid; }
+  if (on) { state.paused = true; state.pausedAt = now; state.pausedBy = pid === '#host' ? null : pid; state.shake = null; }
   else {
     const gap = Math.max(0, now - (state.pausedAt || now));
     if (state.auction) state.auction.ends += gap;
     if (state.due) state.due += gap;
+    if (state.turn && state.turn.card) state.turn.card.at = (state.turn.card.at || now) + gap; // a card lying face down waits out the pause too
     state.paused = false; state.pausedAt = 0; state.pausedBy = null; state.resumedGap = gap;
   }
   return ok();
@@ -928,6 +996,7 @@ export function applyIntent(state, pid, intent, now = Date.now()) {
   try {
     if (intent.k === 'speed' || intent.k === 'pause') res = tableIntent(state, pid, intent, now);
     else if (intent.k === 'lastRound') res = callLast(state, pid, intent);
+    else if (intent.k === 'shake') res = shakeIntent(state, pid, intent);
     else if (state.paused && state.phase === 'playing' && intent.k !== 'auto') res = err('The game is paused.');
     else if (state.phase === 'lobby') res = lobbyIntent(state, pid, intent);
     else if (state.phase === 'playing') res = playIntent(state, pid, intent);

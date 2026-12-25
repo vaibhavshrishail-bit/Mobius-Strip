@@ -2,10 +2,10 @@
 // phones show the ones that concern their own house. Each card is the poster of the stop involved, a
 // label, a title and one or two plain lines. Everything a card says comes from the event itself, so a
 // card played back a few seconds late still tells the truth about that moment.
-import { STOPS, RULES, CARDS, SIDES, REALMS, REALM_STOPS, cardVoice, sideOf, twinOf, stopKind, bandStyle, MISTS_POS, diceFor } from './data.js?v=dbc61435';
-import { stopArt } from './art.js?v=dbc61435';
-import { howPic } from './howto.js?v=dbc61435';
-import { icon, esc, lumen } from './icons.js?v=dbc61435';
+import { STOPS, RULES, CARDS, SIDES, REALMS, REALM_STOPS, cardVoice, sideOf, twinOf, stopKind, bandStyle, MISTS_POS, diceFor } from './data.js?v=191f51a2';
+import { stopArt } from './art.js?v=191f51a2';
+import { howPic } from './howto.js?v=191f51a2';
+import { icon, esc, lumen } from './icons.js?v=191f51a2';
 
 const DECK_STOP = { favor: { above: 3, below: 20 }, fate: { above: 13, below: 25 } };
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -72,6 +72,7 @@ export function eventCard(state, f, ctx = {}) {
       if (f.why === 'broken') return { tone: 'bad', label: 'No deal', title: 'The trade fell through', line: `${A.name}'s offer to ${B.name} no longer works.`, detail: f.note || '', stop: 18, who: A, to: B, both: true };
       return { tone: 'bad', label: 'No deal', title: `${B.name} says no`, line: `${B.name} turns down ${A.name}'s offer. Nothing changes hands.`, stop: 18, who: B, long: B.name.length > 12 };
     }
+    case 'draw': return { tone: 'info', label: f.deck === 'fate' ? 'Fate' : 'Favor', title: 'A card, face down', line: `${p.name} turns it over.`, stop: f.stop, who: p, facedown: true };
     case 'realm': { const r = REALMS[f.realm], ids = REALM_STOPS[f.realm]; return { tone: 'good', label: 'Whole realm', title: r.name, line: `${p.name} now holds ${ids.length === 2 ? 'both stops' : `all ${ids.length} stops`}. Tolls here are doubled.`, detail: 'Lodges can be built here now.', stop: ids[ids.length - 1], who: p, stamp: p }; }
     case 'lastcall': return { tone: 'bad', label: 'Final round', title: 'The last round is called', line: 'Every house still to play this round takes its turn. Then the richest house wins.', detail: 'Stops and buildings count as well as Lumens.', pic: 'win' };
     case 'playon': return { tone: 'good', label: 'Play on', title: 'The last round is called off', line: f.to ? `The game runs to round ${num(f.to)} again.` : 'The game has no round limit again.', pic: 'move' };
@@ -87,7 +88,7 @@ export function cardHtml(c, shape = 'wide') {
   const pic = c.pic ? howPic(c.pic) : stopArt(c.stop || 0, 'poster');
   const pips = c.pips ? `<span class="ecard-pips">${c.pips >= 5 ? icon('tower', 26) : '<i></i>'.repeat(c.pips)}</span>` : '';
   const people = c.who ? `<span class="ecard-who">${tok(c.who)}${c.to ? `<i class="to ${c.both ? 'both' : ''}"></i>${tok(c.to)}` : ''}</span>` : '';
-  return `<article class="ecard ${shape} tone-${c.tone} ${side}${c.long ? ' long' : ''}" style="${bandStyle(STOPS[c.stop])}">
+  return `<article class="ecard ${shape} tone-${c.tone} ${side}${c.long ? ' long' : ''}${c.facedown ? ' facedown' : ''}" style="${bandStyle(STOPS[c.stop])}">
     <div class="ecard-pic">${pic}${c.stamp ? `<span class="ecard-stamp" style="--pc:${c.stamp.color}">${icon(c.stamp.sigil, 34)}</span>` : ''}${pips}</div>
     <div class="ecard-text"><span class="ecard-label">${esc(c.label)}</span>
       ${c.voice ? `<p class="ecard-voice">${esc(c.voice)}</p>` : ''}<h2>${esc(c.title)}</h2>

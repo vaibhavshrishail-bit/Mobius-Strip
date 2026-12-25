@@ -1,5 +1,4 @@
 // Small architectural components shared by the miniature sets.
-float road(float x){return 3.43f+.36f*sinf(tau*x/28)+.19f*cosf(tau*x/14);}
 void lamp(float x,float z,float h=1){
  cyl(x,0,z,.044,h,bronze,6);
  cyl(x,h,z,.116,.24,light,6);

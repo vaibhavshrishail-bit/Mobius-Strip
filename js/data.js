@@ -25,6 +25,10 @@ export const RULES = {
   bidStep: 10,
   auctionOpenMs: 14000,
   auctionBidMs: 8000,
+  flipMs: 6000,          // how long a face-down card waits for its house before the host screen turns it over
+  shakeMs: 10000,        // the longest the dice rattle on the big screen for one held roll button
+  awardMs: 3400,         // how long the big screen gives each award when it reads them out
+  ceremonyMaxMs: 60000,  // the result is shown after this long even if the big screen never finishes reading
   exchangeBonus: 50,
   fadeFrom: 20,
   fadeStep: 10,
@@ -305,14 +309,34 @@ export function lengthBlurb(length, players, speed) {
 export const LEVEL_NAMES = ['No buildings', '1 lodge', '2 lodges', '3 lodges', '4 lodges', 'Citadel'];
 
 // End-of-game awards, in the order they are considered. Up to four are given out.
+// Awards for the ending. Each goes to the house that clearly leads it, and the ones shown are chosen so that
+// as many different houses as possible get one, starting from the bottom of the standings. They are listed
+// in the order they are tried, silliest first.
 export const AWARDS = {
-  tolls: { name: 'Toll Baron', line: (n) => `collected ${n.toLocaleString('en-US')} in tolls` },
-  top:   { name: 'Boldest Bid', line: (n) => `paid ${n.toLocaleString('en-US')} for one stop at auction` },
-  mists: { name: 'Friend of the Fog', line: (n) => `lost in the Mist ${n === 1 ? 'once' : n + ' times'}` },
-  built: { name: 'Master Builder', line: (n) => `raised ${n} ${n === 1 ? 'building' : 'buildings'}` },
-  laps:  { name: 'Road Runner', line: (n) => `came home ${n === 1 ? 'once' : n + ' times'}` },
-  paid:  { name: 'Generous Guest', line: (n) => `paid ${n.toLocaleString('en-US')} in tolls` },
+  steps:  { name: 'The Traveler', line: (n) => `walked ${n.toLocaleString('en-US')} stops` },
+  paid:   { name: 'Paying the Troll', line: (n) => `paid ${n.toLocaleString('en-US')} in tolls` },
+  mists:  { name: 'Lost in the Mist', line: (n) => `lost in the Mist ${n === 1 ? 'once' : n + ' times'}` },
+  cards:  { name: 'Card Collector', line: (n) => `turned over ${n} ${n === 1 ? 'card' : 'cards'}` },
+  again:  { name: 'Lucky Dice', line: (n) => `rolled again ${n === 1 ? 'once' : n + ' times'}` },
+  tithes: { name: 'The Taxman’s Friend', line: (n) => `paid ${n.toLocaleString('en-US')} in tithes` },
+  trades: { name: 'The Dealmaker', line: (n) => `struck ${n} ${n === 1 ? 'trade' : 'trades'}` },
+  falls:  { name: 'The Comeback', line: (n) => `rose from ruin ${n === 1 ? 'once' : n + ' times'}` },
+  laps:   { name: 'Homing Pigeon', line: (n) => `came home ${n === 1 ? 'once' : n + ' times'}` },
+  top:    { name: 'Boldest Bid', line: (n) => `paid ${n.toLocaleString('en-US')} for one stop at auction` },
+  built:  { name: 'Master Builder', line: (n) => `raised ${n} ${n === 1 ? 'building' : 'buildings'}` },
+  tolls:  { name: 'Toll Baron', line: (n) => `collected ${n.toLocaleString('en-US')} in tolls` },
+  stops:  { name: 'The Landlord', line: (n) => `finished holding ${n} ${n === 1 ? 'stop' : 'stops'}` },
+  cash:   { name: 'Deep Pockets', line: (n) => `finished with ${n.toLocaleString('en-US')} Lumens in hand` },
 };
+
+// House jingles: a few notes that play when a house's turn begins, so each player learns to hear their own turn.
+// Every house picks one and no two houses share one. The notes themselves live in sound.js.
+export const JINGLES = [
+  ['fanfare', 'Fanfare'], ['lullaby', 'Lullaby'], ['march', 'March'], ['skylark', 'Skylark'], ['musicbox', 'Music Box'], ['bugle', 'Bugle'],
+  ['riddle', 'Riddle'], ['waltz', 'Waltz'], ['hop', 'Hop'], ['cascade', 'Cascade'], ['climb', 'Climb'], ['echo', 'Echo'],
+  ['cuckoo', 'Cuckoo'], ['knock', 'Knock Knock'], ['whistle', 'Whistle'], ['swoop', 'Swoop'], ['clockwork', 'Clockwork'], ['shanty', 'Shanty'],
+  ['gong', 'Gong'], ['sparkle', 'Sparkle'], ['stomp', 'Stomp'], ['yodel', 'Yodel'], ['drumroll', 'Drumroll'], ['doorbell', 'Doorbell'],
+].map(([id, name]) => ({ id, name }));
 
 // How to play, as eight pictures with a few words each. The lobby, the phones and the start page all show
 // these; the full rules sit behind them for anyone who wants the detail.
@@ -347,7 +371,7 @@ export const RULEBOOK = [
   { title: 'Where you land', lines: [
     'A free stop: claim it at its price, or pass and every phone bids for it.',
     'A stop another house holds: pay its toll. A mortgaged stop charges nothing.',
-    'Fate or Favor: draw a card. Its last sentence says exactly what happens.',
+    'Fate or Favor: a card lands face down. Turn it over on your phone. Its last sentence says exactly what happens.',
     `A tithe: pay ${LEVIES.map(x => `${pct(x.rate)}% at the ${x.name}`).join(' or ')}, of everything your house is worth. Never less than ${LEVIES[0].min}.`,
     `${STOPS[EXCHANGE_POS].name}: a random free stop goes to auction.`,
     `${STOPS.find(x => x.type === 'fogwall').name}: go to ${STOPS[MISTS_POS].name}, lost in the fog.`,
