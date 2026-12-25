@@ -1,16 +1,18 @@
 // The host screen owns the game. It applies intents from phones, runs rival houses and
 // auction clocks, and sends the latest state back out.
-import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=dbc61435';
-import { botIntent, stewardIntent } from './bot.js?v=dbc61435';
-import { store, claudeDb } from './net.js?v=dbc61435';
-import { moveMs, RULES, speedX } from './data.js?v=dbc61435';
+import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=479100e9';
+import { botIntent, stewardIntent } from './bot.js?v=479100e9';
+import { store, claudeDb } from './net.js?v=479100e9';
+import { moveMs, RULES, speedX } from './data.js?v=479100e9';
 
+// The pause between rounds, when the big screen shows how every house stands.
+export const ROUND_BEAT = 2800;
 // How long each event plays on the big screen at Normal speed. Rivals wait for these before acting,
 // and phones use them to know when the big screen has caught up.
 export function fxBase(f) {
   switch (f.k) {
     case 'open': return Object.keys(f.dealt || {}).length ? 9000 : 5200;
-    case 'turn': return 1000;
+    case 'turn': return 1000 + (f.nr ? ROUND_BEAT : 0);
     case 'dice': return 1500;
     case 'move': return f.jump ? 1200 : moveMs(f.from, f.steps) + 350;
     case 'land': return f.kind === 'free' ? 1700 : f.kind === 'pass' || f.kind === 'home' ? 1300 : 1600;
@@ -29,6 +31,7 @@ export function fxBase(f) {
     case 'notrade': return f.why === 'withdrawn' ? 0 : 2000;
     case 'bankrupt': return 3400;
     case 'lastcall': return 3600;
+    case 'draw': return 1100;
     case 'realm': return 3800;
     case 'playon': return 2400;
     default: return 0;
@@ -119,6 +122,11 @@ export class Host {
     if (t && t.stage === 'done' && !s.auction && !s.debts.length && now > this.busyUntil + 900 * x) {
       const p = getP(s, t.p);
       if (p && !p.bot && !canImprove(s, p.id) && !s.trades.some(x => x.to === p.id)) { if (applyIntent(s, p.id, { k: 'endTurn' }, now).ok) this.changed(); return; }
+    }
+    // A card left face down turns itself over, so a house that is not looking at its phone never holds the table up.
+    if (t && t.stage === 'card' && t.card && !s.auction && !s.debts.length && now > Math.max(this.busyUntil, t.card.at || 0) + RULES.flipMs * Math.min(x, 1.2)) {
+      const p = getP(s, t.p);
+      if (p && !p.bot) { if (applyIntent(s, p.id, { k: 'flip' }, now).ok) this.changed(); return; }
     }
     // The clock has run out: each steward makes the one move the table is waiting for.
     if (s.due && now > s.due && !s.auction) {

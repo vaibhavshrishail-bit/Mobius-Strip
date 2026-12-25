@@ -1,7 +1,7 @@
 // Every sound in the game is made here from oscillators and filtered noise: no audio files to load.
 // Each realm has a short sting of its own that plays when a token lands there, and the dice, cards,
 // coins and stamps have theirs. The same patches can be rendered offline, which is how they are tested.
-import { STOPS } from './data.js?v=dbc61435';
+import { STOPS } from './data.js?v=479100e9';
 
 const NOTE = (n) => 440 * 2 ** ((n - 69) / 12); // MIDI note number to hertz
 
@@ -36,6 +36,8 @@ export class Sound {
   bell(t, f, d = 1, g = 0.08) { for (const [m, k] of [[1, 1], [2.76, 0.45], [5.4, 0.22], [8.93, 0.1]]) this.tone(t, { f: f * m, d: d / Math.sqrt(m), g: g * k }); }
   pluck(t, f, d = 0.7, g = 0.09) { this.tone(t, { f, type: 'triangle', a: 0.002, d, g }); this.tone(t, { f: f * 2, a: 0.002, d: d * 0.3, g: g * 0.25 }); }
   play(name, delay = 0) { const fn = PATCH[name]; if (!fn) return false; fn(this, this.ctx.currentTime + 0.02 + delay); return true; }
+  // A house's own few notes, played when its turn begins.
+  jingle(id, delay = 0) { const fn = JINGLE[id] || PATCH.turn; fn(this, this.ctx.currentTime + 0.02 + delay); return !!JINGLE[id]; }
   // The sting for the stop a token has just reached.
   land(stopId, delay = 0) { return this.play(stingOf(stopId), delay); }
 }
@@ -88,4 +90,55 @@ const PATCH = {
   // The Nadir: one deep bell.
   nadir: (s, t) => { s.tone(t, { f: NOTE(43), a: 0.01, d: 1.9, g: 0.2 }); s.tone(t, { f: NOTE(55), d: 1.5, g: 0.09 }); s.tone(t, { f: NOTE(58), d: 1.2, g: 0.05 }); s.tone(t, { f: NOTE(43) * 5.4, d: 0.6, g: 0.02 }); s.noise(t, { f: 300, type: 'lowpass', d: 0.05, g: 0.1 }); },
 };
+// ---- small sounds for the moments on the big screen ----
+Object.assign(PATCH, {
+  rattle: (s, t) => { for (const [dt, f] of [[0, 2900], [0.05, 2300], [0.11, 3300]]) { s.noise(t + dt, { f, q: 5, d: 0.03, g: 0.09 }); s.tone(t + dt, { f: 170 + (f % 70), f1: 120, d: 0.03, g: 0.04 }); } },
+  gavel: (s, t) => { s.tone(t, { f: 210, f1: 90, d: 0.09, g: 0.26 }); s.noise(t, { f: 1400, type: 'lowpass', d: 0.04, g: 0.2 }); },
+  crown: (s, t) => { [84, 88, 91, 96].forEach((n, i) => s.bell(t + i * 0.07, NOTE(n), 0.5, 0.04)); },
+  pop: (s, t) => { s.tone(t, { f: 300, f1: 900, d: 0.09, g: 0.12 }); s.noise(t + 0.02, { f: 2600, q: 2, d: 0.03, g: 0.07 }); },
+  rain: (s, t) => { for (let i = 0; i < 7; i++) { const dt = i * 0.075, f = [1568, 1976, 2349, 1760, 2637, 2093, 3136][i]; s.tone(t + dt, { f, type: 'triangle', d: 0.14, g: 0.06 }); s.noise(t + dt, { f: 6500, type: 'highpass', d: 0.015, g: 0.025 }); } },
+  round: (s, t) => { s.noise(t, { f: 600, f1: 2400, q: 1.1, a: 0.08, d: 0.3, g: 0.08 }); s.mallet(t + 0.16, NOTE(67), 0.3, 0.07); s.mallet(t + 0.3, NOTE(74), 0.45, 0.07); },
+  flip: (s, t) => { s.noise(t, { f: 1200, f1: 4200, q: 1.3, d: 0.12, g: 0.12 }); s.tone(t + 0.1, { f: NOTE(86), type: 'triangle', d: 0.16, g: 0.05 }); },
+  finale: (s, t) => { for (const n of [48, 55]) s.tone(t, { f: NOTE(n), type: 'triangle', a: 0.3, d: 1.6, g: 0.07 }); s.bell(t + 0.5, NOTE(79), 1.2, 0.04); },
+});
+
+// ---- the 24 house jingles ----
+// Each is a handful of notes, under a second and a bit, with its own instrument and its own shape, so that
+// no two sound alike even from the next room. The names are in data.js (JINGLES).
+const seq = (s, t, voice, notes, g = 0.08) => notes.forEach(([n, dt, d = 0.35]) => voice(s, t + dt, NOTE(n), d, g));
+const V = {
+  mallet: (s, t, f, d, g) => s.mallet(t, f, d, g),
+  bell: (s, t, f, d, g) => s.bell(t, f, d * 1.6, g * 0.8),
+  pluck: (s, t, f, d, g) => s.pluck(t, f, d * 1.4, g),
+  horn: (s, t, f, d, g) => { s.tone(t, { f, type: 'sawtooth', a: 0.02, d, g: g * 0.42 }); s.tone(t, { f, type: 'triangle', a: 0.02, d, g: g * 0.8 }); },
+  flute: (s, t, f, d, g) => { s.tone(t, { f, type: 'triangle', a: 0.04, d, g }); s.noise(t, { f: f * 2, q: 8, a: 0.04, d: d * 0.6, g: g * 0.3 }); },
+  pipe: (s, t, f, d, g) => s.tone(t, { f, type: 'square', a: 0.01, d, g: g * 0.36 }),
+};
+const JINGLE = {
+  fanfare: (s, t) => seq(s, t, V.horn, [[67, 0, 0.14], [72, 0.13, 0.14], [76, 0.26, 0.14], [79, 0.39, 0.6]]),
+  lullaby: (s, t) => seq(s, t, V.bell, [[76, 0, 0.5], [72, 0.24, 0.5], [69, 0.48, 0.5], [72, 0.74, 0.8]], 0.07),
+  march: (s, t) => { seq(s, t, V.mallet, [[60, 0, 0.16], [60, 0.16, 0.16], [67, 0.32, 0.2], [64, 0.54, 0.45]], 0.1); for (const dt of [0, 0.16, 0.32, 0.54]) s.noise(t + dt, { f: 3200, type: 'highpass', d: 0.03, g: 0.05 }); },
+  skylark: (s, t) => seq(s, t, V.flute, [[84, 0, 0.1], [88, 0.09, 0.1], [86, 0.18, 0.1], [91, 0.28, 0.4]], 0.07),
+  musicbox: (s, t) => seq(s, t, V.bell, [[88, 0, 0.3], [84, 0.11, 0.3], [91, 0.22, 0.3], [88, 0.33, 0.3], [96, 0.46, 0.6]], 0.05),
+  bugle: (s, t) => seq(s, t, V.horn, [[67, 0, 0.16], [72, 0.16, 0.1], [72, 0.27, 0.1], [76, 0.4, 0.6]]),
+  riddle: (s, t) => seq(s, t, V.pipe, [[64, 0, 0.14], [66, 0.17, 0.14], [63, 0.34, 0.14], [67, 0.55, 0.4]], 0.09),
+  waltz: (s, t) => { s.pluck(t, NOTE(48), 0.6, 0.11); for (const dt of [0.22, 0.44]) { s.pluck(t + dt, NOTE(64), 0.4, 0.06); s.pluck(t + dt, NOTE(67), 0.4, 0.06); s.pluck(t + dt, NOTE(72), 0.4, 0.06); } },
+  hop: (s, t) => { s.mallet(t, NOTE(72), 0.14, 0.1); s.tone(t + 0.13, { f: NOTE(72), f1: NOTE(84), d: 0.1, g: 0.07 }); s.mallet(t + 0.22, NOTE(84), 0.45, 0.1); },
+  cascade: (s, t) => seq(s, t, V.bell, [[96, 0, 0.3], [91, 0.07, 0.3], [88, 0.14, 0.3], [84, 0.21, 0.3], [79, 0.28, 0.7]], 0.05),
+  climb: (s, t) => seq(s, t, V.mallet, [[60, 0, 0.2], [64, 0.08, 0.2], [67, 0.16, 0.2], [72, 0.24, 0.2], [76, 0.32, 0.5]], 0.09),
+  echo: (s, t) => [0.09, 0.055, 0.032, 0.018].forEach((g, i) => s.tone(t + i * 0.17, { f: NOTE(79), type: 'triangle', d: 0.16, g })),
+  cuckoo: (s, t) => { for (const dt of [0, 0.5]) { s.tone(t + dt, { f: NOTE(79), type: 'triangle', a: 0.02, d: 0.16, g: 0.09 }); s.tone(t + dt + 0.2, { f: NOTE(75), type: 'triangle', a: 0.02, d: 0.24, g: 0.09 }); } },
+  knock: (s, t) => { for (const dt of [0, 0.17]) { s.tone(t + dt, { f: 170, f1: 80, d: 0.07, g: 0.24 }); s.noise(t + dt, { f: 900, type: 'lowpass', d: 0.03, g: 0.14 }); } s.bell(t + 0.42, NOTE(88), 0.6, 0.05); },
+  whistle: (s, t) => { s.tone(t, { f: 880, f1: 1480, a: 0.04, d: 0.3, g: 0.07 }); s.tone(t + 0.36, { f: 1480, f1: 1320, a: 0.02, d: 0.3, g: 0.06 }); },
+  swoop: (s, t) => { s.tone(t, { f: 1300, f1: 280, a: 0.03, d: 0.42, g: 0.08 }); s.mallet(t + 0.46, NOTE(60), 0.4, 0.1); },
+  clockwork: (s, t) => { for (const dt of [0, 0.1, 0.2, 0.3]) { s.noise(t + dt, { f: 5200, type: 'highpass', d: 0.02, g: 0.09 }); s.tone(t + dt, { f: 1900, d: 0.02, g: 0.03 }); } s.bell(t + 0.43, NOTE(93), 0.7, 0.05); },
+  shanty: (s, t) => seq(s, t, V.pluck, [[62, 0, 0.2], [65, 0.12, 0.2], [69, 0.24, 0.2], [65, 0.36, 0.2], [62, 0.5, 0.5]], 0.09),
+  gong: (s, t) => { s.bell(t, NOTE(45), 1.5, 0.14); s.tone(t, { f: NOTE(33), a: 0.01, d: 1.2, g: 0.12 }); s.noise(t, { f: 500, type: 'lowpass', d: 0.08, g: 0.1 }); },
+  sparkle: (s, t) => [[100, 0], [103, 0.05], [98, 0.1], [105, 0.15], [108, 0.21]].forEach(([n, dt]) => { s.tone(t + dt, { f: NOTE(n), d: 0.4, g: 0.04 }); s.tone(t + dt, { f: NOTE(n), detune: 16, d: 0.3, g: 0.025 }); }),
+  stomp: (s, t) => { for (const dt of [0, 0.19]) { s.tone(t + dt, { f: NOTE(43), type: 'sawtooth', a: 0.005, d: 0.12, g: 0.07 }); s.tone(t + dt, { f: 90, f1: 55, d: 0.1, g: 0.2 }); } s.mallet(t + 0.4, NOTE(67), 0.4, 0.1); },
+  yodel: (s, t) => { s.tone(t, { f: NOTE(67), type: 'triangle', a: 0.02, d: 0.14, g: 0.09 }); s.tone(t + 0.13, { f: NOTE(67), f1: NOTE(76), type: 'triangle', d: 0.12, g: 0.09 }); s.tone(t + 0.27, { f: NOTE(72), type: 'triangle', d: 0.13, g: 0.09 }); s.tone(t + 0.4, { f: NOTE(72), f1: NOTE(79), type: 'triangle', d: 0.4, g: 0.09 }); },
+  drumroll: (s, t) => { [0, 0.11, 0.2, 0.28, 0.35, 0.41, 0.46, 0.5].forEach((dt, i) => s.noise(t + dt, { f: 1800 + i * 90, q: 2, d: 0.035, g: 0.1 + i * 0.008 })); s.tone(t + 0.56, { f: 130, f1: 65, d: 0.22, g: 0.24 }); s.noise(t + 0.56, { f: 5000, type: 'highpass', d: 0.25, g: 0.06 }); },
+  doorbell: (s, t) => { s.bell(t, NOTE(76), 0.9, 0.08); s.bell(t + 0.32, NOTE(72), 1.1, 0.08); },
+};
+export const JINGLE_IDS = Object.keys(JINGLE);
 export const SOUND_NAMES = Object.keys(PATCH);

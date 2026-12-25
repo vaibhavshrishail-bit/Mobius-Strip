@@ -1,6 +1,6 @@
 // Rival houses: a simple, readable AI that plays by the same intents as people.
-import { STOPS, RULES, REALMS, OWNABLE, GATES, WORKS, REALM_STOPS, twinOf } from './data.js?v=dbc61435';
-import { getP, hasDebt, totalDebt, liquidationValue, stopsOf, whyNotBuild, whyNotUnmortgage, unmortgageCost, buildCost, tradeProblem } from './engine.js?v=dbc61435';
+import { STOPS, RULES, REALMS, OWNABLE, GATES, WORKS, REALM_STOPS, twinOf } from './data.js?v=479100e9';
+import { getP, hasDebt, totalDebt, liquidationValue, stopsOf, whyNotBuild, whyNotUnmortgage, unmortgageCost, buildCost, tradeProblem } from './engine.js?v=479100e9';
 
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; }
 
@@ -112,6 +112,7 @@ export function botIntent(state, pid) {
   if (t.p !== pid) return null;
 
   switch (t.stage) {
+    case 'card': return { k: 'flip' };
     case 'roll': {
       if (p.inMists) {
         if (p.lanterns > 0) return { k: 'lantern' };
@@ -148,6 +149,7 @@ export function stewardIntent(state, pid, late) {
     case 'roll': return { k: 'roll' };
     case 'buy': { const s = STOPS[t.offer], v = stopValue(state, pid, s.id), keep = v >= s.price * 1.25 ? 0 : Math.min(reserve(state, pid), 200); return p.cash - s.price >= keep ? { k: 'buy' } : { k: 'decline' }; }
     case 'gate': return { k: 'stay' };
+    case 'card': return { k: 'flip' };
     case 'done': return { k: 'endTurn' };
     default: return null;
   }

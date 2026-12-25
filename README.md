@@ -23,6 +23,13 @@ roll, claim, bid, build, mortgage and trade.
 - Share the result: the ending screen on each phone makes a picture of the standings and the story of the game for the group chat
 - Large text on any phone that wants it, and a turn order that can follow the order houses sat down
 - Set for reading across a room: nothing on the board is smaller than 18px, and the Aa switch enlarges the cards and panels as well
+- Hold the roll button to shake the dice on the big screen, and let go to throw them
+- Fate and Favor cards land face down. The house that drew one turns it over from its phone, and a card left alone turns itself over
+- Auctions have theatre: a paddle goes up in the bidder's colour for every bid, and the last seconds are called going once, going twice
+- The richest house wears a crown on its token and its card, and between rounds the big screen shows every house's worth as bars
+- The board moves without getting in the way: buildings rise, a Citadel flies a pennant in its house colour, fog drifts over the Mist and thickens while a house is lost there, the Twist flashes as a house comes round it, and coins rain on Firstlight
+- Every house picks one of 24 jingles, played on the big screen when its turn starts
+- A proper ending: the screen wears a gold edge in the last round, then a podium, confetti, and an award for the houses that did not win, such as The Traveler, Paying the Troll and Lost in the Mist
 - Slow, Normal and Fast playback (a new table starts at Slow), and a pause any player can use
 - Nothing happens to a house silently: trade offers and their answers, the opening hand and the final round pop up on the phones involved, and a bar on every tab says when the table is waiting on you
 - How to play in eight pictures, with the full rules in words one tap behind, and tips on each phone the first time a player rolls, is offered a stop, bids or can build

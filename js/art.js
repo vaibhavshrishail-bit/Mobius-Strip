@@ -3,7 +3,7 @@
 // in four or five inks. All original. Landmarks are lists of shapes on a 120 x 64 field with the ground at
 // the bottom; a shape may carry holes (windows, doors) as extra outlines inside it. The scene around them is
 // 120 x 80, so every landmark gets sixteen units of sky above it.
-import { STOPS, REALMS } from './data.js?v=dbc61435';
+import { STOPS, REALMS } from './data.js?v=479100e9';
 
 const R = (x, y, w, h) => `M${x} ${y}h${w}v${h}h${-w}z`;
 const RR = (x, y, w, h, r) => `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}z`;

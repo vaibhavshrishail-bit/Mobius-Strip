@@ -1,8 +1,8 @@
 // The result of a finished game as one picture, for the family chat: who won, how the game went round by
 // round, and where every house finished. Drawn on a canvas in the game's own inks and typefaces.
 // Nothing from the board's stops or realms is in it, only the houses and their numbers.
-import { GAME_NAME, RULES } from './data.js?v=dbc61435';
-import { icon } from './icons.js?v=dbc61435';
+import { GAME_NAME, RULES, AWARDS } from './data.js?v=479100e9';
+import { icon } from './icons.js?v=479100e9';
 
 const W = 1080, H = 1350, INK = '#1d2038', DAY = '#bfe1e6', NIGHT = '#1c1f45', ROAD = '#f2cf63', ROAD_N = '#454c9c', BONE = '#fbf6e9', GOLD = '#f2b632', MUTED = '#aab0d6';
 const num = (n) => Number(n).toLocaleString('en-US');
@@ -78,7 +78,10 @@ export async function resultCanvas(state, opts = {}) {
     c.fillStyle = MUTED; c.font = `800 ${Math.round(rowH * 0.5)}px ${SLAB}`; c.textAlign = 'center'; c.fillText(String(i + 1), 84, y + rowH * 0.17); c.textAlign = 'left';
     token(c, 150, y, tr, r.p.color, imgs[r.p.id]);
     c.textAlign = 'right'; c.fillStyle = r.out ? MUTED : GOLD; c.font = `800 ${Math.round(rowH * 0.56)}px ${SLAB}`; const worth = r.out ? 'folded' : num(r.worth); c.fillText(worth, W - 64, y + rowH * 0.19); const ww = c.measureText(worth).width;
-    c.textAlign = 'left'; c.fillStyle = BONE; c.font = `700 ${Math.round(rowH * 0.58)}px ${UI}`; c.fillText(fit(c, r.p.name, W - 64 - ww - 30 - 196), 196, y + rowH * 0.19);
+    c.textAlign = 'left'; c.fillStyle = BONE; c.font = `700 ${Math.round(rowH * 0.58)}px ${UI}`; const room = W - 64 - ww - 30 - 196, name = fit(c, r.p.name, room); c.fillText(name, 196, y + rowH * 0.19);
+    // its award, if it won one, in the room left beside the name
+    const aw = (s.awards || []).find(a => a.id === r.p.id), ad = aw && AWARDS[aw.k], nw = c.measureText(name).width;
+    if (ad) { c.fillStyle = i === 0 ? '#f4e2ad' : MUTED; c.font = `600 ${Math.round(rowH * 0.4)}px ${UI}`; const left = room - nw - 22; if (left > 120) c.fillText(fit(c, ad.name, left), 196 + nw + 22, y + rowH * 0.17); }
   });
   // what kind of game it was, and where to play it
   const L = RULES.lengths[s.length] || RULES.lengths.standard, when = opts.date || new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
