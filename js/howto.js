@@ -1,7 +1,7 @@
-// How to play, in pictures. Eight small flat drawings, one per step, in the same inks as the board.
+// How to play, in pictures. Small flat drawings, one per step, in the same inks as the board.
 // Each is 200 x 120. The words that go with them live in data.js (HOWTO).
-import { HOWTO } from './data.js?v=562b60e1';
-import { esc } from './icons.js?v=562b60e1';
+import { HOWTO } from './data.js?v=2ce88a87';
+import { esc } from './icons.js?v=2ce88a87';
 
 const INK = '#1d2038', BONE = '#fbf6e9', DAY = '#bfe1e6', NIGHT = '#1c1f45', ROAD = '#f2cf63', ROAD_N = '#454c9c', GOLD = '#f2b632', RED = '#e2553a', BLUE = '#4a90d9', GREEN = '#3fae79';
 const o = `stroke="${INK}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"`;
@@ -31,7 +31,12 @@ const TWIST = `<rect width="200" height="60" fill="${DAY}"/><rect y="60" width="
 // A house riding the Twist: it stands on its own face of the strip and a dotted trail follows that face across.
 const twRide = (down, c = RED) => { const k = (down ? -1 : 1) * TW.lane / 2, y = TW.mid - k, ink = down ? INK : '#dfe3ff';
   return `${pawn(44, TW.mid + k, c, 9)}<path d="${twLine(k, 60, 174)}" fill="none" stroke="${ink}" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/><path d="M171 ${y - 6}l7 6l-7 6" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`; };
+const label = (x, y, t, size = 22, anchor = 'start') => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="Rokkitt, Georgia, serif" font-weight="800" font-size="${size}" fill="${INK}">${t}</text>`;
 const PICS = {
+  // Roll and move in one picture: the dice are on the phone, and the token only ever goes left to right.
+  go: () => `<rect width="200" height="120" fill="${DAY}"/>${tile(92, 16, 46, 52, '#BFD7E5')}${tile(146, 16, 46, 52, '#F3AD50')}${strip(0, 200, 68, 34)}${chev(142, 85)}${chev(194, 85)}<circle cx="112" cy="85" r="11" fill="none" stroke="${INK}" stroke-width="3" stroke-dasharray="5 5" opacity=".55"/>${pawn(168, 85, RED, 12)}${arrow(104, 111, 178)}<rect x="12" y="8" width="64" height="118" rx="11" fill="${BONE}" ${o}/><rect x="33" y="16" width="22" height="5" rx="2.5" fill="${INK}"/>${die(36, 52, -12, 5, 0.86)}${die(54, 84, 14, 3, 0.86)}`,
+  // The goals: a race to a flag. The first house there takes the prize, the next takes half.
+  goals: () => `<rect width="200" height="120" fill="#d9efe1"/>${strip(0, 200, 76, 30)}${chev(72, 91)}${chev(124, 91)}<path d="M156 22V76" ${o} fill="none" stroke-width="4"/><path d="M156 22l32 10l-32 11z" fill="${GOLD}" ${o} stroke-width="3"/>${pawn(44, 91, GREEN, 11)}${pawn(98, 91, BLUE, 11)}${pawn(156, 91, RED, 13)}${coin(72, 30, 9)}${label(86, 38, '1,500', 24)}<path d="M130 46q14 2 20 14" fill="none" stroke="${INK}" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/>${label(98, 70, '750', 17, 'middle')}`,
   roll: () => `<rect width="200" height="120" fill="#f6dc8f"/><rect x="62" y="12" width="76" height="130" rx="12" fill="${BONE}" ${o}/><rect x="88" y="20" width="24" height="5" rx="2.5" fill="${INK}"/>${die(88, 64, -12, 5)}${die(116, 88, 14, 3)}<path d="M150 46l12-8M154 60h14M150 74l12 8M50 46l-12-8M46 60H32M50 74l-12 8" ${o} fill="none"/>`,
   move: () => `<rect width="200" height="120" fill="${DAY}"/>${tile(14, 16, 50, 52, '#44562F')}${tile(75, 16, 50, 52, '#BFD7E5')}${tile(136, 16, 50, 52, '#F3AD50')}${strip(0, 200, 68, 34)}${chev(69, 85)}${chev(130, 85)}${chev(192, 85)}<circle cx="39" cy="85" r="12" fill="none" stroke="${INK}" stroke-width="3" stroke-dasharray="5 5" opacity=".55"/>${pawn(161, 85, RED)}${arrow(58, 108, 150)}`,
   claim: () => `<rect width="200" height="120" fill="#dfeaf2"/><g transform="rotate(-5 78 62)"><rect x="40" y="12" width="78" height="98" rx="6" fill="${BONE}" ${o}/><rect x="40" y="12" width="78" height="18" fill="#BFD7E5" ${o}/><circle cx="64" cy="58" r="13" fill="#26323D"/><circle cx="92" cy="54" r="16" fill="#6f8ea6"/><rect x="61" y="66" width="5" height="16" fill="#26323D"/><rect x="89" y="64" width="6" height="18" fill="#26323D"/><path d="M52 92h54M52 100h36" ${o} stroke-width="3" opacity=".5" fill="none"/></g><g transform="rotate(12 150 60)"><path d="M126 46h38l12 14l-12 14h-38z" fill="${GOLD}" ${o}/><circle cx="165" cy="60" r="3.4" fill="${INK}"/><text x="143" y="67" text-anchor="middle" font-family="Rokkitt, Georgia, serif" font-weight="800" font-size="19" fill="${INK}">110</text></g>`,
@@ -44,5 +49,5 @@ const PICS = {
   win: () => `<rect width="200" height="120" fill="#fde7a8"/>${[0, 1, 2].map(i => `<rect x="30" y="${98 - i * 9}" width="36" height="8" rx="4" fill="${GOLD}" ${o} stroke-width="3"/>`).join('')}${[0, 1, 2, 3, 4, 5].map(i => `<rect x="82" y="${98 - i * 9}" width="36" height="8" rx="4" fill="${GOLD}" ${o} stroke-width="3"/>`).join('')}${[0, 1, 2, 3].map(i => `<rect x="134" y="${98 - i * 9}" width="36" height="8" rx="4" fill="${GOLD}" ${o} stroke-width="3"/>`).join('')}${pawn(48, 64, BLUE, 12)}${pawn(100, 36, RED, 13)}${pawn(152, 55, GREEN, 12)}<path d="M84 16l8 7l8-10l8 10l8-7l-3 12H87z" fill="${GOLD}" ${o} stroke-width="3"/><rect x="0" y="108" width="200" height="12" fill="${ROAD}"/><path d="M0 108H200" stroke="${INK}" stroke-width="3"/>`,
 };
 export const howPic = (key) => `<svg class="howpic" viewBox="0 0 200 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${(PICS[key] || PICS.roll)()}</svg>`;
-// The eight steps as a strip of picture cards.
+// The steps as a strip of picture cards.
 export const howStrip = (cls = '') => `<ol class="howpics ${cls}">${HOWTO.map((h, i) => `<li><div class="pic">${howPic(h.pic)}<i>${i + 1}</i></div><b>${esc(h.head)}</b><span>${esc(h.text)}</span></li>`).join('')}</ol>`;

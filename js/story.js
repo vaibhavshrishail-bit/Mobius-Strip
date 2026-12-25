@@ -3,8 +3,8 @@
 // The chart sits on a night-coloured card. Lines wear the house colours themselves (see CHART_COLORS),
 // each line ends in a leader to its house's sigil token so identity never rests on colour alone, and
 // every value is also in the hover readout and in the table behind the chart.
-import { STOPS, REALMS, CHART_COLORS, CHART_SURFACE } from './data.js?v=562b60e1';
-import { icon, esc } from './icons.js?v=562b60e1';
+import { STOPS, REALMS, CHART_COLORS, CHART_SURFACE } from './data.js?v=2ce88a87';
+import { icon, esc } from './icons.js?v=2ce88a87';
 
 const num = (n) => Number(n).toLocaleString('en-US');
 const lineOf = (p) => CHART_COLORS[p.color] || p.color;

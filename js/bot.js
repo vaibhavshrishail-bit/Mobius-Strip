@@ -1,6 +1,6 @@
 // Rival houses: a simple, readable AI that plays by the same intents as people.
-import { STOPS, RULES, REALMS, OWNABLE, GATES, WORKS, REALM_STOPS, GOALS, twinOf } from './data.js?v=562b60e1';
-import { getP, hasDebt, totalDebt, liquidationValue, stopsOf, whyNotBuild, whyNotUnmortgage, unmortgageCost, buildCost, tradeProblem, goalAt, gateChoices, neededBy, tollFor, tollFree, hasGoal, underdogBonus } from './engine.js?v=562b60e1';
+import { STOPS, RULES, REALMS, OWNABLE, GATES, WORKS, REALM_STOPS, GOALS, twinOf } from './data.js?v=2ce88a87';
+import { getP, hasDebt, totalDebt, liquidationValue, stopsOf, whyNotBuild, whyNotUnmortgage, unmortgageCost, buildCost, tradeProblem, goalAt, goalPrize, wonGoal, passesOn, gateChoices, neededBy, tollFor, tollFree, underdogBonus, goalAhead, wonList } from './engine.js?v=2ce88a87';
 
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; }
 
@@ -27,39 +27,79 @@ export function stopValue(state, pid, id, extra = []) {
 }
 
 // ---------- tonight's goals ----------
-// The goals this house can still win, with what each would pay it: the full prize, or half under Second Prize once
-// another house has taken the first.
-// A house wins one goal a game, so one that has its prize stops chasing. A house in the smaller half of the table
-// has more to gain from a prize than from one more stop, and weighs it so.
+// The goals this house has not won yet, with what each would pay it now. Under The Tithe Pot the next goal reached
+// carries the pot, so every open goal is worth that much more.
 function openGoals(state, pid) {
-  if (!state.goals || hasGoal(state, pid)) return [];
-  const hunger = underdogBonus(state, pid) > 0 ? 1.4 : 1;
-  return state.goals.filter(g => !g.by || (state.omen === 'second' && !g.by2)).map(g => ({ g, prize: GOALS[g.id].prize * (g.by ? 0.5 : 1) * hunger }));
+  if (!state.goals) return [];
+  const pot = state.omen === 'pot' ? (state.pot || 0) : 0;
+  // Which half of the table a house is in is worked out once for each decision: it means weighing every house.
+  let keen = KEEN && KEEN.get(pid);
+  if (!keen) { keen = underdogBonus(state, pid) > 0 ? BOT.hunger : 1; if (KEEN) KEEN.set(pid, keen); }
+  // Before the goals open, a goal another house already meets is worth the later share: that house is first in line.
+  const worth = (g) => { const prize = goalPrize(state, g, pid); if (prize <= 0 || state.goalsOpened || wonList(g).length) return prize; const first = goalAhead(state, g)[0]; return first && first !== pid ? Math.round(prize * RULES.goalLater / 5) * 5 : prize; };
+  return state.goals.map(g => ({ g, prize: worth(g) })).filter(x => x.prize > 0).map(x => ({ g: x.g, prize: (x.prize + pot) * keen }));
 }
 const chasing = (state, pid, id) => openGoals(state, pid).find(x => x.g.id === id);
-// How much closer holding a stop would bring this house to a goal, in Lumens. A stop that would undo progress,
+// What the open goals are worth to this house as things stand: the prize for one it has reached, and a share of
+// it for one it is part of the way to. Free passage in hand counts toward Safe Conduct before it is used.
+const PART = 0.35;
+// A house in the smaller half of the table has more to gain from a prize than from one more stop, and weighs it so.
+export const BOT = { hunger: 1.3 };
+let KEEN = null;
+function goalWorth(state, pid) {
+  let v = 0;
+  for (const { g, prize } of openGoals(state, pid)) {
+    const a = goalAt(state, pid, g); let n = a.n;
+    v += n >= a.of ? prize : prize * PART * (n / a.of);
+  }
+  return v;
+}
+// How much closer holding a stop would bring this house to its goals, in coins. A stop that would undo progress,
 // such as a second stop in a realm under Light Touch, comes out below nothing.
 function goalPull(state, pid, id, via) {
-  const open = openGoals(state, pid); if (!open.length) return 0;
-  const had = state.owned[id], before = open.map(x => goalAt(state, pid, x.g)); let pull = 0;
+  if (!openGoals(state, pid).length) return 0;
+  const had = state.owned[id], before = goalWorth(state, pid);
   state.owned[id] = { o: pid, lv: 0, m: false, via };
-  try {
-    open.forEach((x, i) => { const a = goalAt(state, pid, x.g), b = before[i]; if (a.n > b.n) pull += a.n >= a.of ? x.prize * 0.8 : x.prize * 0.3 * (a.n - b.n) / Math.max(1, a.of - b.n); else if (a.n < b.n) pull -= x.prize * 0.3; });
-  } finally { if (had) state.owned[id] = had; else delete state.owned[id]; }
-  return pull;
+  try { return goalWorth(state, pid) - before; } finally { if (had) state.owned[id] = had; else delete state.owned[id]; }
+}
+// The same for a count the goals keep: one more stop let go, one more auction won a certain way.
+function countPull(state, pid, keys) {
+  const p = getP(state, pid); if (!p || !p.st || !openGoals(state, pid).length) return 0;
+  const before = goalWorth(state, pid), old = keys.map(k => p.st[k]);
+  keys.forEach(k => { p.st[k] = (p.st[k] || 0) + 1; });
+  try { return goalWorth(state, pid) - before; } finally { keys.forEach((k, i) => { if (old[i] === undefined) delete p.st[k]; else p.st[k] = old[i]; }); }
 }
 // What winning this lot would count for beyond holding the stop: the auction goals look at how it was won.
-function hammerPull(state, pid, a, next) {
-  const s = STOPS[a.stop], st = getP(state, pid).st || {}; let pull = 0;
-  for (const { g, prize } of openGoals(state, pid)) {
-    if (g.id === 'gavel') pull += prize * ((st.wins || 0) + 1 >= g.of ? 0.8 : 0.3);
-    else if (g.id === 'spoiler' && neededBy(state, a.stop, pid)) pull += prize * 0.8;
-    else if (g.id === 'sale' && s.type !== 'hold') pull += prize * 0.8;
-    else if (g.id === 'market' && a.from === 'exchange') pull += prize * ((st.market || 0) + 1 >= g.of ? 0.8 : 0.3);
-    else if (g.id === 'lean' && underdogBonus(state, pid) > 0) pull += prize * ((st.lean || 0) + 1 >= g.of ? 0.8 : 0.3);
-    else if (g.id === 'march') pull += prize * 0.25;
-  }
-  return pull;
+function hammerPull(state, pid, a) {
+  const keys = [];
+  if (neededBy(state, a.stop, pid)) keys.push('spoil');
+  if (underdogBonus(state, pid) > 0) keys.push('lean');
+  return countPull(state, pid, keys) + (chasing(state, pid, 'march') ? chasing(state, pid, 'march').prize * 0.25 : 0);
+}
+// What a trade would do for this house's goals: stops and free passage change hands, and handing a stop over
+// counts for the dealing goals. `gets` and `gives` are the two sides as this house sees them.
+function tradePull(state, me, other, gets, gives) {
+  if (!openGoals(state, me).length) return 0;
+  const p = getP(state, me), q = getP(state, other), before = goalWorth(state, me);
+  const undo = []; const set = (obj, k, v) => { const had = Object.prototype.hasOwnProperty.call(obj, k), old = obj[k]; undo.push(() => { if (had) obj[k] = old; else delete obj[k]; }); obj[k] = v; };
+  try {
+    const st = p.st || {};
+    if (gives.stops.length) { set(st, 'swaps', (st.swaps || 0) + 1); if (!(st.partners || []).includes(other)) set(st, 'partners', [...(st.partners || []), other]); if (gives.stops.some(id => state.owned[id].via === 'auction')) set(st, 'flip', (st.flip || 0) + 1); }
+    for (const id of gives.stops) set(state.owned, id, { ...state.owned[id], o: other, via: 'trade' });
+    for (const id of gets.stops) set(state.owned, id, { ...state.owned[id], o: me, via: 'trade' });
+    if (gets.passes) { if (!p.pass) set(p, 'pass', {}); set(p.pass, other, (p.pass[other] || 0) + gets.passes); set(st, 'passDeal', { ...(st.passDeal || {}), [other]: true }); }
+    if (gives.passes) { if (!q.pass) set(q, 'pass', {}); set(q.pass, me, (q.pass[me] || 0) + gives.passes); }
+    return goalWorth(state, me) - before;
+  } finally { while (undo.length) undo.pop()(); }
+}
+// What free passage on another house's stops is worth: the toll an average landing there would cost, for each
+// passage, with later ones counting for less because the game may end before they are used.
+function passValue(state, holder, grantor, n) {
+  if (!n) return 0;
+  const ids = stopsOf(state, grantor).filter(id => !tollFree(state, id)); if (!ids.length) return 0;
+  const avg = ids.reduce((a, id) => a + tollFor(state, holder, id, 7), 0) / ids.length;
+  let v = 0; for (let k = 0; k < n; k++) v += avg * 0.7 * Math.pow(0.8, k);
+  return v;
 }
 
 function reserve(state, pid) {
@@ -75,9 +115,12 @@ function manage(state, p) {
     if (!whyNotUnmortgage(state, p.id, id) && p.cash - unmortgageCost(STOPS[id], state) >= keep + 150) return { k: 'unmortgage', stop: id };
   }
   let best = null;
+  // While building would close the goals to this house, it waits as long as they are worth more than the building.
+  const holdOff = RULES.goalBar === 'built' && !mine.some(id => state.owned[id].lv > 0) ? goalWorth(state, p.id) : 0;
   for (const id of mine) {
     const s = STOPS[id];
     if (s.type !== 'hold' || whyNotBuild(state, p.id, id)) continue;
+    if (holdOff > topToll(s.realm) * 0.1 * Math.max(1, (state.maxRounds || state.round + 10) - state.round)) continue;
     if (p.cash - buildCost(s) < keep) continue;
     const lv = state.owned[id].lv, score = (s.rent[lv + 1] - (lv ? s.rent[lv] : s.rent[0] * 2)) / buildCost(s);
     if (!best || score > best.score) best = { id, score };
@@ -100,27 +143,87 @@ function proposal(state, p) {
     if (!o || set.some(id => state.owned[id] && state.owned[id].lv > 0)) continue;
     const owner = getP(state, o.o); if (!owner || owner.out) continue;
     const total = set.reduce((a, id) => a + STOPS[id].price, 0);
+    // Finishing a realm can close the goals to this house. It waits while they are worth more to it than the realm.
+    if (RULES.goalBar && goalWorth(state, p.id) > Math.max(total * 0.95, topToll(r) * 0.58)) continue;
     const cash = Math.ceil((STOPS[want].price * 1.4 + Math.max(total * 0.95, topToll(r) * 0.58) + 30) / 10) * 10;
-    if (p.cash - cash >= 100) return { k: 'trade', to: owner.id, give: { cash, stops: [], lanterns: 0 }, want: { cash: 0, stops: [want], lanterns: 0 } };
+    if (p.cash - cash >= 100) return { k: 'trade', to: owner.id, give: { cash, stops: [], lanterns: 0, passes: 0 }, want: { cash: 0, stops: [want], lanterns: 0, passes: 0 } };
   }
   return null;
 }
 
-function judgeTrade(state, me, tr) {
-  // I am tr.to: I receive tr.give and hand over tr.want.
-  let gain = tr.give.cash - tr.want.cash + 40 * (tr.give.lanterns - tr.want.lanterns);
-  for (const id of tr.give.stops) gain += stopValue(state, me, id, tr.give.stops);
-  for (const id of tr.want.stops) gain -= stopValue(state, me, id);
-  const realms = new Set(tr.want.stops.filter(id => STOPS[id].type === 'hold').map(id => STOPS[id].realm));
+// What a trade is worth to one side, in coins. `gets` and `gives` are the two sides as that house sees them.
+function tradeGain(state, me, other, gets, gives) {
+  let gain = gets.cash - gives.cash + 40 * (gets.lanterns - gives.lanterns);
+  for (const id of gets.stops) gain += stopValue(state, me, id, gets.stops);
+  for (const id of gives.stops) gain -= stopValue(state, me, id);
+  // Handing over the stop that finishes the other house's realm gives it far more than the stop.
+  const realms = new Set(gives.stops.filter(id => STOPS[id].type === 'hold').map(id => STOPS[id].realm));
   for (const r of realms) {
-    const after = REALM_STOPS[r].every(id => tr.want.stops.includes(id) || (state.owned[id] && state.owned[id].o === tr.from));
+    const after = REALM_STOPS[r].every(id => gives.stops.includes(id) || (state.owned[id] && state.owned[id].o === other));
     if (after) gain -= Math.max(REALM_STOPS[r].reduce((a, id) => a + STOPS[id].price, 0) * 0.9, topToll(r) * 0.55);
   }
-  return gain >= 25;
+  gain += passValue(state, me, other, gets.passes || 0) - passValue(state, other, me, gives.passes || 0);
+  return gain + tradePull(state, me, other, gets, gives);
+}
+// I am tr.to: I receive tr.give and hand over tr.want.
+function judgeTrade(state, me, tr) {
+  // A truce and nothing else: what one house saves the other gives up, so it is taken when it is about even.
+  const only = (x) => x.passes && !x.cash && !x.stops.length && !x.lanterns;
+  if (only(tr.give) && only(tr.want)) return passValue(state, me, tr.from, tr.give.passes) + tradePull(state, me, tr.from, tr.give, tr.want) >= 0.8 * passValue(state, tr.from, me, tr.want.passes);
+  return tradeGain(state, me, tr.from, tr.give, tr.want) >= 25;
+}
+
+// A deal made for a goal's sake: a truce, a stop sold for what it is worth to the buyer, or a stop bought for what
+// its holder would take. It is only offered when it moves this house toward a goal and still leaves it better off,
+// and only at terms the other house would say yes to if it weighed things the same way.
+const looked = new WeakMap();
+// When one house needs another's help to reach a goal, the helper is offered a share of what the goal is worth.
+const SHARE = 0.4;
+function goalDeal(state, p) {
+  if (state.trades.some(t => t.from === p.id || t.to === p.id)) return null;
+  if (p.offerRound != null && state.round - p.offerRound < 2) return null;
+  if (!openGoals(state, p.id).length) return null;
+  // The search is not cheap, so a house that found nothing looks again next round, not next turn.
+  if (looked.get(p) === state.round) return null; looked.set(p, state.round);
+  const me = p.id, none = { cash: 0, stops: [], lanterns: 0, passes: 0 };
+  const locked = (id) => STOPS[id].type === 'hold' && REALM_STOPS[STOPS[id].realm].some(r => state.owned[r] && state.owned[r].lv > 0);
+  let best = null;
+  // A deal has to move this house toward a goal before anything else about it is worked out.
+  const helps = (to, give, want) => tradePull(state, me, to, want, give) >= 40;
+  const consider = (to, give, want) => {
+    const mine = tradeGain(state, me, to, want, give); if (mine < 25 || (best && mine <= best.mine)) return;
+    if (tradeGain(state, to, me, give, want) < 25 || tradeProblem(state, me, to, { give, want })) return;
+    best = { mine, it: { k: 'trade', to, give, want } };
+  };
+  for (const q of state.players) {
+    if (q.id === me || q.out) continue;
+    const truce = [{ ...none, passes: 3 }, { ...none, passes: 3 }];
+    if (helps(q.id, truce[0], truce[1])) consider(q.id, truce[0], truce[1]);
+    // free passage bought outright, for what its giver would take
+    if (helps(q.id, none, { ...none, passes: 3 })) {
+      const fee = Math.ceil(Math.max(25 - tradeGain(state, q.id, me, none, { ...none, passes: 3 }), SHARE * tradePull(state, me, q.id, { ...none, passes: 3 }, none)) / 10) * 10;
+      if (fee >= 10 && fee <= p.cash - 100) consider(q.id, { ...none, cash: fee }, { ...none, passes: 3 });
+    }
+    for (const id of stopsOf(state, me)) {
+      if (locked(id) || !helps(q.id, { ...none, stops: [id] }, none)) continue;
+      const ask = Math.floor(Math.min(tradeGain(state, q.id, me, { ...none, stops: [id] }, none) - 25, q.cash - 120) / 10) * 10;
+      if (ask >= 10) consider(q.id, { ...none, stops: [id] }, { ...none, cash: ask });
+    }
+    for (const id of stopsOf(state, q.id)) {
+      if (locked(id) || !helps(q.id, none, { ...none, stops: [id] })) continue;
+      const offer = Math.ceil(Math.max(25 - tradeGain(state, q.id, me, none, { ...none, stops: [id] }), SHARE * tradePull(state, me, q.id, { ...none, stops: [id] }, none)) / 10) * 10;
+      if (offer >= 10 && offer <= p.cash - 100) consider(q.id, { ...none, cash: offer }, { ...none, stops: [id] });
+    }
+  }
+  return best && best.it;
 }
 
 // Returns the next intent this rival wants to send, or null if it has nothing to do.
 export function botIntent(state, pid) {
+  KEEN = new Map();
+  try { return decide(state, pid); } finally { KEEN = null; }
+}
+function decide(state, pid) {
   const p = getP(state, pid);
   if (!p || p.out || state.phase !== 'playing') return null;
   const t = state.turn;
@@ -139,7 +242,7 @@ export function botIntent(state, pid) {
     const mood = 0.72 + 0.4 * hash(pid + ':' + a.stop + ':' + state.round);
     const next = a.high ? a.bid + RULES.bidStep : RULES.minBid;
     // A goal within reach is worth bidding for, on top of what the stop itself is worth.
-    const cap = Math.min(p.cash - reserve(state, pid) * 0.5, (stopValue(state, pid, a.stop) + goalPull(state, pid, a.stop, 'auction')) * mood + hammerPull(state, pid, a, next));
+    const cap = Math.min(p.cash - reserve(state, pid) * 0.5, (stopValue(state, pid, a.stop) + goalPull(state, pid, a.stop, 'auction')) * mood + hammerPull(state, pid, a));
     if (state.omen === 'onebid') {
       // One bid each: no feeling the way up, so a rival names most of what the lot is worth to it and stands by that.
       if ((a.bidders || []).includes(pid)) return { k: 'pass' };
@@ -164,7 +267,7 @@ export function botIntent(state, pid) {
         if (open > 5 && p.cash >= RULES.bail + 200) return { k: 'bail' };
         return { k: 'roll' };
       }
-      return (t.rolls === 0 && proposal(state, p)) || manage(state, p) || { k: 'roll' };
+      return (t.rolls === 0 && (proposal(state, p) || goalDeal(state, p))) || manage(state, p) || { k: 'roll' };
     }
     case 'buy': {
       const s = STOPS[t.offer], pull = goalPull(state, pid, s.id, 'buy'), v = stopValue(state, pid, s.id) + pull;
@@ -172,8 +275,8 @@ export function botIntent(state, pid) {
       // A stop that is nothing special to this house can be worth more let go: for the goals that pay for passing,
       // for the fee under Finder's Fee, or to keep a purse that is nearly full.
       if (v < s.price * 1.25 && pull <= 0 && p.cash >= s.price) {
-        const roll = (why) => hash(pid + ':' + why + ':' + s.id + ':' + state.round);
-        if (chasing(state, pid, 'walk') && roll('walk') < 0.6) return { k: 'decline' };
+        // Walk On By: letting this one go is worth a step toward the prize. Take the step when it beats the stop.
+        if (chasing(state, pid, 'walk') && countPull(state, pid, ['walked']) > v - s.price) return { k: 'decline' };
         // Under Finder's Fee a stop that is not worth its list price to this house is better let go for the fee.
         if (state.omen === 'fee' && v < s.price) return { k: 'decline' };
       }

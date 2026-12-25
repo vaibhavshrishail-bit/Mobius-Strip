@@ -1,8 +1,8 @@
 // The result of a finished game as one picture, for the family chat: who won, how the game went round by
 // round, and where every house finished. Drawn on a canvas in the game's own inks and typefaces.
 // Nothing from the board's stops or realms is in it, only the houses and their numbers.
-import { GAME_NAME, RULES, AWARDS } from './data.js?v=562b60e1';
-import { icon } from './icons.js?v=562b60e1';
+import { GAME_NAME, RULES, AWARDS } from './data.js?v=2ce88a87';
+import { icon } from './icons.js?v=2ce88a87';
 
 const W = 1080, H = 1350, INK = '#1d2038', DAY = '#bfe1e6', NIGHT = '#1c1f45', ROAD = '#f2cf63', ROAD_N = '#454c9c', BONE = '#fbf6e9', GOLD = '#f2b632', MUTED = '#aab0d6';
 const num = (n) => Number(n).toLocaleString('en-US');
@@ -49,7 +49,7 @@ export async function resultCanvas(state, opts = {}) {
   const win = rows[0], wy = 372;
   token(c, 124, wy, 62, win.p.color, imgs[win.p.id]);
   c.fillStyle = BONE; c.font = `800 82px ${SLAB}`; c.fillText(fit(c, win.p.name, W - 230 - 60), 214, wy + 4);
-  c.fillStyle = GOLD; c.font = `800 46px ${SLAB}`; c.fillText(win.out ? 'folded' : `${num(win.worth)} Lumens`, 216, wy + 58);
+  c.fillStyle = GOLD; c.font = `800 46px ${SLAB}`; c.fillText(win.out ? 'folded' : `${num(win.worth)} coins`, 216, wy + 58);
   // the story of the game: what each house was worth at the end of every round
   const hist = s.story && s.story.hist && s.story.hist.length >= 2 ? s.story.hist : null;
   let y0 = 470;

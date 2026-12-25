@@ -2,18 +2,18 @@
 // phones show the ones that concern their own house. Each card is the poster of the stop involved, a
 // label, a title and one or two plain lines. Everything a card says comes from the event itself, so a
 // card played back a few seconds late still tells the truth about that moment.
-import { STOPS, RULES, CARDS, SIDES, REALMS, REALM_STOPS, GOALS, OMENS, OMEN_WORD, goalText, cardVoice, sideOf, twinOf, stopKind, bandStyle, MISTS_POS, diceFor } from './data.js?v=562b60e1';
-import { stopArt } from './art.js?v=562b60e1';
-import { howPic } from './howto.js?v=562b60e1';
-import { icon, esc, lumen } from './icons.js?v=562b60e1';
+import { STOPS, RULES, CARDS, SIDES, REALMS, REALM_STOPS, GOALS, OMENS, OMEN_WORD, goalText, passWords, cardVoice, sideOf, twinOf, stopKind, bandStyle, MISTS_POS, diceFor } from './data.js?v=2ce88a87';
+import { stopArt } from './art.js?v=2ce88a87';
+import { howPic } from './howto.js?v=2ce88a87';
+import { icon, esc, lumen } from './icons.js?v=2ce88a87';
 
 const DECK_STOP = { favor: { above: 3, below: 20 }, fate: { above: 13, below: 25 } };
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const num = (n) => Number(n).toLocaleString('en-US');
 
-// One side of a trade in words: "Spring Waygate, Night Market and 50 Lumens", or "nothing".
+// One side of a trade in words: "Spring Waygate, Night Market and 50 coins", or "nothing".
 export function tradeList(x) {
-  const parts = [...(x.stops || []).map(id => STOPS[id].name), x.cash ? `${num(x.cash)} Lumens` : '', x.lanterns ? `${x.lanterns} Lantern${x.lanterns > 1 ? 's' : ''}` : ''].filter(Boolean);
+  const parts = [...(x.stops || []).map(id => STOPS[id].name), x.cash ? `${num(x.cash)} coins` : '', x.lanterns ? `${x.lanterns} Lantern${x.lanterns > 1 ? 's' : ''}` : '', x.passes ? passWords(x.passes) : ''].filter(Boolean);
   return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0] || 'nothing';
 }
 
@@ -32,6 +32,7 @@ export function eventCard(state, f, ctx = {}) {
       if (f.kind === 'own') return { tone: 'info', label: 'Home ground', title: s.name, line: `${p.name} holds this stop. Nothing to pay.`, stop: s.id, who: p };
       if (f.kind === 'twinfree') return { tone: 'good', label: OMENS.twins.name, title: s.name, line: `${p.name} holds its twin, ${STOPS[twinOf(s.id)].name}, and pays ${P(f.to).name} nothing.`, stop: s.id, who: p };
       if (f.kind === 'opengate') return { tone: 'info', label: OMENS.gates.name, title: s.name, line: `${p.name} may stop here, or step through to any other Waygate.`, stop: s.id, who: p };
+      if (f.kind === 'passage') return { tone: 'good', label: 'Free passage', title: s.name, line: `${p.name} pays ${P(f.to).name} nothing. ${f.left ? `${cap(passWords(f.left))} left.` : 'That was the last one.'}`, stop: s.id, who: p };
       if (f.kind === 'fog') return { tone: 'info', label: OMENS.fog.name, title: s.name, line: `${P(f.to).name} is lost in the Mist and collects nothing, so ${p.name} passes free.`, stop: s.id, who: p };
       if (f.kind === 'mortgaged') return { tone: 'info', label: 'Mortgaged', title: s.name, line: `${P(f.to).name} has mortgaged it, so ${p.name} passes free.`, stop: s.id, who: p };
       if (f.kind === 'pass') return { tone: 'info', label: 'Just passing', title: s.name, line: `${p.name} skirts the edge of the fog and walks on.`, stop: s.id, who: p };
@@ -57,7 +58,7 @@ export function eventCard(state, f, ctx = {}) {
     }
     case 'build': return { tone: f.down ? 'info' : 'good', label: f.down ? 'Sold off' : f.lv >= 5 ? 'Citadel raised' : 'Lodge raised', title: s.name, line: `${p.name} ${f.down ? 'sells a building here' : 'builds here'}. The toll is now ${num(s.rent[f.lv])}.`, stop: s.id, who: p, pips: f.lv };
     case 'mists': return { tone: 'bad', label: 'Lost in the Mist', title: STOPS[MISTS_POS].name, line: f.why === 'fogwall' ? `${p.name} walked through ${STOPS.find(x => x.type === 'fogwall').name} and surfaces straight above it.` : f.why === 'doubles' ? `A third double in a row. The fog closes in on ${p.name}.` : `${p.name} is lost in the fog.`, detail: `Roll ${three ? 'any pair' : 'doubles'}, pay a guide ${RULES.bail}, or use a Lantern.`, stop: MISTS_POS, who: p };
-    case 'stuck': return { tone: 'info', label: 'Still lost', title: STOPS[MISTS_POS].name, line: `No ${three ? 'pair' : 'doubles'} for ${p.name}. That was try ${f.n} of 3.`, stop: MISTS_POS, who: p };
+    case 'stuck': return { tone: 'info', label: 'Still lost', title: STOPS[MISTS_POS].name, line: `No ${three ? 'pair' : 'doubles'} for ${p.name}. That was try ${f.tries} of 3.`, stop: MISTS_POS, who: p };
     case 'free': return { tone: 'good', label: 'Out of the Mist', title: STOPS[MISTS_POS].name, line: f.how === 'doubles' ? `${p.name} rolls ${three ? 'a pair' : 'doubles'} and walks out.` : f.how === 'lantern' ? `${p.name} raises the Lantern and walks out.` : `${p.name} pays a guide ${RULES.bail} and is led out.`, stop: MISTS_POS, who: p };
     case 'gate': return { tone: 'info', label: 'Through the Waygate', title: STOPS[f.to].name, line: `${p.name} steps through from the ${STOPS[f.from].name}.`, stop: f.to, who: p };
     case 'cash': {
@@ -73,13 +74,25 @@ export function eventCard(state, f, ctx = {}) {
     case 'goal': {
       // A public goal is reached. What it asked for is read from the game, which fixed it at the start.
       const d = GOALS[f.g], g = (state.goals || []).find(x => x.id === f.g); if (!d) return null;
-      return { tone: 'good', label: f.second ? OMENS.second.name : 'Goal reached', title: d.name, line: f.second ? `${p.name} is second, and takes half the prize.` : `${p.name} is first, and takes the prize${f.pot ? `, with ${OMENS.pot.name}` : ''}.`, detail: (g ? goalText(g) : '') + (f.pot ? ` The pot held ${num(f.pot)}.` : ''), pic: 'win', who: p, stamp: p, amt: '+' + num(f.amt) };
+      return { tone: 'good', label: 'Goal reached', title: d.name, line: `${p.name} ${f.nth > 1 ? 'reaches it too, and takes half the prize' : 'is the first to reach it, and takes the prize'}${f.pot ? `, with ${OMENS.pot.name}` : ''}.`, detail: (g ? goalText(g) : '') + (f.pot ? ` The pot held ${num(f.pot)}.` : ''), pic: 'win', who: p, stamp: p, amt: '+' + num(f.amt) };
+    }
+    case 'cardfx': {
+      // What a card aimed at the richest house did, with that house named.
+      const lead = P(f.to);
+      if (f.kind === 'cap') return { tone: 'info', label: 'Toll ceiling', title: lead.name, line: `No stop of ${lead.name}, the richest house, charges more than ${num(f.max)}.`, detail: `Until the end of round ${f.until}.`, stop: ctx.pos ? ctx.pos(f.to) : 0, who: lead };
+      return { tone: 'good', label: 'Free passage', title: `${p.name}`, line: `${p.name} takes ${passWords(f.count)} on the stops of ${lead.name}, the richest house.`, detail: 'A landing there costs nothing until they are used up.', stop: ctx.pos ? ctx.pos(f.p) : 0, who: p, to: lead, both: true };
+    }
+    case 'goalsopen': {
+      // Half-time, or the set round of a Saga: from here the three goals pay.
+      const names = (state.goals || []).map(g => (GOALS[g.id] || {}).name).filter(Boolean);
+      return { tone: 'good', label: 'The goals are open', title: names.length === 3 ? `${names[0]}, ${names[1]} and ${names[2]}` : 'Tonight’s goals', line: 'The first house to reach one takes the prize. Later houses take half.', detail: 'A house that has built cannot win one.', pic: 'win', long: names.join('').length > 30 };
     }
     case 'debt': return { tone: 'bad', label: 'In debt', title: `${p.name} owes ${num(f.amt)}`, line: 'Selling buildings and mortgaging stops to cover it.', stop: ctx.pos ? ctx.pos(f.p) : 0, who: p };
     case 'bankrupt': return { tone: 'bad', label: 'Ruined', title: p.name, line: f.saga ? 'The house cannot pay, and the Saga ends with it.' : `The bank takes back every stop. The house starts again with a Second Wind of ${RULES.grant}.`, stop: 18, who: p };
     case 'trade': {
       const A = P(f.a), B = P(f.b), gave = f.give ? tradeList(f.give) : '', got = f.want ? tradeList(f.want) : '';
-      return { tone: 'good', label: 'Trade agreed', title: `${A.name} and ${B.name}`, line: f.give ? `${A.name} gives ${gave}.` : 'Stops and Lumens change hands.', detail: f.want ? `${B.name} gives ${got}.` : '', stop: 18, who: A, to: B, both: true, long: (A.name + B.name).length > 22 };
+      if (f.truce) return { tone: 'good', label: 'Truce', title: `${A.name} and ${B.name}`, line: f.give.passes === f.want.passes ? `${cap(passWords(f.give.passes))} each, on the other’s stops.` : `${B.name} gets ${passWords(f.give.passes)}, ${A.name} ${passWords(f.want.passes)}.`, detail: 'A landing there costs nothing until they are used up.', stop: 18, who: A, to: B, both: true, long: (A.name + B.name).length > 22 };
+      return { tone: 'good', label: 'Trade agreed', title: `${A.name} and ${B.name}`, line: f.give ? `${A.name} gives ${gave}.` : 'Stops and coins change hands.', detail: f.want ? `${B.name} gives ${got}.` : '', stop: 18, who: A, to: B, both: true, long: (A.name + B.name).length > 22 };
     }
     case 'notrade': {
       const A = P(f.a), B = P(f.b);
@@ -89,7 +102,7 @@ export function eventCard(state, f, ctx = {}) {
     }
     case 'draw': return { tone: 'info', label: f.deck === 'fate' ? 'Fate' : 'Favor', title: 'A card, face down', line: `${p.name} turns it over.`, stop: f.stop, who: p, facedown: true };
     case 'realm': { const r = REALMS[f.realm], ids = REALM_STOPS[f.realm]; return { tone: 'good', label: 'Whole realm', title: r.name, line: `${p.name} now holds ${ids.length === 2 ? 'both stops' : `all ${ids.length} stops`}. Tolls here are doubled.`, detail: 'Lodges can be built here now.', stop: ids[ids.length - 1], who: p, stamp: p }; }
-    case 'lastcall': return { tone: 'bad', label: 'Final round', title: 'The last round is called', line: 'Every house still to play this round takes its turn. Then the richest house wins.', detail: 'Stops and buildings count as well as Lumens.', pic: 'win' };
+    case 'lastcall': return { tone: 'bad', label: 'Final round', title: 'The last round is called', line: 'Every house still to play this round takes its turn. Then the richest house wins.', detail: 'Stops and buildings count as well as coins.', pic: 'win' };
     case 'playon': return { tone: 'good', label: 'Play on', title: 'The last round is called off', line: f.to ? `The game runs to round ${num(f.to)} again.` : 'The game has no round limit again.', pic: 'move' };
     default: return null;
   }

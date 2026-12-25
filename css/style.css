@@ -72,6 +72,7 @@ button:disabled { cursor: not-allowed; }
 .center-msg h2 { font-size: 26px; }
 .center-msg p, .hint, .muted { color: var(--muted); }
 .hint { font-size: 16px; }
+.goalwarn { margin: 0 0 12px; padding: 9px 12px; border: 2px solid var(--ink, #1d2038); border-radius: 10px; background: #fbe9b7; color: #1d2038; }
 .need { color: var(--red) !important; font-weight: 700; }
 .die { --d: 84px; width: var(--d); height: var(--d); border-radius: calc(var(--d) * .2); background: #fff; border: max(2.5px, calc(var(--d) * .04)) solid #1d2038; box-shadow: 0 calc(var(--d) * .07) 0 #1d2038; display: inline-grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: calc(var(--d) * .13); gap: calc(var(--d) * .05); }
 .die i { border-radius: 50%; }
@@ -484,9 +485,20 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 .gb-text small { display: block; font: 700 19px/1.1 var(--ui); }
 .gb-at { color: #1f6f4f; margin-top: 5px; }
 .gb-at.done { color: #5d6079; }
-.gb-second { color: #8a5a00; margin-top: 4px; }
-.gb-goal.half { background: #f6f1e2; }
-.gb-goal.won.half .gb-text p { text-decoration: none; }
+.gb-at.shut { color: #8a3b2c; }
+.gb-at.met { font-weight: 700; }
+.gb-won { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 5px; }
+.gb-won em { font-style: normal; font-weight: 700; color: #1d2038; }
+.tok.xs { width: 20px; height: 20px; border-width: 1.5px; }
+.gb-prize { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; max-width: 150px; }
+.gb-prize small { flex-basis: 100%; text-align: right; font: 500 15px/1.1 var(--ui); color: #5d6079; margin-top: 2px; }
+.pad .gb-prize small { font-size: 12px; }
+.truce { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 10px; border: 2px dashed rgba(29, 32, 56, .4); border-radius: 10px; }
+.truce span { font-weight: 800; margin-right: auto; }
+.truce small { flex-basis: 100%; color: var(--muted); }
+.passrow .btn.sm { min-width: 52px; }
+.passhint { margin: 4px 0 0; }
+.passnote { display: block; font-style: normal; color: #1f6f4f; }
 .card.auction .onebid { margin-top: 8px; }
 .gb-prize { display: flex; align-items: center; gap: 5px; font: 800 30px/1 var(--display); }
 .gb-by { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 136px; }
@@ -494,7 +506,7 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 .gb-by b { font: 700 20px/1 var(--ui); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gb-goal.won { background: #efe9d6; }
 .gb-goal.won .gb-ic { background: #1d2038; color: #fbf6e9; }
-.gb-goal.won .gb-text p { text-decoration: line-through; text-decoration-color: rgba(29, 32, 56, .45); }
+.gb-goal.won .gb-text p { text-decoration: none; }
 .gb-omen { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 12px; align-items: center; border: 2px solid #1d2038; border-radius: 10px; background: #1d2038; color: #fbf6e9; padding: 12px 14px; }
 .gb-omen .gb-ic { background: #fbf6e9; }
 .gb-omen .gb-text small { color: #f2c94c; }

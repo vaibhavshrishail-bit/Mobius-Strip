@@ -28,9 +28,11 @@ roll, claim, bid, build, mortgage and trade.
 - Auctions have theatre: a paddle goes up in the bidder's colour for every bid, and the last seconds are called going once, going twice
 - The richest house wears a crown on its token and its card, and between rounds the big screen shows every house's worth as bars
 - The board moves without getting in the way: buildings rise, a Citadel flies a pennant in its house colour, fog drifts over the Mist and thickens while a house is lost there, the Twist flashes as a house comes round it, and coins rain on Firstlight
-- Three public goals every game, drawn from 24 (one each from Estate, Road and Purse). The first house to reach one takes its prize, 300 to 500 Lumens, and a house can win one goal a game. None of them pays for buying everything, finishing a realm or building on it: they pay for twins, single stops in many realms, Waygates, auctions, trades and letting a stop go. They are announced at the start, shown between rounds, and listed on every phone with that house's own progress
-- One omen every game, drawn from eight: a single rule that is different tonight and that a house can choose to use, such as Twin Tide, Open Gates, One Bid or The Tithe Pot. Over an evening of rematches no goal or omen comes up twice until all of its kind have
-- Rival houses chase the goals too, and harder when they are behind
+- Three public goals every game, drawn from ten (one each from Estate, Road and Purse). They open at half-time. Each is a race: the first house to reach one takes 1,500 coins, and a house that reaches it later takes half, once. A goal met before half-time pays when they open, in the order houses met it. A house that has built cannot win one, so building and chasing the goals are two ways to play. None of them pays for buying everything, finishing a realm or building on it: they pay for single stops in many realms, blocking, twins, letting a stop go, free passage and bold bids
+- One omen every game, drawn from eight: a single rule that is different tonight, such as Twin Tide, Open Gates, One Bid or The Tithe Pot. Over an evening of rematches no goal or omen comes up twice until all of its kind have
+- Truces: a trade can grant free passage, one, three or five landings on the giver's stops with no toll. Granted both ways it is a truce
+- Four Favor and Fate cards act only on the richest house, the one worth most counting coins, stops and buildings: two grant free passage on its stops, two hold its tolls to 300 for two rounds
+- Rival houses chase the goals and make deals for them
 - Every house picks one of 24 jingles, played on the big screen when its turn starts. The captain or the big screen can set them to every turn, the first round only, or off
 - A proper ending: the screen wears a gold edge in the last round, then a podium, confetti, and an award for every house at the table, such as The Traveler, Paying the Troll and Lost in the Mist
 - The awards are read out one at a time on the big screen before the result, each with its house's jingle. Phones give nothing away until they have been, and the captain or the big screen can skip
@@ -41,7 +43,7 @@ roll, claim, bid, build, mortgage and trade.
 - Time left: the big screen shows how long the rest of the game should take at the pace this table is actually playing, to the nearest five minutes
 - Slow, Normal and Fast playback (a new table starts at Slow), and a pause any player can use
 - Nothing happens to a house silently: trade offers and their answers, the opening hand and the final round pop up on the phones involved, and a bar on every tab says when the table is waiting on you
-- How to play in eight pictures, with the full rules in words one tap behind, and tips on each phone the first time a player rolls, is offered a stop, bids or can build
+- How to play in eight pictures, the goals among them, with the full rules in words one tap behind (how to win, tonight's goals, then the turn), and tips on each phone the first time a player rolls, is offered a stop, bids or can build. Holdings warns before a first building that building closes tonight's goals
 - A sound of its own for every realm, made in the browser with no audio files
 - When the game ends, a chart of every house's worth round by round with the turning points marked
 - Shake a phone to roll (off until a player turns it on), and a large-text switch on the big screen
@@ -52,7 +54,7 @@ roll, claim, bid, build, mortgage and trade.
 - Three to eight houses at a table. Rival AI houses can fill empty seats, so one or two people can still play
 - A one-screen mode for passing a single device around, and a seat on the host screen for anyone showing the board from their own phone
 - Sprint and Standard games end after a set number of rounds, which shrinks as the table grows. A Saga has no round limit and ends the moment any house is ruined
-- Every house starts with 1,500 Lumens, and the opening screen shows exactly what each house has
+- Every house starts with 1,500 coins, and the opening screen shows exactly what each house has
 - A Sprint is the short game: three dice every turn and about a third as many rolls as a Standard game
 
 ## If phones cannot join

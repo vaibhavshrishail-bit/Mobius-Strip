@@ -1,18 +1,18 @@
-import { LobbyFilm } from './lobby-film.js?v=562b60e1';
+import { LobbyFilm } from './lobby-film.js?v=2ce88a87';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=562b60e1';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft } from './engine.js?v=562b60e1';
-import { Board, W, H } from './board.js?v=562b60e1';
-import { fxTime, ROUND_BEAT } from './host.js?v=562b60e1';
-import { confetti, standingsBars, podium } from './alive.js?v=562b60e1';
-import { eventCard, cardHtml } from './cards.js?v=562b60e1';
-import { goalBoard } from './goals.js?v=562b60e1';
-import { howStrip } from './howto.js?v=562b60e1';
-import { Sound, stingOf } from './sound.js?v=562b60e1';
-import { storyHtml, wireStory } from './story.js?v=562b60e1';
-import { icon, money, esc, die, lumen } from './icons.js?v=562b60e1';
+import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=2ce88a87';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=2ce88a87';
+import { Board, W, H } from './board.js?v=2ce88a87';
+import { fxTime, ROUND_BEAT } from './host.js?v=2ce88a87';
+import { confetti, standingsBars, podium } from './alive.js?v=2ce88a87';
+import { eventCard, cardHtml } from './cards.js?v=2ce88a87';
+import { goalBoard } from './goals.js?v=2ce88a87';
+import { howStrip } from './howto.js?v=2ce88a87';
+import { Sound, stingOf } from './sound.js?v=2ce88a87';
+import { storyHtml, wireStory } from './story.js?v=2ce88a87';
+import { icon, money, esc, die, lumen } from './icons.js?v=2ce88a87';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -302,6 +302,8 @@ export class TV {
       case 'end': this.render(); this.beep('win'); return;
       case 'cash': this.coins('bank', f.p, f.amt); this.float(f.p, f.amt); if (f.why === 'stipend') { this.coinRain(0); this.beep('home'); this.beep('rain', 0.25); } else if (f.why === 'omen') { this.beep('omen'); this.beep('coin', 0.5); } else if (f.why !== 'goal') this.beep('coin'); this.renderHouses(); return t ? wait(t) : undefined;
       case 'goal': this.renderHouses(); this.beep('goal'); return wait(t);
+      case 'goalsopen': this.beep('omen'); return wait(t);
+      case 'cardfx': this.board.update(s); this.renderHouses(); this.beep('favor'); return wait(t);
       case 'pay': this.coins(f.from, f.to, f.amt); this.float(f.from, -f.amt); if (f.to !== 'bank') this.float(f.to, f.amt); this.renderHouses(); return;
       case 'toll': case 'levy': this.board.pulse(f.stop, 'pulse'); this.renderNow(); this.beep(f.k, 0.55); return wait(t);
       case 'buy': case 'sold': this.board.update(s); this.board.pulse(f.stop, 'claim'); this.board.lot(-1); this.beep(f.k === 'buy' ? 'claim' : 'sold'); this.renderNow(); return wait(t);
@@ -467,7 +469,8 @@ export class TV {
     this.$houses.className = 'purses n' + s.players.length;
     this.$houses.innerHTML = s.players.map((p) => {
       const stops = stopsOf(s, p.id).length;
-      const note = totalDebt(s, p.id) ? 'in debt' : p.inMists ? 'in the Mist' : `${stops} ${stops === 1 ? 'stop' : 'stops'}`;
+      const lid = capOn(s, p.id);
+      const note = totalDebt(s, p.id) ? 'in debt' : p.inMists ? 'in the Mist' : lid ? `tolls held to ${lid}` : `${stops} ${stops === 1 ? 'stop' : 'stops'}`;
       const lead = this.leader === p.id;
       return `<div class="purse ${turn === p.id ? 'active' : ''} ${waiting.has(p.id) && !this.running ? 'waiting' : ''} ${lead ? 'lead' : ''} ${lead && this.crownAt && Date.now() - this.crownAt < 1600 ? 'crowned' : ''}" data-id="${esc(p.id)}">
         <span class="tok" style="--pc:${p.color}">${icon(p.sigil, 26)}${lead ? `<i class="crownmark" title="In the lead">${icon('crown', 18)}</i>` : ''}</span>
@@ -681,7 +684,7 @@ export class TV {
     this.endHtml = html; this.$ending.innerHTML = html; wireStory(this.$ending, s);
     this.recapKey = match;
     // The result is already on screen. The film is optional, even on a slow link.
-    import('./finale.js?v=562b60e1').then(({ mount }) => {
+    import('./finale.js?v=2ce88a87').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
       this.recap = mount(this.$ending, s, this.liveEnd === match && !this.quiet());
     }).catch(() => { /* Keep the interactive round chart. */ });

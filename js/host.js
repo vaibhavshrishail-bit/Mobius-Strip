@@ -1,9 +1,9 @@
 // The host screen owns the game. It applies intents from phones, runs rival houses and
 // auction clocks, and sends the latest state back out.
-import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=562b60e1';
-import { botIntent, stewardIntent } from './bot.js?v=562b60e1';
-import { store, claudeDb } from './net.js?v=562b60e1';
-import { moveMs, RULES, speedX } from './data.js?v=562b60e1';
+import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=2ce88a87';
+import { botIntent, stewardIntent } from './bot.js?v=2ce88a87';
+import { store, claudeDb } from './net.js?v=2ce88a87';
+import { moveMs, RULES, speedX } from './data.js?v=2ce88a87';
 
 // The pause between rounds, when the big screen shows how every house stands.
 export const ROUND_BEAT = 2800;
@@ -15,7 +15,7 @@ export function fxBase(f) {
     case 'turn': return 1000 + (f.nr ? ROUND_BEAT : 0);
     case 'dice': return 1500;
     case 'move': return f.jump ? 1200 : moveMs(f.from, f.steps) + 350;
-    case 'land': return f.kind === 'free' ? 1700 : f.kind === 'pass' || f.kind === 'home' ? 1300 : 1600;
+    case 'land': return f.kind === 'free' ? 1700 : f.kind === 'pass' || f.kind === 'home' ? 1300 : f.kind === 'passage' ? 2400 : 1600;
     case 'card': return 5200;
     case 'toll': case 'levy': return 2800;
     case 'buy': return 2400;
@@ -27,6 +27,8 @@ export function fxBase(f) {
     case 'stuck': case 'free': case 'gate': return 1600;
     case 'cash': return f.why === 'stipend' ? 2200 : f.why === 'exchange' ? 1600 : f.why === 'omen' ? 2200 : 0;
     case 'goal': return 3000;
+    case 'goalsopen': return 3000;
+    case 'cardfx': return 2600;
     case 'debt': return 2000;
     case 'trade': return 3400;
     case 'notrade': return f.why === 'withdrawn' ? 0 : 2000;

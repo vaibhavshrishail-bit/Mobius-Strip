@@ -1,7 +1,7 @@
 // The last orbit. The host draws the same 25-second story on any replay.
 // No requests for a render, no player names sent off the host, no writes to game state.
-import { STOPS, HALF_N, REALM_STOPS, REALMS } from './data.js?v=562b60e1';
-import { icon } from './icons.js?v=562b60e1';
+import { STOPS, HALF_N, REALM_STOPS, REALMS } from './data.js?v=2ce88a87';
+import { icon } from './icons.js?v=2ce88a87';
 
 export const seconds = 25;
 const {PI, sin, cos, abs, min, max, floor} = Math, TAU = 2*PI;
@@ -31,9 +31,9 @@ export function score(s) {
   });
   const comeback=deficit>0 && first.worth>max(...s.standings.slice(1).map(r=>r.worth)) &&
     !first.out && hist[hist.length-1].w[idx]===max(...hist[hist.length-1].w);
-  const beat=comeback?{p:idx,i:low,title:'The comeback',detail:win.name+' trailed by '+fmt(deficit)+' lumens in round '+hist[low].r}
-    :gain?{p:riser,i:jump,title:'Biggest gain',detail:people[riser].name+' gained '+fmt(gain)+' lumens in round '+hist[jump].r}
-    :{p:idx,i:max(0,hist.length-1),title:'Final worth',detail:win.name+' finished with '+fmt(first.worth)+' lumens'};
+  const beat=comeback?{p:idx,i:low,title:'The comeback',detail:win.name+' trailed by '+fmt(deficit)+' coins in round '+hist[low].r}
+    :gain?{p:riser,i:jump,title:'Biggest gain',detail:people[riser].name+' gained '+fmt(gain)+' coins in round '+hist[jump].r}
+    :{p:idx,i:max(0,hist.length-1),title:'Final worth',detail:win.name+' finished with '+fmt(first.worth)+' coins'};
   const tiles=STOPS.map((stop,i)=>{
     const deed=s.owned?.[i], p=deed && people.find(q=>q.id===deed.o);
     return {i,name:stop.name,price:stop.price||0,realm:stop.realm,p,level:deed?.lv||0,mortgaged:!!deed?.m};
@@ -309,7 +309,7 @@ export function painter(c, m, makeCanvas) {
       left(best.level?'MOST DEVELOPED':'HIGHEST LIST PRICE',738,38,gold);
       left(best.name,822,75,cream,true);
       left(best.realm?REALMS[best.realm].name:'The Strip',898,44,accent);
-    } else {left('Final worth',738,48,gold);left(fmt(m.worth)+' lumens',822,72,cream,true);}
+    } else {left('Final worth',738,48,gold);left(fmt(m.worth)+' coins',822,72,cream,true);}
   }
   function fireworks(t,x,y,key,col){
     const u=(t+key*.73)%2.55, spread=270*(1-Math.exp(-2*u));
@@ -356,7 +356,7 @@ export function painter(c, m, makeCanvas) {
     c.restore();
     label(w.name,960,854,133,cream,1690,true);
     const extra=m.margin>0?'   •   Won by '+fmt(m.margin):m.margin===0?'   •   Tied on worth':'   •   Last house standing';
-    label(fmt(m.worth)+' lumens'+extra,960,976,58,gold,1660);
+    label(fmt(m.worth)+' coins'+extra,960,976,58,gold,1660);
   }
   return time=>{
     const t=min(seconds,max(0,time)),n=min(4,floor(t/5)),u=t-5*n;
@@ -400,7 +400,7 @@ export function mount(root,state,autoplay) {
   const canvas=makeCanvas(1280,720);
   screen.appendChild(canvas);
   canvas.setAttribute('role','img');
-  canvas.setAttribute('aria-label',model.win.name+' wins with '+fmt(model.worth)+' lumens. '+
+  canvas.setAttribute('aria-label',model.win.name+' wins with '+fmt(model.worth)+' coins. '+
     model.leaders.map(p=>p.name).join(' and ')+' traveled furthest, '+count(model.distance,'stop')+'. '+model.beat.detail+'.');
   const ctx=canvas.getContext('2d',{alpha:false});
   const draw=painter(ctx,model,makeCanvas);
