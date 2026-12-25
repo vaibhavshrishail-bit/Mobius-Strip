@@ -1,4 +1,4 @@
-import { LobbyFilm } from './lobby-film.js?v=tour2';
+import { LobbyFilm } from './lobby-film.js?v=tour3';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
@@ -544,6 +544,7 @@ export class TV {
         </div>
         <button class="tour-start" data-act="start" ${missing > 0 ? 'disabled' : ''}>Start game</button>
         <p>${missing > 0 ? `Seat ${missing} more ${missing === 1 ? 'house' : 'houses'} to start` : esc(L[s.length].label) + ' · ' + (seated ? 'As seated' : 'Shuffled order')}</p>`);
+      this.renderWarm();
       return;
     }
     const html = `
@@ -599,7 +600,7 @@ export class TV {
   // The practice dice in the lobby: each seated house can shake and throw a pair beside its own name.
   renderWarm() {
     const s = this.state, warm = s.warm || {}; if (!s.warm || !this.warmSeen) this.warmSeen = {}; // a new lobby starts its count of throws again
-    for (const el of this.$lobby.querySelectorAll('.wdice')) {
+    for (const el of (this.film && !this.filmSettings ? this.film.root : this.$lobby).querySelectorAll('.wdice')) {
       const id = el.dataset.id, m = warm[id], seen = this.warmSeen[id] || 0, n = diceFor(s.length);
       const key = m ? (m.on ? 'on' : 'n' + m.n) : '';
       if (el.dataset.key === key) continue; el.dataset.key = key;

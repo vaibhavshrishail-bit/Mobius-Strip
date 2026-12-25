@@ -1,5 +1,6 @@
 // Only the host constructs a player. The QR and actions are kept outside the film.
 import { REALMS, REALM_STOPS, STOPS, GAME_NAME, TAGLINE } from './data.js?v=191f51a2';
+import { streamFilm } from './film-stream.js?v=tour3';
 import { esc } from './icons.js?v=191f51a2';
 
 const chapters = Object.entries(REALM_STOPS).map(([key, ids]) => ({
@@ -12,7 +13,7 @@ export class LobbyFilm {
     const root = this.root = document.createElement('section');
     root.className = 'tour';
     root.innerHTML = `
-      <video muted loop playsinline preload="none" aria-hidden="true" poster="${media}still.jpg?v=tour2"></video>
+      <video muted loop playsinline preload="none" aria-hidden="true" poster="${media}still.jpg?v=tour3"></video>
       <div class="tour-brand"><h1>${esc(GAME_NAME)}</h1><p>${esc(TAGLINE)}</p></div>
       <div class="tour-caption">
         <div class="tour-route">${chapters.map(() => '<i></i>').join('')}<span></span></div>
@@ -26,7 +27,7 @@ export class LobbyFilm {
     this.button = root.querySelector('.tour-toggle');
     this.button.onclick = () => {
       if (!v.paused) v.pause();
-      else if (!v.src || v.error) this.load(false);
+      else if (!this.stopStream || v.error) this.load(false);
       else this.play();
     };
     v.onplaying = () => { this.button.textContent = 'Pause film'; this.sample = null; };
@@ -43,9 +44,11 @@ export class LobbyFilm {
         this.sample = q;
       }
     };
-    v.onerror = () => {
+    this.failed = v.onerror = () => {
       if (!this.light) this.load(true);
       else {
+        if (this.stopStream) this.stopStream();
+        this.stopStream = null;
         this.button.textContent = 'Retry film';
         v.style.visibility = 'hidden';
         this.caption(0);
@@ -89,8 +92,9 @@ export class LobbyFilm {
     this.sample = null;
     v.style.visibility = '';
     v.onloadedmetadata = () => { if (at > 0 && at < v.duration) v.currentTime = at; };
-    v.src = media + (light ? 'journey30.mp4?v=tour2' : 'journey.mp4?v=tour2');
-    this.play();
+    if (this.stopStream) this.stopStream();
+    this.stopStream = streamFilm(v, light, this.failed);
+    if (v.src) this.play();
   }
 
   play() {
@@ -106,6 +110,7 @@ export class LobbyFilm {
   destroy() {
     const v = this.video;
     v.onplaying = v.onpause = v.onloadedmetadata = v.ontimeupdate = v.onerror = null;
+    if (this.stopStream) this.stopStream();
     v.pause(); v.removeAttribute('src'); v.load();
     this.root.remove();
   }

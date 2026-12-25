@@ -16,6 +16,7 @@ class NodeStub {
   currentTime = 0;
   duration = 40;
   readyState = 4;
+  canPlayType() { return 'probably'; }
   appendChild(child) { this.last = child; }
   remove() { this.removed = true; }
   removeAttribute(attr) { delete this[attr]; }
@@ -41,7 +42,7 @@ tv.render();
 const film=tv.film, v=film.video;
 assert.match(film.join,/viewBox/);
 assert.match(film.roster,/data-act="start" disabled/);
-assert.match(v.src,/journey\.mp4\?v=tour2$/);
+assert.match(v.src,/60\/index\.m3u8$/);
 for (const [idx,id] of Object.keys(REALM_STOPS).entries()) {
   v.currentTime = (idx<4 ? 5.5 : 23.5) + 3*(idx%4); v.ontimeupdate();
   const cap=film.root.querySelector('.tour-caption');
@@ -65,13 +66,17 @@ for (let i=1;i<3;i++) click({act:'addRival'});
 tv.render();
 assert.equal(tv.state.players.length,3);
 assert.doesNotMatch(film.roster,/data-act="start" disabled/);
+click({act:'addRival'}); tv.render();
+assert.equal(tv.state.players.length,4);
+assert.equal(film.roster.match(/class="seat"/g).length,4);
+assert.doesNotMatch(film.roster,/data-act="start" disabled/);
 click({tool:'film'}); assert.equal(film.root.hidden,true); assert.match(tv.$lobby.innerHTML,/Back to film/);
 click({tool:'film'}); assert.equal(film.root.hidden,false);
 assert.equal(tv.film.video,v); assert.equal(v.currentTime,12);
 let frames=0;
 v.getVideoPlaybackQuality=()=>({totalVideoFrames:frames,droppedVideoFrames:frames/10});
 v.ontimeupdate(); frames=160; v.ontimeupdate();
-assert.match(v.src,/journey30/); v.onloadedmetadata(); assert.equal(v.currentTime,12);
+assert.match(v.src,/30\/index\.m3u8$/); v.onloadedmetadata(); assert.equal(v.currentTime,12);
 connected = false; tv.render(); assert.doesNotMatch(film.join,/viewBox/);
 v.onerror(); assert.equal(v.style.visibility,'hidden');
 click({act:'start'}); assert.equal(tv.state.phase,'playing');

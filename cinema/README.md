@@ -1,28 +1,26 @@
 # Möbius opening film
 
-This is the host lobby review build. The normal game and the end screen have no new dependencies. Only the host lobby asks for the film. Joining phones keep using the original controller.
+The repository includes the playable streams and the renderer. A normal release can serve the site as checked in. No media generation service or secret is needed. Only the host lobby requests the movie.
 
-## Build once
+## Playback
 
-The review branch stores the renderer and a still frame. The two MP4s are build outputs. Run from the repository root on a Linux computer or build runner with Bash, g++ with OpenMP and C++17, FFmpeg with libx264, ffprobe, Node 22+ and Python 3.
+The silent 40-second loop has four demonstration pieces. The QR code, roster, controls and captions are separate HTML elements. The roster comes from the actual room. Joining a table, changing settings and rolling practice dice leave the video element in place.
+
+The static files under `cinema/media/v3` include 1080p60 and 1080p30 H.264 playlists with two-second fragments. Apple devices with native HLS use the playlist directly. Other browsers use MediaSource or assemble the fragments as an MP4. Data Saver selects the lighter stream. Sustained dropped frames trigger a switch to 30 fps. The still frame covers loading, blocked autoplay, reduced motion and playback failures.
+
+## Rebuild only when the artwork or camera changes
+
+Run the following from the repository root on Linux with Bash, C++17 g++ with OpenMP, FFmpeg with libx264, ffprobe and Node 22 or newer.
 
 ```sh
-node cinema/test.mjs
 bash cinema/render.sh
-python3 -m http.server 8000 --bind 127.0.0.1
+node cinema/test.mjs
+node cinema/check-stream.mjs
 ```
 
-Open http://127.0.0.1:8000/ and choose **Host on this screen**. The loop plays during seating. Use **Settings** for all the original setup controls. Use **Back to film** to return. Loopback is for a single-device check. To test actual phones later, serve the built site at an HTTPS address they can reach and verify the table code matches the host.
+The renderer validates the geometry, produces two full MP4s, extracts a poster and calls `pack.sh` to create the streams. Set `THREADS=2` for a small machine. Commit the versioned stream directory and poster with the source changes. Keep the full intermediate MP4s out of Git. Use a fresh media directory name and update the paths in the player, tests and pack script when replacing the film to avoid mixing cached fragments.
 
-The render takes several minutes. Set THREADS=2 for a smaller machine. The script checks both encodes before installing them. It creates these files under cinema/media/.
-
-| File | Use |
-| --- | --- |
-| journey.mp4 | Silent 40-second 1080p60 H.264 loop |
-| journey30.mp4 | Silent 40-second 1080p30 fallback |
-| still.jpg | Reduced motion, loading and playback failures |
-
-For a future approved static release, run the first two commands in the build job and include the three media files in its site artifact alongside index.html, js, css, fonts and the existing site assets. Cache the encodes by a hash of cinema/src and cinema/render.sh. Rebuild when the art or camera changes. Publishing the raw review branch without building would show the still frame. No deployment runs from this branch. No film generation happens at game time. There is no external rendering account, key or model call.
+For local viewing run `python3 -m http.server 8000 --bind 127.0.0.1` from the root and select **Host on this screen** at http://127.0.0.1:8000/. Use a reachable HTTPS deployment for joining phones.
 
 ## The two laps
 

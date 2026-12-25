@@ -1,6 +1,6 @@
 // Camera and lighting for one 40-second, two-lap long take.
 void universe(){
- V base=mix({14,19,48},{6,12,37},night),glimmer=mix({85,56,83},{30,51,116},night);
+ V base=mix({12,18,43},{4,9,29},night),glimmer=mix({111,64,77},{22,45,92},night);
  float yaw=t*tau/40;
  for(int y=0;y<h;y++){
    float u=y/float(h);
@@ -11,12 +11,14 @@ void universe(){
     float ribbon=u-.49f+.29f*sinf(4*q+.52f*sinf(yaw))+.043f*sinf(q*12+2*yaw);
     float a=.018f/(.018f+ribbon*ribbon);
     V band=mix({30,22,52},{15,59,82},q);
-    fill_n(col.data()+y*w+x,min(8,w-x),pack(c*.8f+band*(a*.71f)));
+    float vapor=.45f+.18f*sinf(q*13+u*6+yaw)+.12f*sinf(q*34-u*26+yaw)+.11f*cosf(q*23+u*57-yaw*2)+.06f*cosf(144*q+59*u+yaw);
+    V mist=mix(V{115,51,106},V{13,108,155},.5f+.5f*cosf(6*q+yaw));
+    fill_n(col.data()+y*w+x,min(8,w-x),pack(c*.72f+band*(a*.40f)+mist*(a*vapor*.8f)));
    }
  }
  // A fixed star sphere provides an inertial reference while the track banks.
  seed=280723;
- for(int i=0;i<17700;i++){
+ for(int i=0;i<23200;i++){
    V v={rr(-1,1),rr(-1,1),rr(-1,1)};
    float pulse=.72f+.27f*sinf(yaw*(1+i%4)+i);
    float size=rr(.33,1.36);
@@ -30,7 +32,7 @@ void universe(){
      float d=sq(j+.5f-a.y)+sq(l+.5f-a.x);
      col[j*w+l]=pack(rgb(col[j*w+l])+tint*(sat(k+.46f-sqrtf(d))*pulse));
     }
-   if(i%27==0)lights.push_back({a.x/SS,a.y/SS,W*.011f,tint*.24f,999});
+   if(i%21==0)lights.push_back({a.x/SS,a.y/SS,W*.011f,tint*.24f,999});
  }
 }
 void orrery(){
@@ -126,8 +128,10 @@ void finish(){
     }
    }
    float vx=x*(2.f/W)-1,vy=y*(2.f/H)-1;
-   c=c*((1.f-.056f*oc)*(1.116f-.178f*vx*vx-.226f*vy*vy));
-   c=V{c.x*1.038f-3,c.y*1.04f-4,c.z*.995f+1};
+   c=c*((1.f-.056f*oc)*(1.072f-.168f*vx*vx-.212f*vy*vy));
+   c=V{c.x*1.038f-2,c.y*1.04f-3,c.z*1.022f+1};
+   auto rolloff=[](float v){float h=max(0.f,v-214);return min(v,214.f)+h/(1+h*.022f);};
+   c={rolloff(c.x),rolloff(c.y),rolloff(c.z)};
    int off=3*(y*W+x);
    out[off]=clamp(c.x,0.f,255.f);out[off+1]=clamp(c.y,0.f,255.f);out[off+2]=clamp(c.z,0.f,255.f);
   }
@@ -142,7 +146,7 @@ void finish(){
    float dy=sq(y+.5f-g.y);
    for(int x=max(0,int(g.x-g.r));x<=min(W-1,int(g.x+g.r));x++){
     float d=(dy+sq(x+.5f-g.x))*k;
-    float a=sq(max(0.f,1-d))/(1+15*d);
+    float a=sq(max(0.f,1-d))/(1+14*d);
     auto p=&out[3*(y*W+x)];
     p[0]=min(255.f,p[0]+a*g.c.x);p[1]=min(255.f,p[1]+a*g.c.y);p[2]=min(255.f,p[2]+a*g.c.z);
    }

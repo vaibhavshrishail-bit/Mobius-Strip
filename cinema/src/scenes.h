@@ -29,6 +29,8 @@ void home(float x,float z,float w,float h,Col wall,Col roof,bool snow=false){
    box(X,m-.1,p,.24*w,.37,.055,ink);
    box(X,m-.04,p+.035,.175*w,.263,.025,light);
    box(X,m-.04,p+.06,.022,.27,.018,ink);
+   box(X,m+.08,p+.06,.18*w,.024,.024,bronze);
+   box(X,m-.105,p+.06,.27*w,.052,.11,gold);
   }
  }
  box(x,h*.86,p+.025,w*1.05,.06,.09,roof);
@@ -38,6 +40,7 @@ void home(float x,float z,float w,float h,Col wall,Col roof,bool snow=false){
 void tower(float x,float z,float h,float r,Col wall,Col roof,bool hat=true){
  cyl(x,0,z,r*1.13,h*.17,wall,10,.93);
  cyl(x,h*.17,z,r,h*.83,wall,10);
+ for(int j=0;j<3;j++)cyl(x,h-.38-j*.063,z,r*(1.10-.042*j),.045,j==0?gold:shade(wall,1.28),10);
  cyl(x,h-.34,z,r*1.16,.15,shade(wall,1.32),10);
  cyl(x,h-.19,z,r*1.12,.20,wall,10);
  for(float y=h-.98f;y>.28f;y-=.91f){
@@ -49,6 +52,7 @@ void tower(float x,float z,float h,float r,Col wall,Col roof,bool hat=true){
  if(hat){
   cyl(x,h,z,r*1.28,r*2.6,roof,10,0);
   cyl(x,h,z,r*1.3,.068,gold,10);
+  for(int j=1;j<=5;j++)cyl(x,h+r*.38*j,z,r*1.32*(1-.38*j/2.6),r*.057,shade(roof,1.68),10,.95);
   cyl(x,h+r*2.52,z,.034,.32,gold,6,0);
   ball(x,h+r*2.6,z,.075,.075,.075,light,6,4);
  }else for(int j=0;j<10;j++){
@@ -137,7 +141,7 @@ void north(){
  snow();
 }
 void snow(){
- for(int k=0;k<100;k++){
+ for(int k=0;k<175;k++){
   float x=rr(-6.34,6.34),z=rr(-3,3),y=fmodf(rr(0,5)+50-t,5.f);
   float d=rr(.011,.032)*ramp(0,.6,y)*ramp(5,4.4,y);
   if(d>.003)ball(x+.24f*cosf(t*PI+k),y,z,d,d,d,0xf6fdff|lit,4,2);
