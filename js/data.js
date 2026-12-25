@@ -321,57 +321,62 @@ export const LEVEL_NAMES = ['No buildings', '1 lodge', '2 lodges', '3 lodges', '
 // ---------- public goals ----------
 // Twenty-four goals in three groups of eight. Every game draws one from each group and announces all three at the
 // start. The first house to reach a goal takes its prize from the bank, and each goal is won once.
+//
+// None of them pays for the usual way to win a game like this: buying everything, finishing a realm, building on it
+// and collecting. They pay for the other ways to play: twins, a spread of single stops, Waygates, auctions, trades,
+// and letting a stop go. A house that is behind can chase every one of them, and has to choose to.
 // `of` is what it takes: a number, or a function of the game length and the number of houses. `not` lists the
-// lengths a goal is left out of, because that kind of game would not reach it. `text` says what to do.
-const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${['', '', '', 'three', 'four', 'five'][n] || n} times`);
+// lengths a goal is left out of. `text` says what to do.
 const word = (n) => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'][n] || String(n);
+const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${word(n)} times`);
 export const GOAL_GROUPS = { estate: 'Estate', road: 'Road', purse: 'Purse' };
 export const GOALS = {
-  // Estate: what a house holds.
-  twin:    { group: 'estate', name: 'Twin Keys',        prize: 150, of: 1, text: () => 'Hold a stop and its twin, the stop straight above or beneath it.' },
-  realm:   { group: 'estate', name: 'Whole Realm',      prize: 200, of: 0, text: () => 'Hold every stop of one realm.' },
-  gates:   { group: 'estate', name: 'Gatekeeper',       prize: 150, of: 2, text: () => 'Hold two Waygates.' },
-  works:   { group: 'estate', name: 'Gate and Works',   prize: 150, of: 2, text: () => 'Hold a Waygate and one of the Works.' },
-  land:    { group: 'estate', name: 'Land Baron',       prize: 150, of: (len, n) => (n <= 4 ? 6 : n <= 6 ? 5 : 4), text: (n) => `Hold ${word(n)} stops of any kind.` },
-  reach:   { group: 'estate', name: 'Far Reach',        prize: 150, of: 4, text: () => 'Hold stops in four different realms.' },
-  lodges:  { group: 'estate', name: 'Three Lodges',     prize: 200, of: 3, not: ['sprint'], text: () => 'Raise three buildings.' },
-  citadel: { group: 'estate', name: 'First Citadel',    prize: 250, of: 5, not: ['sprint'], text: () => 'Raise a Citadel.' },
-  // Road: where a house travels.
-  home:    { group: 'road', name: 'Homecoming',         prize: 150, of: (len) => (len === 'sprint' ? 2 : 3), text: (n) => `Come home to ${STOPS[0].name} ${times(n)}.` },
-  tour:    { group: 'road', name: 'Grand Tour',         prize: 200, of: (len) => (len === 'sprint' ? 2 : 3), text: (n) => `Stop at ${word(n)} different Waygates.` },
-  walker:  { group: 'road', name: 'Realm Walker',       prize: 150, of: (len) => (len === 'sprint' ? 4 : 6), text: (n) => `Set foot in ${word(n)} different realms.` },
-  dice:    { group: 'road', name: 'Hot Dice',           prize: 100, of: 3, not: ['sprint'], text: () => 'Roll doubles three times.' },
-  cards:   { group: 'road', name: 'Card Reader',        prize: 100, of: (len) => (len === 'sprint' ? 2 : 3), text: (n) => `Turn over ${word(n)} cards.` },
-  mist:    { group: 'road', name: 'Through the Mist',   prize: 150, of: 1, not: ['sprint'], text: () => 'Walk out of the Mist on a roll of the dice.' },
-  tithes:  { group: 'road', name: 'Paid in Full',       prize: 150, of: 2, not: ['sprint'], text: () => 'Pay both tithes.' },
-  steps:   { group: 'road', name: 'Long Road',          prize: 150, of: (len, n) => Math.max(40, Math.round((roundsFor(len, n) || 28) * 3.5 * diceFor(len) * 0.5 / 10) * 10), text: (n) => `Walk ${n} stops.` },
-  // Purse: money and dealings.
-  gavel:   { group: 'purse', name: 'The Gavel',         prize: 150, of: 2, text: () => 'Win two auctions.' },
-  deals:   { group: 'purse', name: 'Handshake',         prize: 150, of: 2, text: () => 'Make two trades that move a stop.' },
-  coffers: { group: 'purse', name: 'Full Coffers',      prize: 150, of: (len) => (len === 'sprint' ? 200 : 300), text: (n) => `Collect ${n} Lumens in tolls.` },
-  weary:   { group: 'purse', name: 'Toll Weary',        prize: 150, of: (len) => (len === 'sprint' ? 200 : 300), text: (n) => `Pay ${n} Lumens in tolls.` },
-  purse:   { group: 'purse', name: 'Full Purse',        prize: 100, of: () => RULES.startCash + 500, text: (n) => `Hold ${n.toLocaleString('en-US')} Lumens in hand.` },
-  rise:    { group: 'purse', name: 'Rise Again',        prize: 150, of: 1, not: ['sprint', 'saga'], text: () => 'Be ruined and start again.' },
-  rush:    { group: 'purse', name: 'Land Rush',         prize: 100, of: (len, n) => (n <= 4 ? 5 : n <= 6 ? 4 : 3), text: (n) => `Claim ${word(n)} stops at their list price.` },
-  small:   { group: 'purse', name: 'Small but Mighty',  prize: 150, of: (len) => (len === 'sprint' ? 1 : 2), text: (n) => `Come home ${times(n)} as the smallest house.` },
+  // Estate: the shape of what a house holds, not the size of it.
+  twin:     { group: 'estate', name: 'Twin Keys',      prize: 300, of: 1, text: () => 'Hold a stop and its twin, the stop straight above or beneath it.' },
+  twins2:   { group: 'estate', name: 'Two Pairs',      prize: 450, of: 2, not: ['sprint'], text: () => 'Hold two pairs of twins.' },
+  works:    { group: 'estate', name: 'Both Works',     prize: 500, of: 2, not: ['sprint'], text: () => 'Hold both Works.' },
+  reach:    { group: 'estate', name: 'Far Reach',      prize: 400, of: (len, n) => (n >= 7 ? 4 : 5) - (len === 'sprint' ? 1 : 0), text: (n) => `Hold a stop in ${word(n)} different realms.` },
+  seeds:    { group: 'estate', name: 'Light Touch',    prize: 400, of: (len, n) => (len === 'sprint' || n >= 7 ? 4 : 5), text: (n) => `Hold a stop in ${word(n)} realms, and no two in the same realm.` },
+  keystone: { group: 'estate', name: 'Keystone',       prize: 350, of: 1, not: ['sprint'], text: () => 'Hold the third stop of a realm while another house holds the other two.' },
+  mixed:    { group: 'estate', name: 'One of Each',    prize: 350, of: 3, text: () => 'Hold a realm stop, a Waygate and one of the Works.' },
+  hammer:   { group: 'estate', name: 'Auction House',  prize: 400, of: (len) => (len === 'sprint' ? 2 : 3), text: (n) => `Hold ${word(n)} stops you won at auction.` },
+  // Road: the choices a house makes on its way round.
+  walk:     { group: 'road', name: 'Walk On By',       prize: 350, of: (len) => (len === 'sprint' ? 2 : 3), text: (n) => `Let ${word(n)} stops you could afford go to auction.` },
+  runner:   { group: 'road', name: 'Gate Runner',      prize: 400, of: 1, not: ['sprint'], text: () => 'Step through a Waygate.' },
+  bridge:   { group: 'road', name: 'Both Sides',       prize: 350, of: 2, text: () => 'Hold a Waygate in the Above and one in the Below.' },
+  gates:    { group: 'road', name: 'Gatekeeper',       prize: 500, of: 3, not: ['sprint'], text: () => 'Hold three Waygates.' },
+  tolls:    { group: 'road', name: 'Toll Road',        prize: 350, of: (len) => (len === 'sprint' ? 2 : 3), text: (n) => `Collect a toll at a Waygate ${times(n)}.` },
+  shield:   { group: 'road', name: 'Twin Shield',      prize: 350, of: (len) => (len === 'sprint' ? 1 : 2), text: (n) => `Land ${times(n)} on the twin of a stop you hold, and pay less for it.` },
+  mist:     { group: 'road', name: 'Through the Mist', prize: 300, of: 1, not: ['sprint'], text: () => 'Walk out of the Mist on a roll of the dice.' },
+  sale:     { group: 'road', name: 'Roadside Sale',    prize: 350, of: 1, text: () => 'Win a Waygate or one of the Works at auction.' },
+  // Purse: dealing, bidding and holding back.
+  gavel:    { group: 'purse', name: 'The Gavel',       prize: 300, of: 2, text: () => 'Win two auctions.' },
+  market:   { group: 'purse', name: 'Night Owl',       prize: 350, of: (len) => (len === 'sprint' ? 1 : 2), text: (n) => `Win ${n === 1 ? 'an auction' : `${word(n)} auctions`} at ${STOPS[EXCHANGE_POS].name}.` },
+  spoiler:  { group: 'purse', name: 'Spoiler',         prize: 350, of: 1, text: () => 'Win at auction the stop another house needed to complete a realm.' },
+  lean:     { group: 'purse', name: 'Underdog’s Bid',  prize: 350, of: (len) => (len === 'sprint' ? 1 : 2), text: (n) => `Win ${n === 1 ? 'an auction' : `${word(n)} auctions`} while yours is one of the smaller houses.` },
+  march:    { group: 'purse', name: 'Under Their Nose', prize: 400, of: (len) => (len === 'sprint' ? 1 : 2), text: (n) => `Win ${n === 1 ? 'an auction' : `${word(n)} auctions`} the richest house bid in.` },
+  deals:    { group: 'purse', name: 'Handshake',       prize: 350, of: 2, text: () => 'Make two trades in which you hand over a stop.' },
+  broker:   { group: 'purse', name: 'Go-Between',      prize: 400, of: 2, not: ['sprint'], text: () => 'Hand over a stop, in trades, to two different houses.' },
+  flip:     { group: 'purse', name: 'Quick Hands',     prize: 450, of: 1, not: ['sprint'], text: () => 'Trade away a stop you won at auction.' },
 };
 // What a goal asks for at this table, fixed when the game starts.
 export const goalNeed = (id, length, houses) => { const g = GOALS[id]; return typeof g.of === 'function' ? g.of(length, houses) : g.of; };
 export const goalText = (g) => GOALS[g.id].text(g.of);
 
 // ---------- the omen ----------
-// One rule that is different tonight, drawn from eight when the game starts and announced with the goals.
+// One rule that is different tonight, drawn from eight when the game starts and announced with the goals. Each one
+// opens something a house can choose to use, rather than paying anyone for where the dice put them.
 // OMEN_WORD is what the table calls it; change it here and every screen follows.
 export const OMEN_WORD = 'omen';
 export const OMENS = {
-  doubles: { name: 'Lucky Doubles',  amt: 50,  not: ['sprint'], text: 'Every roll of doubles pays 50 from the bank.' },
-  dawn:    { name: 'Bright Dawn',    amt: 100, text: `Coming home to ${STOPS[0].name} pays an extra 100.` },
-  mist:    { name: 'Thin Mist',      text: 'A guide out of the Mist costs nothing.' },
-  lantern: { name: 'Lantern Night',  text: 'Every house starts with a Lantern.' },
-  build:   { name: 'Builders’ Moon', not: ['sprint'], text: 'The first building each house raises is paid back by the bank.' },
-  realm:   { name: 'Realm Bounty',   amt: 100, text: 'The first house to complete each realm collects 100 from the bank.' },
-  fog:     { name: 'Blind Fog',      text: 'A house lost in the Mist collects no tolls.' },
-  pot:     { name: 'The Tithe Pot',  text: `Tithes go into a pot. Ring the bell at ${STOPS[EXCHANGE_POS].name} to take it.` },
+  twins:   { name: 'Twin Tide',     text: 'A house pays no toll on the twin of a stop it holds.' },
+  gates:   { name: 'Open Gates',    text: 'Land on any Waygate and you may step through to any other.' },
+  fee:     { name: 'Finder’s Fee',  share: 0.2, text: 'Let a stop go to auction and you take a fifth of what it sells for.' },
+  second:  { name: 'Second Prize',  share: 0.5, text: 'The second house to reach a goal takes half its prize.' },
+  pot:     { name: 'The Tithe Pot', text: 'Tithes fill a pot. The next house to reach a goal takes it.' },
+  terms:   { name: 'Easy Terms',    text: 'A mortgaged stop still collects half its toll, and lifting the mortgage costs no interest.' },
+  fog:     { name: 'Blind Fog',     text: 'A house lost in the Mist collects no tolls.' },
+  onebid:  { name: 'One Bid',       text: 'In every auction, each house may bid only once.' },
 };
 
 // Awards for the ending. Each goes to the house that clearly leads it, and the ones shown are chosen so that
@@ -483,9 +488,10 @@ export const RULEBOOK = [
     `Nobody is knocked out. A ruined house starts again with a Second Wind of ${RULES.grant} and plays on. In a Saga, the first ruin ends the game.`,
   ] },
   { title: 'Goals and the omen', lines: [
-    'Every game has three public goals, announced at the start and listed on every phone. The first house to reach one takes its prize from the bank. Each goal is won once.',
-    'If two houses reach a goal at the same moment, the house whose move did it takes the prize.',
-    `Every game also has one ${OMEN_WORD}: a single rule that is different tonight. It is drawn from eight and applies to every house.`,
+    'Every game has three public goals, announced at the start and listed on every phone. The first house to reach one takes its prize from the bank.',
+    'They pay for the other ways to play, not for buying everything or building: twins, single stops in many realms, Waygates, auctions, trades, and letting a stop go.',
+    'A house can win one goal a game. If two houses reach a goal at the same moment, the house whose move did it takes the prize.',
+    `Every game also has one ${OMEN_WORD}: a single rule that is different tonight, drawn from eight, for every house.`,
   ] },
   { title: 'The turn timer', lines: [
     'With the timer on, a player who runs out of time has the move made by their steward: it rolls, decides on the stop on offer, or ends the turn. It never trades or builds.',

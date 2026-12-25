@@ -2,10 +2,10 @@
 // phones show the ones that concern their own house. Each card is the poster of the stop involved, a
 // label, a title and one or two plain lines. Everything a card says comes from the event itself, so a
 // card played back a few seconds late still tells the truth about that moment.
-import { STOPS, RULES, CARDS, SIDES, REALMS, REALM_STOPS, GOALS, OMENS, OMEN_WORD, goalText, cardVoice, sideOf, twinOf, stopKind, bandStyle, MISTS_POS, diceFor } from './data.js?v=85a7b8ea';
-import { stopArt } from './art.js?v=85a7b8ea';
-import { howPic } from './howto.js?v=85a7b8ea';
-import { icon, esc, lumen } from './icons.js?v=85a7b8ea';
+import { STOPS, RULES, CARDS, SIDES, REALMS, REALM_STOPS, GOALS, OMENS, OMEN_WORD, goalText, cardVoice, sideOf, twinOf, stopKind, bandStyle, MISTS_POS, diceFor } from './data.js?v=562b60e1';
+import { stopArt } from './art.js?v=562b60e1';
+import { howPic } from './howto.js?v=562b60e1';
+import { icon, esc, lumen } from './icons.js?v=562b60e1';
 
 const DECK_STOP = { favor: { above: 3, below: 20 }, fate: { above: 13, below: 25 } };
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -30,6 +30,8 @@ export function eventCard(state, f, ctx = {}) {
     case 'land': {
       if (f.kind === 'free') return { tone: 'offer', label: 'Unclaimed', title: s.name, line: `${p.name} may claim it for ${num(s.price)}, or send it to auction.`, stop: s.id, who: p, amt: num(s.price), unit: true };
       if (f.kind === 'own') return { tone: 'info', label: 'Home ground', title: s.name, line: `${p.name} holds this stop. Nothing to pay.`, stop: s.id, who: p };
+      if (f.kind === 'twinfree') return { tone: 'good', label: OMENS.twins.name, title: s.name, line: `${p.name} holds its twin, ${STOPS[twinOf(s.id)].name}, and pays ${P(f.to).name} nothing.`, stop: s.id, who: p };
+      if (f.kind === 'opengate') return { tone: 'info', label: OMENS.gates.name, title: s.name, line: `${p.name} may stop here, or step through to any other Waygate.`, stop: s.id, who: p };
       if (f.kind === 'fog') return { tone: 'info', label: OMENS.fog.name, title: s.name, line: `${P(f.to).name} is lost in the Mist and collects nothing, so ${p.name} passes free.`, stop: s.id, who: p };
       if (f.kind === 'mortgaged') return { tone: 'info', label: 'Mortgaged', title: s.name, line: `${P(f.to).name} has mortgaged it, so ${p.name} passes free.`, stop: s.id, who: p };
       if (f.kind === 'pass') return { tone: 'info', label: 'Just passing', title: s.name, line: `${p.name} skirts the edge of the fog and walks on.`, stop: s.id, who: p };
@@ -56,24 +58,22 @@ export function eventCard(state, f, ctx = {}) {
     case 'build': return { tone: f.down ? 'info' : 'good', label: f.down ? 'Sold off' : f.lv >= 5 ? 'Citadel raised' : 'Lodge raised', title: s.name, line: `${p.name} ${f.down ? 'sells a building here' : 'builds here'}. The toll is now ${num(s.rent[f.lv])}.`, stop: s.id, who: p, pips: f.lv };
     case 'mists': return { tone: 'bad', label: 'Lost in the Mist', title: STOPS[MISTS_POS].name, line: f.why === 'fogwall' ? `${p.name} walked through ${STOPS.find(x => x.type === 'fogwall').name} and surfaces straight above it.` : f.why === 'doubles' ? `A third double in a row. The fog closes in on ${p.name}.` : `${p.name} is lost in the fog.`, detail: `Roll ${three ? 'any pair' : 'doubles'}, pay a guide ${RULES.bail}, or use a Lantern.`, stop: MISTS_POS, who: p };
     case 'stuck': return { tone: 'info', label: 'Still lost', title: STOPS[MISTS_POS].name, line: `No ${three ? 'pair' : 'doubles'} for ${p.name}. That was try ${f.n} of 3.`, stop: MISTS_POS, who: p };
-    case 'free': return { tone: 'good', label: 'Out of the Mist', title: STOPS[MISTS_POS].name, line: f.how === 'doubles' ? `${p.name} rolls ${three ? 'a pair' : 'doubles'} and walks out.` : f.how === 'lantern' ? `${p.name} raises the Lantern and walks out.` : f.fee === 0 ? `${OMENS.mist.name}: a guide leads ${p.name} out for nothing.` : `${p.name} pays a guide ${f.fee || RULES.bail} and is led out.`, stop: MISTS_POS, who: p };
+    case 'free': return { tone: 'good', label: 'Out of the Mist', title: STOPS[MISTS_POS].name, line: f.how === 'doubles' ? `${p.name} rolls ${three ? 'a pair' : 'doubles'} and walks out.` : f.how === 'lantern' ? `${p.name} raises the Lantern and walks out.` : `${p.name} pays a guide ${RULES.bail} and is led out.`, stop: MISTS_POS, who: p };
     case 'gate': return { tone: 'info', label: 'Through the Waygate', title: STOPS[f.to].name, line: `${p.name} steps through from the ${STOPS[f.from].name}.`, stop: f.to, who: p };
     case 'cash': {
       if (f.why === 'omen') {
         // Tonight's omen paying out: the card names the omen and says why this house collects.
-        const o = OMENS[f.o] || { name: '' }, r = f.realm && REALMS[f.realm];
-        const line = f.o === 'doubles' ? `${p.name} rolls ${three ? 'a triple' : 'doubles'}, and the bank pays.` : f.o === 'build' ? `The bank pays ${p.name} back for its first building.`
-          : f.o === 'realm' ? `${p.name} is the first to complete ${r ? r.name : 'a realm'}.` : f.o === 'pot' ? `${p.name} rings the bell and takes every tithe paid since the last one.` : `${p.name} collects.`;
-        return { tone: 'good', label: `Tonight’s ${OMEN_WORD}`, title: o.name, line, stop: f.stop !== undefined ? f.stop : r ? REALM_STOPS[f.realm][0] : ctx.pos ? ctx.pos(f.p) : 0, who: p, amt: '+' + num(f.amt) };
+        const o = OMENS[f.o] || { name: '' };
+        const line = f.o === 'fee' ? `${p.name} let ${f.stop !== undefined ? STOPS[f.stop].name : 'the stop'} go to auction, and takes a fifth of what it sold for.` : `${p.name} collects.`;
+        return { tone: 'good', label: `Tonight’s ${OMEN_WORD}`, title: o.name, line, stop: f.stop !== undefined ? f.stop : ctx.pos ? ctx.pos(f.p) : 0, who: p, amt: '+' + num(f.amt) };
       }
       if (f.why !== 'stipend') return null;
-      const plain = f.amt - (f.extra || 0) - (f.dawn || 0);
-      return { tone: 'good', label: 'Home again', title: STOPS[0].name, line: `${p.name} comes back up through the Twist and collects the Firstlight Stipend.`, detail: f.extra || f.dawn ? `${num(plain)}${f.extra ? `, plus ${f.extra} for being ${f.small ? 'the smallest house' : 'one of the smaller houses'}` : ''}${f.dawn ? `, plus ${f.dawn} for ${OMENS.dawn.name}` : ''}.` : '', stop: 0, who: p, amt: '+' + num(f.amt) };
+      return { tone: 'good', label: 'Home again', title: STOPS[0].name, line: `${p.name} comes back up through the Twist and collects the Firstlight Stipend.`, detail: f.extra ? `${num(f.amt - f.extra)}, plus ${f.extra} for being ${f.small ? 'the smallest house' : 'one of the smaller houses'}.` : '', stop: 0, who: p, amt: '+' + num(f.amt) };
     }
     case 'goal': {
       // A public goal is reached. What it asked for is read from the game, which fixed it at the start.
       const d = GOALS[f.g], g = (state.goals || []).find(x => x.id === f.g); if (!d) return null;
-      return { tone: 'good', label: 'Goal reached', title: d.name, line: `${p.name} is first, and takes the prize.`, detail: g ? goalText(g) : '', pic: 'win', who: p, stamp: p, amt: '+' + num(f.amt) };
+      return { tone: 'good', label: f.second ? OMENS.second.name : 'Goal reached', title: d.name, line: f.second ? `${p.name} is second, and takes half the prize.` : `${p.name} is first, and takes the prize${f.pot ? `, with ${OMENS.pot.name}` : ''}.`, detail: (g ? goalText(g) : '') + (f.pot ? ` The pot held ${num(f.pot)}.` : ''), pic: 'win', who: p, stamp: p, amt: '+' + num(f.amt) };
     }
     case 'debt': return { tone: 'bad', label: 'In debt', title: `${p.name} owes ${num(f.amt)}`, line: 'Selling buildings and mortgaging stops to cover it.', stop: ctx.pos ? ctx.pos(f.p) : 0, who: p };
     case 'bankrupt': return { tone: 'bad', label: 'Ruined', title: p.name, line: f.saga ? 'The house cannot pay, and the Saga ends with it.' : `The bank takes back every stop. The house starts again with a Second Wind of ${RULES.grant}.`, stop: 18, who: p };

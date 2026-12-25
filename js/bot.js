@@ -1,6 +1,6 @@
 // Rival houses: a simple, readable AI that plays by the same intents as people.
-import { STOPS, RULES, REALMS, OWNABLE, GATES, WORKS, REALM_STOPS, twinOf } from './data.js?v=85a7b8ea';
-import { getP, hasDebt, totalDebt, liquidationValue, stopsOf, whyNotBuild, whyNotUnmortgage, unmortgageCost, buildCost, tradeProblem, bailCost } from './engine.js?v=85a7b8ea';
+import { STOPS, RULES, REALMS, OWNABLE, GATES, WORKS, REALM_STOPS, GOALS, twinOf } from './data.js?v=562b60e1';
+import { getP, hasDebt, totalDebt, liquidationValue, stopsOf, whyNotBuild, whyNotUnmortgage, unmortgageCost, buildCost, tradeProblem, goalAt, gateChoices, neededBy, tollFor, tollFree, hasGoal, underdogBonus } from './engine.js?v=562b60e1';
 
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; }
 
@@ -26,6 +26,42 @@ export function stopValue(state, pid, id, extra = []) {
   return v;
 }
 
+// ---------- tonight's goals ----------
+// The goals this house can still win, with what each would pay it: the full prize, or half under Second Prize once
+// another house has taken the first.
+// A house wins one goal a game, so one that has its prize stops chasing. A house in the smaller half of the table
+// has more to gain from a prize than from one more stop, and weighs it so.
+function openGoals(state, pid) {
+  if (!state.goals || hasGoal(state, pid)) return [];
+  const hunger = underdogBonus(state, pid) > 0 ? 1.4 : 1;
+  return state.goals.filter(g => !g.by || (state.omen === 'second' && !g.by2)).map(g => ({ g, prize: GOALS[g.id].prize * (g.by ? 0.5 : 1) * hunger }));
+}
+const chasing = (state, pid, id) => openGoals(state, pid).find(x => x.g.id === id);
+// How much closer holding a stop would bring this house to a goal, in Lumens. A stop that would undo progress,
+// such as a second stop in a realm under Light Touch, comes out below nothing.
+function goalPull(state, pid, id, via) {
+  const open = openGoals(state, pid); if (!open.length) return 0;
+  const had = state.owned[id], before = open.map(x => goalAt(state, pid, x.g)); let pull = 0;
+  state.owned[id] = { o: pid, lv: 0, m: false, via };
+  try {
+    open.forEach((x, i) => { const a = goalAt(state, pid, x.g), b = before[i]; if (a.n > b.n) pull += a.n >= a.of ? x.prize * 0.8 : x.prize * 0.3 * (a.n - b.n) / Math.max(1, a.of - b.n); else if (a.n < b.n) pull -= x.prize * 0.3; });
+  } finally { if (had) state.owned[id] = had; else delete state.owned[id]; }
+  return pull;
+}
+// What winning this lot would count for beyond holding the stop: the auction goals look at how it was won.
+function hammerPull(state, pid, a, next) {
+  const s = STOPS[a.stop], st = getP(state, pid).st || {}; let pull = 0;
+  for (const { g, prize } of openGoals(state, pid)) {
+    if (g.id === 'gavel') pull += prize * ((st.wins || 0) + 1 >= g.of ? 0.8 : 0.3);
+    else if (g.id === 'spoiler' && neededBy(state, a.stop, pid)) pull += prize * 0.8;
+    else if (g.id === 'sale' && s.type !== 'hold') pull += prize * 0.8;
+    else if (g.id === 'market' && a.from === 'exchange') pull += prize * ((st.market || 0) + 1 >= g.of ? 0.8 : 0.3);
+    else if (g.id === 'lean' && underdogBonus(state, pid) > 0) pull += prize * ((st.lean || 0) + 1 >= g.of ? 0.8 : 0.3);
+    else if (g.id === 'march') pull += prize * 0.25;
+  }
+  return pull;
+}
+
 function reserve(state, pid) {
   let worst = 0;
   for (const id of OWNABLE) { const o = state.owned[id]; if (o && o.o !== pid && !o.m && STOPS[id].type === 'hold') worst = Math.max(worst, o.lv > 0 ? STOPS[id].rent[o.lv] : STOPS[id].rent[0] * 2); }
@@ -36,7 +72,7 @@ function manage(state, p) {
   const keep = reserve(state, p.id);
   const mine = stopsOf(state, p.id);
   for (const id of mine) {
-    if (!whyNotUnmortgage(state, p.id, id) && p.cash - unmortgageCost(STOPS[id]) >= keep + 150) return { k: 'unmortgage', stop: id };
+    if (!whyNotUnmortgage(state, p.id, id) && p.cash - unmortgageCost(STOPS[id], state) >= keep + 150) return { k: 'unmortgage', stop: id };
   }
   let best = null;
   for (const id of mine) {
@@ -101,8 +137,15 @@ export function botIntent(state, pid) {
     const a = state.auction;
     if (a.passed.includes(pid) || a.high === pid) return null;
     const mood = 0.72 + 0.4 * hash(pid + ':' + a.stop + ':' + state.round);
-    const cap = Math.min(p.cash - reserve(state, pid) * 0.5, stopValue(state, pid, a.stop) * mood);
     const next = a.high ? a.bid + RULES.bidStep : RULES.minBid;
+    // A goal within reach is worth bidding for, on top of what the stop itself is worth.
+    const cap = Math.min(p.cash - reserve(state, pid) * 0.5, (stopValue(state, pid, a.stop) + goalPull(state, pid, a.stop, 'auction')) * mood + hammerPull(state, pid, a, next));
+    if (state.omen === 'onebid') {
+      // One bid each: no feeling the way up, so a rival names most of what the lot is worth to it and stands by that.
+      if ((a.bidders || []).includes(pid)) return { k: 'pass' };
+      const one = Math.floor(cap * (0.78 + 0.14 * hash(pid + ':one:' + a.stop)) / 5) * 5;
+      return one >= next ? { k: 'bid', amt: one } : { k: 'pass' };
+    }
     if (next > cap) return { k: 'pass' };
     // Open at two fifths of what the stop is worth to this house, then raise by a third of the room left,
     // so a contest between rivals is settled in a handful of bids instead of creeping up ten at a time.
@@ -115,20 +158,38 @@ export function botIntent(state, pid) {
     case 'card': return { k: 'flip' };
     case 'roll': {
       if (p.inMists) {
+        if (chasing(state, pid, 'mist')) return { k: 'roll' }; // walking out on the dice is tonight's goal
         if (p.lanterns > 0) return { k: 'lantern' };
         const open = OWNABLE.filter(id => !state.owned[id]).length;
-        if (open > 5 && p.cash >= bailCost(state) + 200) return { k: 'bail' };
+        if (open > 5 && p.cash >= RULES.bail + 200) return { k: 'bail' };
         return { k: 'roll' };
       }
       return (t.rolls === 0 && proposal(state, p)) || manage(state, p) || { k: 'roll' };
     }
     case 'buy': {
-      const s = STOPS[t.offer], v = stopValue(state, pid, s.id);
+      const s = STOPS[t.offer], pull = goalPull(state, pid, s.id, 'buy'), v = stopValue(state, pid, s.id) + pull;
+      if (pull < 0 && v < s.price * 0.85) return { k: 'decline' }; // it would undo a goal this house is part-way to
+      // A stop that is nothing special to this house can be worth more let go: for the goals that pay for passing,
+      // for the fee under Finder's Fee, or to keep a purse that is nearly full.
+      if (v < s.price * 1.25 && pull <= 0 && p.cash >= s.price) {
+        const roll = (why) => hash(pid + ':' + why + ':' + s.id + ':' + state.round);
+        if (chasing(state, pid, 'walk') && roll('walk') < 0.6) return { k: 'decline' };
+        // Under Finder's Fee a stop that is not worth its list price to this house is better let go for the fee.
+        if (state.omen === 'fee' && v < s.price) return { k: 'decline' };
+      }
       const keep = v >= s.price * 1.25 ? 0 : Math.min(reserve(state, pid), 200);
       return p.cash - s.price >= keep ? { k: 'buy' } : { k: 'decline' };
     }
     case 'gate': {
-      const ahead = GATES.filter(g => g > p.pos && state.owned[g] && state.owned[g].o === pid);
+      const to = gateChoices(state, pid), run = chasing(state, pid, 'runner');
+      if (t.open) {
+        // Open Gates: weigh ending the move at each Waygate. An unclaimed one is a chance to buy, a rival's costs its toll.
+        const cost = (g) => { const o = state.owned[g]; return !o ? (p.cash >= STOPS[g].price + 150 ? -40 : 0) : o.o === pid || tollFree(state, g) ? 0 : tollFor(state, pid, g, 7); };
+        const best = to.map(g => [cost(g) - (run ? run.prize * 0.8 : 0), g]).sort((x, y) => x[0] - y[0])[0];
+        return best && best[0] < cost(p.pos) ? { k: 'gate', to: best[1] } : { k: 'stay' };
+      }
+      if (run && to.length) return { k: 'gate', to: to[0] };
+      const ahead = to.filter(g => g > p.pos);
       return ahead.length ? { k: 'gate', to: ahead[ahead.length - 1] } : { k: 'stay' };
     }
     case 'done':

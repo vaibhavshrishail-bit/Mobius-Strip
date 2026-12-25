@@ -483,6 +483,11 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 .gb-text p { font: 500 21px/1.2 var(--ui); color: #4a4e6d; margin: 3px 0 0; }
 .gb-text small { display: block; font: 700 19px/1.1 var(--ui); }
 .gb-at { color: #1f6f4f; margin-top: 5px; }
+.gb-at.done { color: #5d6079; }
+.gb-second { color: #8a5a00; margin-top: 4px; }
+.gb-goal.half { background: #f6f1e2; }
+.gb-goal.won.half .gb-text p { text-decoration: none; }
+.card.auction .onebid { margin-top: 8px; }
 .gb-prize { display: flex; align-items: center; gap: 5px; font: 800 30px/1 var(--display); }
 .gb-by { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 136px; }
 .gb-by .tok { width: 40px; height: 40px; }

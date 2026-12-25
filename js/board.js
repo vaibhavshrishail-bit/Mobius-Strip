@@ -3,10 +3,10 @@
 // At the right-hand end the strip makes its half twist: a token riding the top goes off the edge and
 // comes back in on the left along the underside, and the other way round.
 // An SVG holds the two skies and the strip, so it stays sharp at any size. Tiles and tokens are DOM.
-import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=85a7b8ea';
-import { rentFor } from './engine.js?v=85a7b8ea';
-import { icon, lumen, esc } from './icons.js?v=85a7b8ea';
-import { stopArt } from './art.js?v=85a7b8ea';
+import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=562b60e1';
+import { rentFor, tollFree } from './engine.js?v=562b60e1';
+import { icon, lumen, esc } from './icons.js?v=562b60e1';
+import { stopArt } from './art.js?v=562b60e1';
 
 export const W = 1920, H = 1080;
 const X0 = 34, PITCH = 98, TILE_W = 92;       // eighteen columns, one per pair of twins
@@ -175,9 +175,10 @@ export class Board {
       const el = this.stopEls[s.id], o = state.owned[s.id], owner = o ? byId[o.o] : null, foot = el.querySelector('.foot'), built = el.querySelector('.built');
       let html, pips = '';
       if (owner) {
-        const toll = o.m ? '' : s.type === 'works' ? `${rentFor(state, s.id, 1)}× roll` : String(rentFor(state, s.id));
+        const dark = tollFree(state, s.id); // mortgaged, and collecting nothing
+        const toll = dark ? '' : s.type === 'works' ? `${rentFor(state, s.id, 1)}× roll` : String(rentFor(state, s.id));
         pips = o.m ? '' : o.lv >= 5 ? `<span class="pips citadel">${icon('tower', 18)}</span>` : o.lv > 0 ? `<span class="pips">${'<i></i>'.repeat(o.lv)}</span>` : '';
-        html = `<span class="holder">${icon(owner.sigil, 18)}</span>${o.m ? '<em>no toll</em>' : `<span class="toll ${s.type === 'works' ? 'words' : toll.length > 3 ? 'long' : ''}">${s.type === 'works' ? '' : '<small>toll</small>'}${toll}</span>`}`;
+        html = `<span class="holder">${icon(owner.sigil, 18)}</span>${dark ? '<em>no toll</em>' : `<span class="toll ${s.type === 'works' ? 'words' : toll.length > 3 ? 'long' : ''}">${s.type === 'works' ? '' : '<small>toll</small>'}${toll}</span>`}`;
       } else html = s.price ? `<span class="price">${lumen(14)}${s.price}</span>` : s.rate ? `<span class="plain">pay ${Math.round(s.rate * 100)}% of worth</span>` : `<span class="plain">${FOOT[s.type] || ''}</span>`;
       const key = (owner ? owner.color : '') + html + pips;
       if (el.dataset.key === key) return; el.dataset.key = key;
