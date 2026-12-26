@@ -4,9 +4,13 @@ An original trading board game for 3 to 8 players. The big screen is the board; 
 
 **Play it:** https://vaibhavshrishail-bit.github.io/Mobius-Strip/
 
-Open the site on a TV or laptop and choose **Host on this screen**. Each player scans the QR code
+Open the site on a TV or laptop and choose **Host game**. Each player scans the QR code
 (or opens the site and enters the four-letter table code) and their phone becomes their controller:
 roll, claim, bid, build, mortgage and trade.
+
+- On a big screen the game opens on a one-screen menu: Host game, Play on one screen, and small buttons for joining, how to play and settings. Nothing scrolls. A phone opens on the box for the table code instead
+- A television's remote works throughout the menu and the lobby: the arrows move a ring from button to button, OK presses, Back closes
+- Hosting always reaches a lobby. The code to join appears the moment the link for phones is up; if the link cannot be made, the lobby says so and offers to try again or to play on one screen. If the table cannot be set up at all, the screen says what failed instead of stopping on an empty board
 
 - The board is one strip of road. Eighteen stops stand on top of it in the daylight of the Above; their eighteen twins hang directly beneath in the dark of the Below. Play always runs left to right, and at the right-hand end the strip makes a half twist and brings you back in on the left, on the other side
 - Eight realms, four on each side. Every stop has its own poster in its realm's colours
@@ -65,6 +69,31 @@ roll, claim, bid, build, mortgage and trade.
 - Every house starts with 1,500 coins. The opening screen is short: the coins, how the game is won, who rolls first, and tonight's three goals and omen, since those decide how a house will want to play
 - A Sprint is the short game: three dice every turn and about a third as many rolls as a Standard game
 
+## Television browsers
+
+The game is meant to be hosted straight from a television's own browser. Those browsers are old and never update:
+a Samsung set runs the Chromium of the year it was made (2019: version 63, 2020: 69, 2021: 76, 2022: 85, 2023: 94,
+2024: 108). The game runs on all of those. Sets from 2018 or earlier cannot run it: their browsers predate
+JavaScript modules, and the page says so and suggests hosting from a laptop, tablet or phone shown on the TV.
+
+What makes that work:
+
+- `js/boot.js` is the first script on the page and is written in the oldest JavaScript. It fills in the features
+  old browsers lack, gives rows of items their spacing where the browser does not know `gap`, records every error
+  and every file that failed to load, and shows a plain message with ways forward if the game cannot start.
+- The style sheets avoid `inset`, logical shorthands and bare `min()`/`max()`/`clamp()`, and give `aspect-ratio` a
+  fallback. `node tools/check-compat.mjs` fails if any of those creep back in, or if newer JavaScript reaches a file
+  the page loads at start.
+- Phones reach a table through one of two clients for the same relay: the full Supabase client, or a small one in
+  `js/net.js` for browsers that cannot read the full one (anything before 2022). `?link=lite` forces the small one.
+- **Quality tiers.** Standard has the film and every effect. Compatibility is the same game with fewer moving
+  effects and the film's still picture. Basic has no animation at all. The tier is chosen from what the browser
+  shows it can do and how fast it draws, never from its name, and can be set by hand under Settings on the menu, in
+  the Menu during a game, or with `?tier=standard|compat|basic|auto`.
+- **Diagnostics.** Add `?debug=1` to the address (or turn it on under Settings) and the screen shows the build, the
+  browser, the screen size, each step of starting up, what the browser can do, the state of the link, and any errors
+  or failed files, in type large enough to photograph. No key is shown. `?debug=0` turns it off again.
+
 ## If phones cannot join
 
 The phones reach the big screen through a small relay (a Supabase project on its free plan). Supabase pauses a
@@ -81,6 +110,14 @@ If the lobby still says the live link is not answering:
 
 Plain HTML, CSS and JavaScript modules. No build step.
 
+**Before publishing a change**, from the top of the repository:
+
+    node tools/check-compat.mjs     # nothing an old television browser would choke on
+    python3 tools/stamp.py          # give every script and style sheet address the same new version stamp
+
+then commit and push `main`, and push the same commit to `gh-pages`, which is what the site is served from. The stamp
+matters: browsers keep each file for ten minutes, and without it a visitor can get a fresh page with a stale script.
+
 | File | What it holds |
 | --- | --- |
 | `js/data.js` | The board, realms, prices and cards |
@@ -96,6 +133,8 @@ Plain HTML, CSS and JavaScript modules. No build step.
 | `js/story.js` | The end-of-game chart |
 | `js/phone.js` | The controller |
 | `js/config.js` | Site settings |
+| `js/boot.js` | Runs first, on any browser: fills in missing features, picks the quality tier, records errors, draws the diagnostics |
+| `tools/` | `stamp.py` and `check-compat.mjs`, used before publishing |
 
 The big screen owns the game. Phones send small requests and receive the latest state. On the public
 site those messages travel over a Supabase Realtime broadcast channel named after the table code.
