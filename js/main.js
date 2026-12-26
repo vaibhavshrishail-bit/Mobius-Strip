@@ -1,12 +1,12 @@
 // Entry point: the start screen, and the three ways to sit at a table.
-import { Host, savedTable } from './host.js?v=78d64042';
-import { TV } from './tv.js?v=78d64042';
-import { Phone, rulesHtml } from './phone.js?v=78d64042';
-import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=78d64042';
-import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=78d64042';
-import { waitingOn, getP } from './engine.js?v=78d64042';
-import { howStrip } from './howto.js?v=78d64042';
-import { icon, esc } from './icons.js?v=78d64042';
+import { Host, savedTable } from './host.js?v=8dfd17d5';
+import { TV } from './tv.js?v=8dfd17d5';
+import { Phone, rulesHtml } from './phone.js?v=8dfd17d5';
+import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=8dfd17d5';
+import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=8dfd17d5';
+import { waitingOn, getP } from './engine.js?v=8dfd17d5';
+import { howStrip } from './howto.js?v=8dfd17d5';
+import { icon, esc } from './icons.js?v=8dfd17d5';
 
 const app = document.getElementById('app');
 // The boot script's record of this browser: what it can do, its quality tier, the step the page has reached and any
@@ -21,7 +21,7 @@ function joinUrl(code) {
   const base = CFG.publicUrl || (inClaude() ? '' : location.origin + location.pathname);
   return base ? base + '#join-' + code.toLowerCase() : null;
 }
-function setHash(h) { try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch (e) { try { location.hash = h || ''; } catch (e2) { /* ignore */ } } }
+function setHash(h) { try { history.replaceState(history.state, '', h ? '#' + h : location.pathname + location.search); } catch (e) { try { location.hash = h || ''; } catch (e2) { /* ignore */ } } }
 function endSession() { if (session) { try { session.stop(); } catch (e) { /* ignore */ } session = null; } }
 
 // ---------- start screen ----------
@@ -29,10 +29,18 @@ function endSession() { if (session) { try { session.stop(); } catch (e) { /* ig
 // gets the way in to somebody else's table first. Either can reach the other's choices.
 // A television's browser can report a small page (960 wide, or less) for a very large screen, so width alone does not
 // tell a television from a phone held sideways: a wide page counts as a big screen unless it is small and touched.
+// Which start page a screen gets is decided by its shape and by how it is pointed at, never by its name. Televisions
+// report very different sizes (1920 x 1080, 1280 x 720, or 960 x 540 at double density on Fire TV and Android-based
+// sets), and some report a coarse pointer although nothing can touch them. ?view=tv or ?view=phone settles an odd one.
+const VIEW = (() => { try { return new URLSearchParams(location.search).get('view'); } catch (e) { return null; } })();
 const bigScreen = () => {
-  const w = window.innerWidth, h = window.innerHeight, wide = w >= h * 1.15;
-  const touch = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches) && !(window.matchMedia('(pointer: fine)').matches && w >= 900);
-  return wide && (w >= 900 || (!touch && w >= 560));
+  if (VIEW === 'tv' || VIEW === 'phone') return VIEW === 'tv';
+  const w = window.innerWidth, h = window.innerHeight; if (w < h * 1.15) return false;
+  const mm = (q) => !!(window.matchMedia && window.matchMedia(q).matches);
+  const canTouch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
+  const handheld = canTouch && mm('(pointer: coarse)') && !mm('(pointer: fine)');
+  if (handheld) return w >= 900 && h >= 500; // a tablet on its side hosts well; a phone on its side is still a phone
+  return w >= 560;
 };
 let homeBig = null, homeNote = '';
 function fitMenu() {
@@ -44,9 +52,23 @@ window.addEventListener('resize', () => { if (!app.classList.contains('at-home')
 // Back on a remote closes whatever sheet is open on the menu.
 const closeSheet = () => { const sh = app.querySelector('.homesheet'); if (!sh || sh.hidden) return false; sh.hidden = true; sh.innerHTML = ''; const b = app.querySelector('[data-autofocus]'); if (b && document.documentElement.classList.contains('dpad')) b.focus(); return true; };
 BOOT.backs.push(() => app.classList.contains('at-home') && closeSheet());
+// Many screens give a page no Back key at all: on a television's own browser, on Fire TV and Android-based sets and on
+// every phone, Back means "leave this page". While a table is open on this screen one history entry is kept in front of
+// the page, so that Back arrives here as a step back in history and is treated like a remote's Back: it closes what is
+// open, asks before leaving the lobby, or opens the Menu during a game. It never drops a table by accident.
+let guardOn = false;
+const guardTable = () => { if (guardOn) return; try { history.pushState({ gcTable: 1 }, ''); guardOn = true; } catch (e) { /* no history here */ } };
+const unguardTable = () => { const on = guardOn; guardOn = false; try { if (on && history.state && history.state.gcTable) history.back(); } catch (e) { /* nothing to undo */ } };
+window.addEventListener('popstate', (e) => {
+  if (!session || (session.role !== 'host' && session.role !== 'local')) return;
+  if (e.state && e.state.gcTable) { guardOn = true; return; } // stepped onto a kept entry, not off it
+  guardOn = false; guardTable();
+  if (BOOT.backAt && Date.now() - BOOT.backAt < 400) return; // this Back was already handled as a key press
+  if (BOOT.back) BOOT.back();
+});
 
 function home(note) {
-  endSession(); setHash(''); BOOT.clearFail(); BOOT.at('menu');
+  const hadTable = !!session && session.role !== 'phone'; endSession(); if (hadTable) unguardTable(); setHash(''); BOOT.clearFail(); BOOT.at('menu');
   const saved = savedTable(), mode = saved ? store.get('gc-mode-' + saved.code) : null, big = bigScreen();
   homeBig = big; homeNote = note || '';
   app.className = 'app at-home ' + (big ? 'big' : 'small');
@@ -221,6 +243,7 @@ async function startHostWith(link, code, resume, run) {
   const seatTool = document.createElement('button'); seatTool.className = 'tool'; seatTool.title = 'My seat on this screen'; seatTool.textContent = 'Seat';
   seatTool.addEventListener('click', () => { if (drawer.hidden) openSeat(); else { padPinned = false; showPad(false); } });
   root.querySelector('.tv-tools').insertBefore(seatTool, root.querySelector('.tv-tools').firstChild);
+  guardTable();
   session = { role: 'host', code, host, tv, stop() { sleep(); clearInterval(watch); clearTimeout(padTimer); host.stop(); tv.destroy(); if (seatPad) seatPad.destroy(); link.close(); } };
   setHash('');
 }
@@ -260,6 +283,7 @@ async function startLocalWith(resume) {
   const followTimer = setInterval(follow, 700);
   tv.setState(host.state); phone.setState(JSON.parse(JSON.stringify(host.state)));
   const sleep = stayAwake();
+  guardTable();
   session = { role: 'local', code, host, tv, phone, stop() { sleep(); clearInterval(followTimer); host.stop(); tv.destroy(); phone.destroy(); } };
 }
 

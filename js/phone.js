@@ -1,18 +1,18 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=78d64042';
-import * as E from './engine.js?v=78d64042';
-import { fxTime } from './host.js?v=78d64042';
-import { icon, money, esc, die, lumen } from './icons.js?v=78d64042';
-import { stopArt } from './art.js?v=78d64042';
-import { howStrip } from './howto.js?v=78d64042';
-import { eventCard, cardHtml, tradeList } from './cards.js?v=78d64042';
-import { storyHtml, wireStory } from './story.js?v=78d64042';
-import { resultFile } from './share.js?v=78d64042';
-import { Sound } from './sound.js?v=78d64042';
-import { confetti } from './alive.js?v=78d64042';
-import { goalBoard, goalsWhen } from './goals.js?v=78d64042';
-import { goalShort } from './data.js?v=78d64042';
+import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=8dfd17d5';
+import * as E from './engine.js?v=8dfd17d5';
+import { fxTime } from './host.js?v=8dfd17d5';
+import { icon, money, esc, die, lumen } from './icons.js?v=8dfd17d5';
+import { stopArt } from './art.js?v=8dfd17d5';
+import { howStrip } from './howto.js?v=8dfd17d5';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=8dfd17d5';
+import { storyHtml, wireStory } from './story.js?v=8dfd17d5';
+import { resultFile } from './share.js?v=8dfd17d5';
+import { Sound } from './sound.js?v=8dfd17d5';
+import { confetti } from './alive.js?v=8dfd17d5';
+import { goalBoard, goalsWhen } from './goals.js?v=8dfd17d5';
+import { goalShort } from './data.js?v=8dfd17d5';
 
 const list = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '');
 // When a house's jingle plays, under each setting the table can choose.
@@ -376,8 +376,11 @@ export class Phone {
     const a = b.dataset.act, d = b.dataset, me = this.actor(), s = this.state;
     // The second tap of a double tap lands a moment after a move was made, on whatever has been drawn under the finger
     // since (a roll button gives way to the card beneath it). That tap is not a choice, so it does nothing.
-    if (this.tapGuard && Date.now() < this.tapGuard) return undefined;
-    if (ONE_SHOT.includes(a)) this.tapGuard = Date.now() + 550;
+    // Only a finger or pointer landing in about the same place counts as that: a quick, deliberate tap elsewhere (a tab,
+    // another button) goes through, and so does a press from a keyboard or a remote, which has no place at all.
+    const g = this.tapGuard, x = e.clientX || 0, y = e.clientY || 0, placed = x !== 0 || y !== 0;
+    if (g && placed && Date.now() < g.until && Math.abs(x - g.x) < 90 && Math.abs(y - g.y) < 90) return undefined;
+    this.tapGuard = ONE_SHOT.includes(a) && placed ? { until: Date.now() + 450, x, y } : null;
     const mine = me ? me.id : undefined;
     const lesson = { roll: 'roll', buy: 'buy', decline: 'buy', bid: 'auction', pass: 'auction', build: 'build' }[a]; if (lesson) this.learned(d.as || mine, lesson);
     switch (a) {

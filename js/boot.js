@@ -331,13 +331,19 @@
     return !!best;
   }
   B.backs = []; // what Back should do, innermost last: each entry is a function that returns true if it handled it
+  // Back, however it arrives: a remote's own Back key, Escape, or (on screens whose Back means "leave this page") a step
+  // back in history that main.js catches while a table is open.
+  B.back = function () {
+    for (var i = B.backs.length - 1; i >= 0; i--) { var done = false; try { done = B.backs[i](); } catch (err) { B.err('back', err.message); } if (done) { B.backAt = Date.now(); return true; } }
+    return false;
+  };
   D.addEventListener('keydown', function (e) {
     var k = KEY[e.keyCode]; if (!k) return;
     var t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
     if (k === 'back') {
       if (typing && e.keyCode === 8) return;
       if (e.keyCode === 8 && !C.tv) return; // on a computer, Backspace is not "back"
-      for (var i = B.backs.length - 1; i >= 0; i--) { var done = false; try { done = B.backs[i](); } catch (err) { B.err('back', err.message); } if (done) { e.preventDefault(); return; } }
+      if (B.back()) e.preventDefault();
       return;
     }
     if (k === 'ok') return; // Enter already presses the focused button

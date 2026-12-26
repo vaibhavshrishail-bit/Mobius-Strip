@@ -9,7 +9,7 @@ Open the site on a TV or laptop and choose **Host game**. Each player scans the 
 roll, claim, bid, build, mortgage and trade.
 
 - On a big screen the game opens on a one-screen menu: Host game, Play on one screen, and small buttons for joining, how to play and settings. Nothing scrolls. A phone opens on the box for the table code instead
-- A television's remote works throughout the menu and the lobby: the arrows move a ring from button to button, OK presses, Back closes
+- A television's remote works throughout the menu and the lobby: the arrows move a ring from button to button, OK presses, Back closes. A pointer remote presses the same buttons. Back never drops a table by accident
 - Hosting always reaches a lobby. The code to join appears the moment the link for phones is up; if the link cannot be made, the lobby says so and offers to try again or to play on one screen. If the table cannot be set up at all, the screen says what failed instead of stopping on an empty board
 
 - The board is one strip of road. Eighteen stops stand on top of it in the daylight of the Above; their eighteen twins hang directly beneath in the dark of the Below. Play always runs left to right, and at the right-hand end the strip makes a half twist and brings you back in on the left, on the other side
@@ -69,12 +69,37 @@ roll, claim, bid, build, mortgage and trade.
 - Every house starts with 1,500 coins. The opening screen is short: the coins, how the game is won, who rolls first, and tonight's three goals and omen, since those decide how a house will want to play
 - A Sprint is the short game: three dice every turn and about a third as many rolls as a Standard game
 
-## Television browsers
+## Televisions
 
-The game is meant to be hosted straight from a television's own browser. Those browsers are old and never update:
-a Samsung set runs the Chromium of the year it was made (2019: version 63, 2020: 69, 2021: 76, 2022: 85, 2023: 94,
-2024: 108). The game runs on all of those. Sets from 2018 or earlier cannot run it: their browsers predate
-JavaScript modules, and the page says so and suggests hosting from a laptop, tablet or phone shown on the TV.
+The game is meant to be hosted straight from a television's own browser, and televisions are not one thing. Nothing
+in the code looks at a browser's name or a set's make. The page measures what the screen in front of it can do and
+gives it the best version it can run: a current set gets the film lobby and every effect, and only a screen that
+lacks something gets a lighter version of that one thing.
+
+| Television | Its browser | Hosts the game |
+| --- | --- | --- |
+| Samsung (Tizen) | Chromium of the year the set was made, never updated: 2019 is version 63, 2020 is 69, 2021 is 76, 2022 is 85, 2023 is 94, 2024 is 108 | 2019 sets and later |
+| LG (webOS) | Chromium, also fixed by year: 2020 is 68, 2021 is 79, 2022 is 87, 2023 is 94, 2024 is 108. 2018 and 2019 sets have 53 | 2020 sets and later |
+| Fire TV | Silk, a Chromium browser that Amazon updates. The remote moves an on-screen cursor | Yes |
+| Android-based sets and Google TV | Often no browser installed | With a browser installed, or by casting |
+| Roku, Apple TV | No browser | Show a laptop, tablet or phone on it with AirPlay, a cast or a cable |
+
+The floor is a browser with JavaScript modules and CSS grid (Chromium 61, Safari 11, Firefox 60). On anything older the
+page says so in plain words and suggests hosting from a laptop, tablet or phone shown on the television.
+
+What differs from one television to the next, and what the game does about it:
+
+- **How old the browser is.** Missing features are filled in or stepped around one at a time, by testing for the
+  feature (below).
+- **What size the screen says it is.** 1920 x 1080, 1280 x 720, 960 x 540 at double density (Fire TV and Android-based
+  sets), 4K, or less a browser bar. The board and the menu are drawn on a 1920 x 1080 stage and scaled to whatever
+  window there is. Which start page a screen gets (the television menu or the join-first page for phones) comes from
+  its shape and whether it can be touched; `?view=tv` or `?view=phone` settles an odd one by hand.
+- **The remote.** Arrows and OK move a ring from button to button. A pointer (LG's Magic Remote, Fire TV's cursor, a
+  mouse) presses the same buttons. Back closes what is open, asks before leaving a lobby with houses seated, and opens
+  the Menu during a game; where Back means "leave this page" it is caught as a step back in history, so a table is
+  never dropped by one press.
+- **How fast it draws, and whether it plays the film.** See the quality tiers below.
 
 What makes that work:
 
@@ -133,7 +158,7 @@ matters: browsers keep each file for ten minutes, and without it a visitor can g
 | `js/story.js` | The end-of-game chart |
 | `js/phone.js` | The controller |
 | `js/config.js` | Site settings |
-| `js/boot.js` | Runs first, on any browser: fills in missing features, picks the quality tier, records errors, draws the diagnostics |
+| `js/boot.js` | Runs first, on any browser: fills in missing features, picks the quality tier, handles the remote and Back, records errors, draws the diagnostics |
 | `tools/` | `stamp.py` and `check-compat.mjs`, used before publishing |
 
 The big screen owns the game. Phones send small requests and receive the latest state. On the public

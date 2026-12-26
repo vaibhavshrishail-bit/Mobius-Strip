@@ -1,18 +1,18 @@
-import { LobbyFilm } from './lobby-film.js?v=78d64042';
+import { LobbyFilm } from './lobby-film.js?v=8dfd17d5';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=78d64042';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=78d64042';
-import { Board, W, H } from './board.js?v=78d64042';
-import { fxTime, ROUND_BEAT } from './host.js?v=78d64042';
-import { confetti, standingsBars, podium } from './alive.js?v=78d64042';
-import { eventCard, cardHtml } from './cards.js?v=78d64042';
-import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=78d64042';
-import { howStrip } from './howto.js?v=78d64042';
-import { Sound, stingOf } from './sound.js?v=78d64042';
-import { storyHtml, wireStory } from './story.js?v=78d64042';
-import { icon, money, esc, die, lumen } from './icons.js?v=78d64042';
+import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=8dfd17d5';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=8dfd17d5';
+import { Board, W, H } from './board.js?v=8dfd17d5';
+import { fxTime, ROUND_BEAT } from './host.js?v=8dfd17d5';
+import { confetti, standingsBars, podium } from './alive.js?v=8dfd17d5';
+import { eventCard, cardHtml } from './cards.js?v=8dfd17d5';
+import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=8dfd17d5';
+import { howStrip } from './howto.js?v=8dfd17d5';
+import { Sound, stingOf } from './sound.js?v=8dfd17d5';
+import { storyHtml, wireStory } from './story.js?v=8dfd17d5';
+import { icon, money, esc, die, lumen } from './icons.js?v=8dfd17d5';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // The boot script's record of what this browser can do, its quality tier and its errors. Absent in tests that load the modules alone.
@@ -75,7 +75,7 @@ export class TV {
       if (rules && !rules.hidden) { rules.hidden = true; return true; }
       if (qr && !qr.hidden) { qr.hidden = true; return true; }
       if (tools) { this.toolsOpen(false); return true; }
-      return false;
+      return this.backAtTop();
     };
     if (BOOT) BOOT.backs.push(this.onBack);
     this.tierNow(); if (BOOT) BOOT.onTier = () => { if (this.stage.isConnected) { this.tierNow(); if (this.state) this.render(); } };
@@ -648,18 +648,41 @@ export class TV {
     if (going && this.goingKey !== key + ':' + going) { this.goingKey = key + ':' + going; this.beep('gavel'); if (going === 2) this.beep('gavel', 0.16); }
   }
 
+  // Back with nothing open. In the lobby it is the Leave button, which asks once more if houses are seated. During a
+  // game it opens the Menu, where the table can be closed: Back alone never ends a game. On the result it does nothing.
+  backAtTop() {
+    const s = this.state; if (!s) return false;
+    if (s.phase === 'lobby') {
+      const b = [...this.root.querySelectorAll('[data-tool="gohome"]')].find(x => x.offsetParent !== null); if (!b) return false;
+      b.click(); try { if (b.isConnected) b.focus(); } catch (e) { /* no focus here */ } return true;
+    }
+    if (s.phase === 'playing' && this.root.querySelector('.tv-tools')) { this.toolsOpen(true); return true; }
+    return false;
+  }
+
+  // A house that has just sat down gets one short arrival animation. It is put on the seat in the page, not into the
+  // lobby's markup, so the lobby is never redrawn for it; if the lobby is redrawn for another reason while it plays,
+  // the animation is picked up where it was (a negative delay).
+  greetSeats(root) {
+    try {
+      const s = this.state, seen = this.seatSeen || (this.seatSeen = {}), now = Date.now(), first = !this.lobbyDrawn; this.lobbyDrawn = true;
+      for (const p of s.players) if (!(p.id in seen)) seen[p.id] = first ? 0 : now;
+      for (const id of Object.keys(seen)) if (!s.players.some(p => p.id === id)) delete seen[id];
+      if (!root || typeof root.querySelectorAll !== 'function') return;
+      const fresh = s.players.filter(p => now - seen[p.id] < 950); if (!fresh.length) return;
+      for (const el of root.querySelectorAll('.seat[data-seat]')) {
+        const p = fresh.find(x => x.id === el.getAttribute('data-seat')); if (!p || el.hasAttribute('data-arrived')) continue;
+        el.style.setProperty('--pc', p.color); el.style.animationDelay = `-${now - seen[p.id]}ms`; el.setAttribute('data-arrived', '');
+      }
+    } catch (e) { /* a seat that does not animate is still a seat */ }
+  }
+
   renderLobby() {
     const s = this.state, url = this.opts.local ? null : this.opts.joinUrl(s.code), L = RULES.lengths;
     const seated = s.order === 'seated';
     // A house that has won tonight wears its count of wins beside its name, in the film's roster and in the full lobby alike.
     const won = (id) => { const r = s.night && s.night.rows[id]; return r && r.wins ? `<span class="won" title="${r.wins} ${r.wins === 1 ? 'win' : 'wins'} tonight">${icon('crown', 16)}${r.wins}</span>` : ''; };
-    // A house that has just sat down gets one short arrival animation. The lobby is redrawn often, so the animation is
-    // picked up where it was (a negative delay) instead of starting again or being cut short.
-    const seen = this.seatSeen || (this.seatSeen = {}), nowMs = Date.now(), firstDraw = !this.lobbyDrawn; this.lobbyDrawn = true;
-    for (const p of s.players) if (!(p.id in seen)) seen[p.id] = firstDraw ? 0 : nowMs;
-    for (const id of Object.keys(seen)) if (!s.players.some(p => p.id === id)) delete seen[id];
-    const arrival = (p) => { const age = nowMs - seen[p.id]; return age < 950 ? ` data-arrived style="--pc:${p.color};animation-delay:-${age}ms"` : ''; };
-    const seats = s.players.map((p, i) => `<div class="seat"${arrival(p)}>${seated ? `<i class="nth">${i + 1}</i>` : ''}<span class="tok" style="--pc:${p.color}">${icon(p.sigil, 24)}</span><b>${esc(p.name)}</b>${won(p.id)}${p.bot ? `<small>rival</small><button class="x" data-act="removeRival" data-id="${esc(p.id)}" title="Remove">×</button>` : `${p.id === s.captain ? '<small>captain</small>' : ''}<span class="wdice" data-id="${esc(p.id)}"></span>`}</div>`).join('');
+    const seats = s.players.map((p, i) => `<div class="seat" data-seat="${esc(p.id)}">${seated ? `<i class="nth">${i + 1}</i>` : ''}<span class="tok" style="--pc:${p.color}">${icon(p.sigil, 24)}</span><b>${esc(p.name)}</b>${won(p.id)}${p.bot ? `<small>rival</small><button class="x" data-act="removeRival" data-id="${esc(p.id)}" title="Remove">×</button>` : `${p.id === s.captain ? '<small>captain</small>' : ''}<span class="wdice" data-id="${esc(p.id)}"></span>`}</div>`).join('');
     const how = this.opts.local ? 'Add each house on the panel beside the board.'
       : url ? 'Scan with your phone camera to take a seat.'
       : 'Open this page on your phone, choose Join a table, and enter the code.';
@@ -708,7 +731,7 @@ export class TV {
             <button data-tool="gohome">Leave</button>
           </div>
           <button class="tour-start" data-act="start" ${missing > 0 ? 'disabled' : ''}>Start game</button>
-          <p>${missing > 0 ? `Seat ${missing} more ${missing === 1 ? 'house' : 'houses'} to start` : esc(L[s.length].label) + ' · ' + (seated ? 'As seated' : 'Shuffled order')}</p>`));
+          <p>${missing > 0 ? `Seat ${missing} more ${missing === 1 ? 'house' : 'houses'} to start` : esc(L[s.length].label) + ' · ' + (seated ? 'As seated' : 'Shuffled order')}</p>`)); this.greetSeats(filmRoot);
         // It must really be on the screen. A browser that could not lay the film lobby out leaves it with no size at all.
         const measure = (el) => (el && typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null), box = measure(this.film.root), room = measure(this.stage);
         if (box && room && room.width > 200 && (box.width < 200 || box.height < 200)) throw new Error('the film lobby has no size on this screen');
@@ -743,6 +766,7 @@ export class TV {
     // when something a person can see has changed, not for every practice throw.
     const sig = html.replace(/\bart\d+\b/g, 'art');
     if (this.lobbyHtml !== sig) { if (this.pressing) { this.held = true; return; } this.lobbyHtml = sig; keepFocus(this.$lobby, () => { this.$lobby.innerHTML = html; }); }
+    this.greetSeats(this.$lobby);
     this.renderWarm();
   }
 
@@ -814,7 +838,7 @@ export class TV {
     // The result is already on screen. The film is optional, even on a slow link.
     // On a browser that cannot read the film's code, or on Basic quality, it is not asked for at all.
     if (this.tier === 'basic' || (BOOT && BOOT.caps.optionalChaining === false)) { if (BOOT) BOOT.note('closing film', 'not loaded on this browser: the result and its chart are shown'); }
-    else import('./citadels.js?v=78d64042').then(({ mount }) => {
+    else import('./citadels.js?v=8dfd17d5').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
       this.recap = mount(this.$ending, s, this.liveEnd === match && !this.quiet(), this.muted);
     }).catch(() => { /* Keep the interactive round chart. */ });
