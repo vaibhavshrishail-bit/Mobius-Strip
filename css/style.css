@@ -1202,6 +1202,26 @@ header.me .purse .cash.up .num { color: #1f8a57; } header.me .purse .cash.down .
 .tour .tour-code strong { font-size: 66px; letter-spacing: 6px; }
 .tour .tour-join p.tour-url { font: 500 21px/1.2 var(--ui); color: #d5d8ea; max-width: 100%; }
 .tour .tour-join p.tour-url b { color: #fff7df; font-weight: 700; word-break: break-all; }
+/* The joining panel takes just under a third of the screen, so names in the roster read from the couch. */
+.tour .tour-panel { width: 560px; padding-top: 24px; }
+.tour .tour-toggle { right: 640px; }
+.tour .tour-roster { margin-top: 10px; padding-top: 12px; }
+.tour .tour-roster .seatgrid { height: 222px; }
+.tour .tour-roster .seat { height: 51px; min-height: 51px; padding: 3px 8px; }
+.tour .tour-roster .seat b { font-size: 27px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tour .tour-roster .seat .tok { width: 38px; height: 38px; }
+.tour .tour-roster .seat .tok svg { max-width: 27px; }
+.tour .tour-roster h4 { font-size: 24px; }
+.tour .tour-roster .seatgrid p { font-size: 27px; }
+/* A house sitting down: its seat pops in with a ring in its own colour, once. */
+@keyframes seatarrive {
+  0% { transform: scale(.55); opacity: 0; box-shadow: 0 0 0 0 var(--pc, #ffda80); }
+  40% { transform: scale(1.09); opacity: 1; box-shadow: 0 0 0 7px var(--pc, #ffda80); }
+  70% { transform: scale(.98); box-shadow: 0 0 0 4px var(--pc, #ffda80); }
+  100% { transform: scale(1); opacity: 1; box-shadow: 0 0 0 0 rgba(255, 218, 128, 0); }
+}
+.seat[data-arrived] { animation: seatarrive .95s cubic-bezier(.2, .8, .3, 1) both; position: relative; z-index: 1; }
+@media (prefers-reduced-motion: reduce) { .seat[data-arrived] { animation: none; } }
 .join-wait { display: flex; flex-direction: column; align-items: center; padding: 26px 0 10px; }
 .join-wait b { display: block; margin-top: 16px; font: 800 30px/1.1 var(--display); }
 .join-wait .tour-wait { background: var(--soft); } .join-wait .tour-wait i { background: var(--ink); }

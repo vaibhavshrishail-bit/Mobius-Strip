@@ -1,18 +1,18 @@
-import { LobbyFilm } from './lobby-film.js?v=44ccdc7e';
+import { LobbyFilm } from './lobby-film.js?v=78d64042';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=44ccdc7e';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=44ccdc7e';
-import { Board, W, H } from './board.js?v=44ccdc7e';
-import { fxTime, ROUND_BEAT } from './host.js?v=44ccdc7e';
-import { confetti, standingsBars, podium } from './alive.js?v=44ccdc7e';
-import { eventCard, cardHtml } from './cards.js?v=44ccdc7e';
-import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=44ccdc7e';
-import { howStrip } from './howto.js?v=44ccdc7e';
-import { Sound, stingOf } from './sound.js?v=44ccdc7e';
-import { storyHtml, wireStory } from './story.js?v=44ccdc7e';
-import { icon, money, esc, die, lumen } from './icons.js?v=44ccdc7e';
+import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=78d64042';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=78d64042';
+import { Board, W, H } from './board.js?v=78d64042';
+import { fxTime, ROUND_BEAT } from './host.js?v=78d64042';
+import { confetti, standingsBars, podium } from './alive.js?v=78d64042';
+import { eventCard, cardHtml } from './cards.js?v=78d64042';
+import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=78d64042';
+import { howStrip } from './howto.js?v=78d64042';
+import { Sound, stingOf } from './sound.js?v=78d64042';
+import { storyHtml, wireStory } from './story.js?v=78d64042';
+import { icon, money, esc, die, lumen } from './icons.js?v=78d64042';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // The boot script's record of what this browser can do, its quality tier and its errors. Absent in tests that load the modules alone.
@@ -653,7 +653,13 @@ export class TV {
     const seated = s.order === 'seated';
     // A house that has won tonight wears its count of wins beside its name, in the film's roster and in the full lobby alike.
     const won = (id) => { const r = s.night && s.night.rows[id]; return r && r.wins ? `<span class="won" title="${r.wins} ${r.wins === 1 ? 'win' : 'wins'} tonight">${icon('crown', 16)}${r.wins}</span>` : ''; };
-    const seats = s.players.map((p, i) => `<div class="seat">${seated ? `<i class="nth">${i + 1}</i>` : ''}<span class="tok" style="--pc:${p.color}">${icon(p.sigil, 24)}</span><b>${esc(p.name)}</b>${won(p.id)}${p.bot ? `<small>rival</small><button class="x" data-act="removeRival" data-id="${esc(p.id)}" title="Remove">×</button>` : `${p.id === s.captain ? '<small>captain</small>' : ''}<span class="wdice" data-id="${esc(p.id)}"></span>`}</div>`).join('');
+    // A house that has just sat down gets one short arrival animation. The lobby is redrawn often, so the animation is
+    // picked up where it was (a negative delay) instead of starting again or being cut short.
+    const seen = this.seatSeen || (this.seatSeen = {}), nowMs = Date.now(), firstDraw = !this.lobbyDrawn; this.lobbyDrawn = true;
+    for (const p of s.players) if (!(p.id in seen)) seen[p.id] = firstDraw ? 0 : nowMs;
+    for (const id of Object.keys(seen)) if (!s.players.some(p => p.id === id)) delete seen[id];
+    const arrival = (p) => { const age = nowMs - seen[p.id]; return age < 950 ? ` data-arrived style="--pc:${p.color};animation-delay:-${age}ms"` : ''; };
+    const seats = s.players.map((p, i) => `<div class="seat"${arrival(p)}>${seated ? `<i class="nth">${i + 1}</i>` : ''}<span class="tok" style="--pc:${p.color}">${icon(p.sigil, 24)}</span><b>${esc(p.name)}</b>${won(p.id)}${p.bot ? `<small>rival</small><button class="x" data-act="removeRival" data-id="${esc(p.id)}" title="Remove">×</button>` : `${p.id === s.captain ? '<small>captain</small>' : ''}<span class="wdice" data-id="${esc(p.id)}"></span>`}</div>`).join('');
     const how = this.opts.local ? 'Add each house on the panel beside the board.'
       : url ? 'Scan with your phone camera to take a seat.'
       : 'Open this page on your phone, choose Join a table, and enter the code.';
@@ -661,7 +667,9 @@ export class TV {
     // Where the way in stands: local (no phones), live (phones can join), preview (other tabs of this browser only),
     // connecting (the first few seconds), or down / lost (no phone can reach this table, so no code is shown for it).
     const link = this.opts.local ? 'local' : this.opts.linkLost ? 'lost' : this.opts.linkKind === 'live' ? (live ? 'live' : Date.now() - this.madeAt < 9000 ? 'connecting' : 'down') : this.opts.linkKind === 'room' ? 'live' : this.opts.linkKind === 'tabs' ? (this.opts.inClaude ? 'down' : 'preview') : 'lost';
-    if (BOOT && this.linkSaid !== link) { this.linkSaid = link; BOOT.note('link', `${link} (${this.opts.linkKind || 'none'}${this.opts.linkClient ? ', ' + this.opts.linkClient + ' client' : ''})`); BOOT.note('lobby', `table ${s.code}, ${s.players.length} seated`); }
+    if (BOOT && this.linkSaid !== link) { this.linkSaid = link; BOOT.note('link', `${link} (${this.opts.linkKind || 'none'}${this.opts.linkClient ? ', ' + this.opts.linkClient + ' client' : ''})`); }
+    const seatedNote = `table ${s.code}, ${s.players.length} seated`;
+    if (BOOT && this.seatedSaid !== seatedNote) { this.seatedSaid = seatedNote; BOOT.note('lobby', seatedNote); }
     const where = url ? url.replace(/^https?:\/\//, '').replace(/#.*$/, '').replace(/\/(index\.html)?$/, '') : '';
     const qr = link === 'live' && url ? qrSvg(url) : '';
     const linkNote = this.opts.local ? '' : this.opts.linkKind === 'live' ? (live ? 'Anyone can join from their own phone. No account needed.' : Date.now() - this.madeAt < 5000 ? 'Connecting the live link. Phones can join once it is up.' : 'The live link is not answering, so phones cannot join yet. Check this screen’s internet connection. If it stays down, close this table and choose “Play on one screen”.') : this.opts.linkKind === 'room' ? 'Phones signed in to this Claude account can join from anywhere.' : this.opts.linkLost ? 'This browser could not open the live link, so phones cannot join a table hosted here. Host on a laptop or a phone instead, and show that screen on the TV.' : this.opts.linkKind === 'tabs' ? (this.opts.inClaude ? 'The live link did not connect, so phones cannot reach this table yet. Close the table and host again.' : 'Preview link: other tabs in this browser can join.') : '';
@@ -806,7 +814,7 @@ export class TV {
     // The result is already on screen. The film is optional, even on a slow link.
     // On a browser that cannot read the film's code, or on Basic quality, it is not asked for at all.
     if (this.tier === 'basic' || (BOOT && BOOT.caps.optionalChaining === false)) { if (BOOT) BOOT.note('closing film', 'not loaded on this browser: the result and its chart are shown'); }
-    else import('./citadels.js?v=44ccdc7e').then(({ mount }) => {
+    else import('./citadels.js?v=78d64042').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
       this.recap = mount(this.$ending, s, this.liveEnd === match && !this.quiet(), this.muted);
     }).catch(() => { /* Keep the interactive round chart. */ });

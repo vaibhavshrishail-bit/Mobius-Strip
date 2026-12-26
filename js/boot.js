@@ -147,10 +147,21 @@
     if (B.onTier) { try { B.onTier(t); } catch (e) { B.err('tier', e.message); } }
     if (B.paint) B.paint();
   };
-  // A short look at how fast this screen really draws. A television that manages fewer than 24 frames a second gets the calmer tier.
+  // A short look at how fast this screen really draws: the best of three one-second counts, taken only while the page is in
+  // front and in use (a page in a background tab or a hidden pane draws slowly however good the screen is). A television
+  // that cannot manage 24 frames a second in any of them gets the calmer tier.
   function probeFps() {
-    if (!W.requestAnimationFrame) return; var n = 0, t0 = 0;
-    function tick(t) { if (!t0) t0 = t; n++; if (t - t0 < 1500) W.requestAnimationFrame(tick); else { B.fps = Math.round(n / ((t - t0) / 1000)); if (D.visibilityState !== 'hidden') B.applyTier(); } }
+    if (!W.requestAnimationFrame) return; var n = 0, t0 = 0, round = 0, best = 0, clean = true;
+    function inFront() { return D.visibilityState !== 'hidden' && (!D.hasFocus || D.hasFocus()); }
+    function tick(t) {
+      if (!t0) { t0 = t; n = 0; clean = inFront(); }
+      n++; if (!inFront()) clean = false;
+      if (t - t0 < 1000) { W.requestAnimationFrame(tick); return; }
+      if (clean) best = Math.max(best, Math.round((n - 1) / ((t - t0) / 1000)));
+      t0 = 0; round++;
+      if (round < 3) { W.requestAnimationFrame(tick); return; }
+      if (best) { B.fps = best; B.applyTier(); } else B.note('Frame rate', 'not measured: the page was not in front');
+    }
     W.requestAnimationFrame(tick);
   }
 

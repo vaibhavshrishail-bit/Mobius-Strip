@@ -147,7 +147,7 @@ The typefaces in `fonts/` are Rokkitt, Sofia Sans Condensed and Sofia Sans Extra
 
 ## Lobby film
 
-Choose **Host on this screen** to watch four pawns cross the Möbius strip. **Settings** opens the full setup controls. The number of demo pawns has no effect on the three-to-eight-house game. The host can start immediately, even if video playback is paused or unavailable.
+Choose **Host game** (on a phone, **Host on this screen**) to watch four pawns cross the Möbius strip. **Settings** opens the full setup controls. The number of demo pawns has no effect on the three-to-eight-house game. The host can start immediately, even if video playback is paused or unavailable.
 
 [Film source, rebuild instructions and tests](cinema/README.md)
 
