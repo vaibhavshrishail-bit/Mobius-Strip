@@ -3,10 +3,10 @@
 // At the right-hand end the strip makes its half twist: a token riding the top goes off the edge and
 // comes back in on the left along the underside, and the other way round.
 // An SVG holds the two skies and the strip, so it stays sharp at any size. Tiles and tokens are DOM.
-import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=1317f8f2';
-import { tollNow, tollFree } from './engine.js?v=1317f8f2';
-import { icon, lumen, esc } from './icons.js?v=1317f8f2';
-import { stopArt } from './art.js?v=1317f8f2';
+import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=414734c7';
+import { tollNow, tollFree } from './engine.js?v=414734c7';
+import { icon, lumen, esc } from './icons.js?v=414734c7';
+import { stopArt } from './art.js?v=414734c7';
 
 export const W = 1920, H = 1080;
 const X0 = 34, PITCH = 98, TILE_W = 92;       // eighteen columns, one per pair of twins
@@ -218,7 +218,7 @@ export class Board {
   snap(state) { this.still(); for (const p of state.players) this.shown[p.id] = p.pos; this.layout(); }
   setShown(pid, pos) { if (this.moving === pid) this.moving = null; const el = this.tokenEls[pid]; if (el) el.classList.remove('travel'); this.shown[pid] = pos; this.layout(); }
   // Carry one token along the road from a stop to the next one.
-  travel(pid, a, b, ms) {
+  travel(pid, a, b, ms, hop) {
     const el = this.tokenEls[pid]; if (!el) return wait(ms);
     const pts = route(a, b), d = [0]; let total = 0;
     for (let i = 1; i < pts.length; i++) { if (!pts[i].jump) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); d.push(total); }
@@ -229,6 +229,8 @@ export class Board {
     if (!el.animate || !total) return wait(ms);
     const anim = el.animate(pts.map((p, i) => ({ left: p.x + 'px', top: p.y + 'px', offset: d[i] / total })), { duration: ms, easing: 'linear' });
     anim.id = 'travel';
+    // Each stop is a hop: the token lifts off the road, comes down and gives a little as it lands.
+    if (hop) el.animate([{ transform: 'translateY(0) scale(1, 1)' }, { transform: 'translateY(-15px) scale(1.06, 1.06)', offset: 0.42 }, { transform: 'translateY(0) scale(1.07, .9)', offset: 0.86 }, { transform: 'translateY(0) scale(1, 1)' }], { duration: ms, easing: 'ease-in-out' });
     return anim.finished ? Promise.race([anim.finished.catch(() => {}), wait(ms + 120)]) : wait(ms);
   }
   // A ring on the road where a token has just come to rest.
@@ -236,6 +238,18 @@ export class Board {
     const c = this.centerOf(pid); if (!c || Number.isNaN(c.x)) return;
     const el = document.createElement('i'); el.className = 'ripple'; el.style.left = c.x + 'px'; el.style.top = c.y + 'px';
     this.tokens.appendChild(el); setTimeout(() => el.remove(), 900);
+  }
+  // A mark left on the road at a stop the moving token has just hopped over. It fades in a moment.
+  step(pid) {
+    const c = this.centerOf(pid), el0 = this.tokenEls[pid]; if (!c || Number.isNaN(c.x) || !el0) return;
+    const el = document.createElement('i'); el.className = 'stepmark'; el.style.left = c.x + 'px'; el.style.top = c.y + 'px'; el.style.setProperty('--pc', el0.style.getPropertyValue('--pc') || '#fff');
+    this.tokens.insertBefore(el, this.tokens.firstChild); setTimeout(() => el.remove(), 1100);
+  }
+  // A ring that closes in on the token of the house whose turn has just begun, so the table finds it at once.
+  beacon(pid) {
+    const c = this.centerOf(pid); if (!c || Number.isNaN(c.x)) return;
+    const el = document.createElement('i'); el.className = 'beacon'; el.style.left = c.x + 'px'; el.style.top = c.y + 'px';
+    this.tokens.appendChild(el); setTimeout(() => el.remove(), 1300);
   }
   centerOf(pid) { const el = this.tokenEls[pid]; return el ? { x: parseFloat(el.style.left), y: parseFloat(el.style.top) } : null; }
   pulse(stop, cls = 'pulse') { const el = this.stopEls[stop]; if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }

@@ -1,18 +1,18 @@
-import { LobbyFilm } from './lobby-film.js?v=1317f8f2';
+import { LobbyFilm } from './lobby-film.js?v=414734c7';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=1317f8f2';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=1317f8f2';
-import { Board, W, H } from './board.js?v=1317f8f2';
-import { fxTime, ROUND_BEAT } from './host.js?v=1317f8f2';
-import { confetti, standingsBars, podium } from './alive.js?v=1317f8f2';
-import { eventCard, cardHtml } from './cards.js?v=1317f8f2';
-import { goalBoard, goalStrip } from './goals.js?v=1317f8f2';
-import { howStrip } from './howto.js?v=1317f8f2';
-import { Sound, stingOf } from './sound.js?v=1317f8f2';
-import { storyHtml, wireStory } from './story.js?v=1317f8f2';
-import { icon, money, esc, die, lumen } from './icons.js?v=1317f8f2';
+import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=414734c7';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=414734c7';
+import { Board, W, H } from './board.js?v=414734c7';
+import { fxTime, ROUND_BEAT } from './host.js?v=414734c7';
+import { confetti, standingsBars, podium } from './alive.js?v=414734c7';
+import { eventCard, cardHtml } from './cards.js?v=414734c7';
+import { goalBoard, goalStrip } from './goals.js?v=414734c7';
+import { howStrip } from './howto.js?v=414734c7';
+import { Sound, stingOf } from './sound.js?v=414734c7';
+import { storyHtml, wireStory } from './story.js?v=414734c7';
+import { icon, money, esc, die, lumen } from './icons.js?v=414734c7';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -229,12 +229,12 @@ export class TV {
     if (fresh.length) { this.lastFx = fresh[fresh.length - 1].n; this.queue.push(...fresh); }
     if (this.queue.length > 26) this.catchUp();
     if (!this.running) { if (this.queue.length) this.run(); else this.render(); }
-    else { this.renderDesk(); if (state.auction) this.renderSpot(); }
+    else { this.renderDesk(); if (state.auction) { this.renderSpot(); this.renderHouses(); } }
   }
   // Drop any animation still waiting and show the table exactly as it stands.
   catchUp() {
     const state = this.state; this.queue = []; this.now = null; this.$opening.hidden = true; this.skip && this.skip();
-    this.board.snap(state); this.dice = state.turn && state.turn.dice; this.rolling = false;
+    this.board.snap(state); this.dice = state.turn && state.turn.dice; this.rolling = false; clearInterval(this.tumble); this.tumble = null; this.cashTw = {}; this.cashSeen = {};
     if (state.phase === 'playing') { const last = [...state.fx].reverse().find(f => eventCard(state, f, this.ctx())); this.card = last ? eventCard(state, last, this.ctx()) : null; this.crownLeader(); }
     else { this.leader = undefined; this.board.setLeader(null); this.roundWorth = null; this.finaleRung = false; this.shaking(null); const rb = this.root.querySelector('.roundbeat'); if (rb) rb.hidden = true; }
     this.faceDown = false;
@@ -270,16 +270,20 @@ export class TV {
         if (f.nr) await this.roundBeat(f);
         // One sound at a time: when the crown moves or the last round begins, the house jingle waits for that sound to finish.
         let late = this.crownLeader() ? 0.6 : 0; this.render();
+        if (!this.quiet()) setTimeout(() => { if (this.turnOf === f.p && this.now === 'turn') this.board.beacon(f.p); }, 180);
         if (f.last && !this.finaleRung) { this.finaleRung = true; this.beep('finale', late); late += 1.1; }
         // The table chooses how often the jingles play. Without one, a turn starts with the short chime.
         const who = getP(s, f.p); if (jinglePlays(s.jingles, 'turn', f.r || s.round)) this.jingle(who && who.jingle, late); else this.beep('turn', late);
         return wait(f.nr ? Math.max(0, t - ROUND_BEAT * x) : t);
       }
       case 'dice': {
-        this.shaking(null); this.throwDice(f.p, f.d.length); this.dice = f.d; this.rolling = true; this.renderNow(); this.beep('dice'); await wait(t * 0.6); this.rolling = false; this.renderNow();
+        // The roll is the moment of the turn, so it happens large in the spotlight: the dice tumble there, settle, and
+        // the card names where the house is heading. The small dice in the corner then keep the roll for the rest of the turn.
+        this.shaking(null); const who = getP(s, f.p); this.dice = f.d; this.rolling = true; this.renderNow(); this.rollCard(who, f.d, null, false); this.throwDice(f.p, f.d.length); this.beep('dice'); await wait(t * 0.6); this.rolling = false; this.renderNow();
         // The moment the dice settle, the stop this house is heading for lights up and the rest of the board steps
         // back. A roll that moves nobody (still lost in the Mist) leaves the board as it is.
         const go = this.queue[0] && this.queue[0].k === 'move' && this.queue[0].p === f.p ? this.queue[0] : null;
+        this.rollCard(who, f.d, go, true); this.beep('settle');
         if (go) { this.board.spot(true); this.board.focus(go.to); }
         return wait(t * 0.4);
       }
@@ -291,11 +295,12 @@ export class TV {
         for (let i = 1; i <= n; i++) {
           const a = wrap(f.from + dir * (i - 1)), b = wrap(f.from + dir * i), kind = hopKind(a, b), ms = hopMs(kind, n) * x;
           if (kind === 'twist') { this.show(eventCard(s, { k: 'twist', p: f.p, down: b >= HALF_N }, this.ctx())); this.beep(b >= HALF_N ? 'twistdown' : 'twistup'); setTimeout(() => this.board.twistFx(b >= HALF_N), ms * 0.55); if (el) { el.style.setProperty('--flip', ms + 'ms'); el.classList.add('flip'); } }
-          await this.board.travel(f.p, a, b, ms);
+          await this.board.travel(f.p, a, b, ms, kind === 'straight' && !this.quiet());
           if (el) el.classList.remove('flip');
+          if (kind === 'straight' && i < n) { this.beep('hop'); if (!this.quiet()) this.board.step(f.p); }
           if (this.board.moving !== f.p) return; // the table caught up while this token was on the road
         }
-        this.board.setShown(f.p, f.to); this.board.focus(f.to); setTimeout(() => this.board.ripple(f.p), 120); if (STOPS[f.to].type !== 'start') this.sting(f.to); return wait(350 * x);
+        this.board.setShown(f.p, f.to); this.board.focus(f.to); if (!this.quiet()) this.board.pulse(f.to, 'arrive'); setTimeout(() => this.board.ripple(f.p), 120); if (STOPS[f.to].type !== 'start') this.sting(f.to); return wait(350 * x);
       }
       case 'draw': this.faceDown = true; this.renderNow(); this.beep('card'); return wait(t);
       case 'card': { const el = this.$spot.firstElementChild; if (this.faceDown && el) { el.classList.remove('fresh'); el.classList.add('turned'); this.beep('flip'); } this.faceDown = false; this.renderNow(); if (!el || !el.classList.contains('turned')) this.beep('card'); this.beep(f.deck, 0.3); return wait(t); }
@@ -309,7 +314,7 @@ export class TV {
       case 'buy': case 'sold': this.board.update(s); this.board.pulse(f.stop, 'claim'); this.board.lot(-1); this.beep(f.k === 'buy' ? 'claim' : 'sold'); this.renderNow(); return wait(t);
       case 'nosale': this.board.lot(-1); return wait(t);
       case 'auction': this.render(); if (f.from !== 'exchange') this.beep('bell'); return wait(t);
-      case 'bid': this.renderSpot(); this.paddle(f.p, f.amt); this.beep('bid'); return;
+      case 'bid': this.renderSpot(); this.renderHouses(); this.paddle(f.p, f.amt); this.beep('bid'); return;
       case 'build': this.board.update(s); this.board.rise(f.stop, f.down); this.beep(f.down ? 'coin' : 'build'); if (!f.down) this.beep('pop', 0.5); return wait(t);
       case 'bankrupt': this.render(); this.beep('bad'); return wait(t);
       case 'mists': this.renderNow(); this.beep('mists'); return wait(t);
@@ -349,14 +354,28 @@ export class TV {
   }
   // The dice leave the roller's token and land in the tray.
   throwDice(pid, n) {
-    const a = this.spot(pid, false), tray = this.$now.querySelector('.dice'); if (this.quiet() || !a || !tray) return;
-    const r = tray.getBoundingClientRect(), sr = this.stage.getBoundingClientRect(), b = { x: (r.left - sr.left) / this.scale + 60, y: (r.top - sr.top) / this.scale + 36 };
-    for (let i = 0; i < n; i++) {
-      const el = h('<i class="flydie"></i>'); this.$float.appendChild(el); setTimeout(() => el.remove(), 700);
+    const a = this.spot(pid, false), dice = [...this.$spot.querySelectorAll('.bigdice .die')]; if (this.quiet() || !a || !dice.length) return;
+    const sr = this.stage.getBoundingClientRect();
+    for (let i = 0; i < Math.min(n, dice.length); i++) {
+      const el = h('<i class="flydie"></i>'); this.$float.appendChild(el); setTimeout(() => el.remove(), 560);
       if (!el.animate) continue;
-      const end = { x: b.x + i * 84, y: b.y }, mid = { x: (a.x + end.x) / 2, y: Math.min(a.y, end.y) - 120 }, at = (p, sc, rot) => `translate(${p.x.toFixed(0)}px,${p.y.toFixed(0)}px) scale(${sc}) rotate(${rot}deg)`;
-      el.animate([{ transform: at(a, 0.4, 0), opacity: 0 }, { transform: at(a, 0.6, 40), opacity: 1, offset: 0.08 }, { transform: at(mid, 1, 300), opacity: 1, offset: 0.55 }, { transform: at(end, 1.5, 540), opacity: 0.2 }], { duration: 460, delay: i * 50, easing: 'ease-out', fill: 'both' });
+      const r = dice[i].getBoundingClientRect(), end = { x: (r.left + r.width / 2 - sr.left) / this.scale, y: (r.top + r.height / 2 - sr.top) / this.scale };
+      const mid = { x: (a.x + end.x) / 2, y: Math.min(a.y, end.y) - 60 }, at = (p, sc, rot) => `translate(${p.x.toFixed(0)}px,${p.y.toFixed(0)}px) scale(${sc}) rotate(${rot}deg)`;
+      el.animate([{ transform: at(a, 0.4, 0), opacity: 0 }, { transform: at(a, 0.6, 40), opacity: 1, offset: 0.08 }, { transform: at(mid, 1.2, 300), opacity: 1, offset: 0.55 }, { transform: at(end, 2.4, 540), opacity: 0 }], { duration: 420, delay: i * 45, easing: 'ease-out', fill: 'both' });
     }
+  }
+  // The dice card in the spotlight. While the dice tumble their faces change; once settled the card shows the total and
+  // the picture of the stop the house is heading for.
+  rollCard(p, d, go, settled) {
+    clearInterval(this.tumble); this.tumble = null; if (!p) return;
+    const n = d.length, sum = d.reduce((a, b) => a + b, 0), same = new Set(d).size === 1, any = () => 1 + Math.floor(Math.random() * 6);
+    const faces = (list) => list.map(die).join('');
+    const side = `<div class="bigdice n${n} ${settled ? 'settled' : 'rolling'}${settled && same ? ' same' : ''}"><span class="faces">${faces(settled ? d : d.map(any))}</span><b class="sum">${settled ? sum : ''}</b></div>`;
+    const here = this.board.shown[p.id], stop = settled && go && !go.jump ? go.to : (here === undefined ? p.pos : here);
+    const to = settled && go && !go.jump ? STOPS[go.to] : null;
+    this.card = { tone: 'roll', label: settled && same ? (n === 3 ? 'Triples' : 'Doubles') : 'The roll', title: settled ? `${p.name} rolls ${sum}` : `${p.name} rolls`, long: p.name.length > 8, line: to ? `On to ${to.name}.` : settled ? '' : `From ${STOPS[stop].name}.`, stop, who: p, side };
+    this.renderSpot(!settled);
+    if (!settled && !this.quiet()) this.tumble = setInterval(() => { const el = this.$spot.querySelector('.bigdice.rolling .faces'); if (!el) { clearInterval(this.tumble); this.tumble = null; return; } el.innerHTML = faces(d.map(any)); }, 85);
   }
   // The richest house wears the crown. It is only moved between turns, so it does not flicker with every coin.
   crownLeader() {
@@ -408,6 +427,7 @@ export class TV {
     if (this.still === undefined) this.still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const a = this.spot(from, false), b = this.spot(to, true); if (this.still || !a || !b || !amt) return;
     const n = Math.abs(amt) <= 50 ? 3 : Math.abs(amt) <= 200 ? 5 : 8, x = speedX(this.state);
+    if (to !== 'bank') (this.cashDue || (this.cashDue = {}))[to] = Date.now() + 850 * x;
     for (let i = 0; i < n; i++) {
       const el = h('<i class="coin"></i>'); this.$float.appendChild(el); setTimeout(() => el.remove(), 2600 * x);
       if (!el.animate) continue;
@@ -467,15 +487,40 @@ export class TV {
   renderHouses() {
     const s = this.state, waiting = new Set(waitingOn(s)), turn = this.shownTurn();
     this.$houses.className = 'purses n' + s.players.length;
+    const lot = s.auction && !this.queue.some(f => f.k === 'auction') && (this.now === 'auction' || this.now === 'bid' || !this.running) ? s.auction : null;
+    // Coins count to their new total instead of jumping. Money on its way in a coin flight is counted as it arrives.
+    const seen = this.cashSeen || (this.cashSeen = {}), tw = this.cashTw || (this.cashTw = {}), shownCash = {}, counting = {}, at = Date.now(), x = speedX(s);
+    for (const p of s.players) {
+      const was = seen[p.id];
+      if (was !== undefined && was !== p.cash && !this.quiet()) {
+        const from = tw[p.id] ? tw[p.id].now : was, due = p.cash > from && this.cashDue && this.cashDue[p.id] > at ? this.cashDue[p.id] : at;
+        tw[p.id] = { from, to: p.cash, now: from, t0: due, ms: Math.min(700, 700 * x) };
+        if (!this.cashRaf) this.cashRaf = requestAnimationFrame(() => this.tickCash());
+      } else if (was !== p.cash) delete tw[p.id];
+      seen[p.id] = p.cash; shownCash[p.id] = tw[p.id] ? Math.round(tw[p.id].now) : p.cash; if (tw[p.id]) counting[p.id] = tw[p.id].to > tw[p.id].from ? 'up' : 'down';
+    }
     this.$houses.innerHTML = s.players.map((p) => {
       const stops = stopsOf(s, p.id).length;
       const lid = capOn(s, p.id);
-      const note = totalDebt(s, p.id) ? 'in debt' : p.inMists ? 'in the Mist' : lid ? `tolls held to ${lid}` : `${stops} ${stops === 1 ? 'stop' : 'stops'}`;
+      // While a lot is under the hammer the plates are the scoreboard: who holds the high bid, and who has dropped out.
+      const high = lot && lot.high === p.id, dropped = lot && !high && (lot.passed || []).includes(p.id);
+      const note = high ? `high bid ${lot.bid.toLocaleString('en-US')}` : dropped ? 'dropped out' : totalDebt(s, p.id) ? 'in debt' : p.inMists ? 'in the Mist' : lid ? `tolls held to ${lid}` : `${stops} ${stops === 1 ? 'stop' : 'stops'}`;
       const lead = this.leader === p.id;
-      return `<div class="purse ${turn === p.id ? 'active' : ''} ${waiting.has(p.id) && !this.running ? 'waiting' : ''} ${lead ? 'lead' : ''} ${lead && this.crownAt && Date.now() - this.crownAt < 1600 ? 'crowned' : ''}" data-id="${esc(p.id)}">
+      return `<div class="purse ${turn === p.id ? 'active' : ''} ${waiting.has(p.id) && !this.running ? 'waiting' : ''} ${lead ? 'lead' : ''} ${lead && this.crownAt && Date.now() - this.crownAt < 1600 ? 'crowned' : ''}${high ? ' bidlead' : ''}${dropped ? ' bidout' : ''}" data-id="${esc(p.id)}">
         <span class="tok" style="--pc:${p.color}">${icon(p.sigil, 26)}${lead ? `<i class="crownmark" title="In the lead">${icon('crown', 18)}</i>` : ''}</span>
-        <div class="who"><b>${esc(p.name)}</b><span class="cash">${money(p.cash)}</span><small class="${/stops?$/.test(note) ? 'plain' : ''}">${esc(note)} · worth ${netWorth(s, p.id).toLocaleString('en-US')}</small></div></div>`;
+        <div class="who"><b>${esc(p.name)}</b><span class="cash ${counting[p.id] || ''}">${money(shownCash[p.id])}</span><small class="${/stops?$/.test(note) ? 'plain' : ''}">${esc(note)} · worth ${netWorth(s, p.id).toLocaleString('en-US')}</small></div></div>`;
     }).join('');
+  }
+
+  tickCash() {
+    this.cashRaf = 0; const tw = this.cashTw || {}, at = Date.now(); let live = false;
+    for (const [id, w] of Object.entries(tw)) {
+      const k = Math.max(0, Math.min(1, (at - w.t0) / Math.max(1, w.ms))), e = 1 - (1 - k) ** 3; w.now = w.from + (w.to - w.from) * e;
+      const el = this.$houses.querySelector(`[data-id="${CSS.escape(id)}"] .cash`);
+      if (k >= 1) { delete tw[id]; if (el) { el.className = 'cash'; el.innerHTML = money(w.to); } }
+      else { live = true; if (el) { const c = 'cash ' + (w.to > w.from ? 'up' : 'down'); if (el.className !== c) el.className = c; el.innerHTML = money(Math.round(w.now)); } }
+    }
+    if (live) this.cashRaf = requestAnimationFrame(() => this.tickCash());
   }
 
   // Whose turn it is, what they are doing, and the dice.
@@ -485,7 +530,7 @@ export class TV {
     let status = '';
     if (p) {
       if (shake) status = 'shaking the dice';
-      else if (this.now === 'dice') status = 'rolling';
+      else if (this.now === 'dice') status = this.rolling || !this.dice ? 'rolling' : `rolled ${this.dice.reduce((a, b) => a + b, 0)}`;
       else if (this.now === 'move') status = 'on the road';
       else if (!t || t.p !== p.id || this.running) status = '';
       else if (s.debts.length) status = s.debts.map(x => `${x.from === p.id ? 'owes' : esc(getP(s, x.from).name) + ' owes'} ${x.amt} and is raising funds`).join(', ');
@@ -498,7 +543,7 @@ export class TV {
     }
     this.$now.innerHTML = `
       <div class="who">${p ? `<span class="tok xl" style="--pc:${p.color}">${icon(p.sigil, 50)}</span><div><small>Now playing</small><h2>${esc(p.name)}</h2><p class="status">${status}<span class="idle"></span></p></div>` : ''}</div>
-      <div class="dice n${diceFor(s.length)} ${this.rolling ? 'rolling' : ''} ${shake ? 'rattle' : ''}">${d ? d.map(die).join('') : '<span class="die ghost"></span>'.repeat(diceFor(s.length))}<span class="sum">${d && !this.rolling && !shake ? d.reduce((x, y) => x + y, 0) : ''}</span></div>`;
+      <div class="dice n${diceFor(s.length)} ${shake ? 'rattle' : ''}${d && !shake && !this.rolling && this.now === 'dice' ? ' landed' : ''}">${d && (shake || !this.rolling) ? d.map(die).join('') : '<span class="die ghost"></span>'.repeat(diceFor(s.length))}<span class="sum">${d && !this.rolling && !shake ? d.reduce((x, y) => x + y, 0) : ''}</span></div>`;
   }
 
   // The spotlight: a card for the last thing that happened, or the lot while an auction runs.
@@ -686,7 +731,7 @@ export class TV {
     this.endHtml = html; this.$ending.innerHTML = html; wireStory(this.$ending, s);
     this.recapKey = match;
     // The result is already on screen. The film is optional, even on a slow link.
-    import('./citadels.js?v=1317f8f2').then(({ mount }) => {
+    import('./citadels.js?v=414734c7').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
       this.recap = mount(this.$ending, s, this.liveEnd === match && !this.quiet(), this.muted);
     }).catch(() => { /* Keep the interactive round chart. */ });

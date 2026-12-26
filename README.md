@@ -18,6 +18,10 @@ roll, claim, bid, build, mortgage and trade.
 - The big screen shows who plays next, and the next player's phone gets a heads-up on whatever tab it is on
 - Need to stop early? The captain can call the last round from a phone or from the Menu: every house finishes the round being played, then the game ends with the usual chart and awards. It can be called off again
 - The stop a house is heading for lights up the moment the dice settle
+- The roll is the main event: large dice tumble in the spotlight, land with the total, and the card names the stop the house is heading for. Doubles turn gold
+- Tokens hop from stop to stop with a soft tap and a fading trail, coins count up and down on the house plates, and a ring finds the token whose turn begins
+- Phones never run ahead of the big screen: dice tumble on the phone until they land on the TV, and its header keeps the old stop and coins until the move has been shown
+- During an auction the house plates keep score: a gold ring on the high bid, and houses that dropped out step back
 - Completing a realm is a moment of its own: a card, a sound, and the realm's stops lit together while the rest of the board steps back
 - At the start of your turn your phone shows what reached you since your last one: money in, money out, and anything big
 - Share the result: the ending screen on each phone makes a picture of the standings and the story of the game for the group chat
@@ -38,7 +42,7 @@ roll, claim, bid, build, mortgage and trade.
 - A proper ending: the screen wears a gold edge in the last round, then a podium, confetti, and an award for every house at the table, such as The Traveler, Paying the Troll and Lost in the Mist
 - The awards are read out one at a time on the big screen before the result, each with its house's jingle. Phones give nothing away until they have been, and the captain or the big screen can skip
 - While the table fills, every seated phone can try its dice: hold to shake them beside its name on the big screen, let go to throw. It teaches the move and proves the sound works
-- A Calm switch on the big screen for a television that struggles: the fog stands still and there is no confetti, coin rain or flying dice
+- A Calm switch on the big screen for a television that struggles: the fog stands still and there is no confetti, coin rain, flying or tumbling dice, road marks or turn ring
 - Between rounds the big screen runs an award race: one award and the house in front for it, a different one each round, starting with the houses furthest behind
 - Tonight's scoreboard: once a game has been played, the lobby shows every house's wins and awards for the evening, on the big screen and on the phones, and keeps counting through every rematch
 - Time left: the big screen shows how long the rest of the game should take at the pace this table is actually playing, to the nearest five minutes

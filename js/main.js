@@ -1,13 +1,13 @@
 // Entry point: the start screen, and the three ways to sit at a table.
-import { Host, savedTable } from './host.js?v=1317f8f2';
-import { TV } from './tv.js?v=1317f8f2';
-import { Phone, rulesHtml } from './phone.js?v=1317f8f2';
-import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=1317f8f2';
-import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=1317f8f2';
-import { waitingOn, getP } from './engine.js?v=1317f8f2';
-import { miniBoard } from './board.js?v=1317f8f2';
-import { howStrip } from './howto.js?v=1317f8f2';
-import { icon, esc } from './icons.js?v=1317f8f2';
+import { Host, savedTable } from './host.js?v=414734c7';
+import { TV } from './tv.js?v=414734c7';
+import { Phone, rulesHtml } from './phone.js?v=414734c7';
+import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=414734c7';
+import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=414734c7';
+import { waitingOn, getP } from './engine.js?v=414734c7';
+import { miniBoard } from './board.js?v=414734c7';
+import { howStrip } from './howto.js?v=414734c7';
+import { icon, esc } from './icons.js?v=414734c7';
 
 const app = document.getElementById('app');
 const CFG = window.GC_CONFIG || {};
@@ -203,7 +203,7 @@ async function startPhone(code) {
   const sleep = stayAwake();
   const onShow = () => { if (document.visibilityState === 'visible') hello(); };
   document.addEventListener('visibilitychange', onShow);
-  session = { role: 'phone', code, stop() { alive = false; sleep(); document.removeEventListener('visibilitychange', onShow); clearInterval(timer); phone.destroy(); link && link.close(); } };
+  session = { role: 'phone', code, get phone() { return phone; }, stop() { alive = false; sleep(); document.removeEventListener('visibilitychange', onShow); clearInterval(timer); phone.destroy(); link && link.close(); } };
   setHash('join-' + code.toLowerCase());
 }
 

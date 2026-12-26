@@ -1,17 +1,17 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=1317f8f2';
-import * as E from './engine.js?v=1317f8f2';
-import { fxTime } from './host.js?v=1317f8f2';
-import { icon, money, esc, die, lumen } from './icons.js?v=1317f8f2';
-import { stopArt } from './art.js?v=1317f8f2';
-import { howStrip } from './howto.js?v=1317f8f2';
-import { eventCard, cardHtml, tradeList } from './cards.js?v=1317f8f2';
-import { storyHtml, wireStory } from './story.js?v=1317f8f2';
-import { resultFile } from './share.js?v=1317f8f2';
-import { Sound } from './sound.js?v=1317f8f2';
-import { confetti } from './alive.js?v=1317f8f2';
-import { goalBoard, goalsWhen } from './goals.js?v=1317f8f2';
+import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=414734c7';
+import * as E from './engine.js?v=414734c7';
+import { fxTime } from './host.js?v=414734c7';
+import { icon, money, esc, die, lumen } from './icons.js?v=414734c7';
+import { stopArt } from './art.js?v=414734c7';
+import { howStrip } from './howto.js?v=414734c7';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=414734c7';
+import { storyHtml, wireStory } from './story.js?v=414734c7';
+import { resultFile } from './share.js?v=414734c7';
+import { Sound } from './sound.js?v=414734c7';
+import { confetti } from './alive.js?v=414734c7';
+import { goalBoard, goalsWhen } from './goals.js?v=414734c7';
 
 const list = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '');
 // When a house's jingle plays, under each setting the table can choose.
@@ -65,7 +65,7 @@ export class Phone {
     this.render();
   }
   release() { this.pressing = false; if (this.renderHeld) { this.renderHeld = false; this.render(); } }
-  destroy() { clearInterval(this.clock); clearTimeout(this.wake); clearTimeout(this.pressTimer); clearTimeout(this.sureTimer); clearTimeout(this.lastTimer); if (this.onResize) window.removeEventListener('resize', this.onResize); if (this.onMotion) window.removeEventListener('devicemotion', this.onMotion); }
+  destroy() { clearInterval(this.clock); clearInterval(this.tumble); clearTimeout(this.diceWake); clearTimeout(this.rollBack); cancelAnimationFrame(this.cashRaf || 0); clearTimeout(this.wake); clearTimeout(this.pressTimer); clearTimeout(this.sureTimer); clearTimeout(this.lastTimer); if (this.onResize) window.removeEventListener('resize', this.onResize); if (this.onMotion) window.removeEventListener('devicemotion', this.onMotion); }
 
   // ---------- sound on the phone: only ever a jingle a player asks to hear ----------
   playJingle(id) {
@@ -253,7 +253,15 @@ export class Phone {
     if (!this.shakeOn() || now - (this.lastShake || 0) < 1800 || !s || !me) return;
     if (s.phase !== 'playing' || s.paused || s.auction || !s.turn || s.turn.p !== me.id || s.turn.stage !== 'roll' || E.hasDebt(s, me.id) || now < this.busyUntil) return;
     this.lastShake = now; try { if (canBuzz()) navigator.vibrate(40); } catch (e) { /* ignore */ }
-    this.learned(me.id, 'roll'); this.send({ k: 'roll' }, me.id);
+    this.learned(me.id, 'roll'); this.rolled(); this.send({ k: 'roll' }, me.id).then((res) => { if (res && !res.ok && !res.dup) { this.rollTap = 0; this.tumbling(false); this.render(); } });
+  }
+  // The dice are in the air from the moment of the tap. If the table never answers, the roll button comes back.
+  rolled() { this.rollTap = Date.now(); clearTimeout(this.rollBack); this.rollBack = setTimeout(() => { if (this.rollTap) { this.rollTap = 0; this.tumbling(false); this.render(); } }, 2600); this.render(); }
+  // While dice are tumbling on this phone their faces keep changing.
+  tumbling(on) {
+    if (!on) { clearInterval(this.tumble); this.tumble = null; return; }
+    if (this.tumble) return;
+    this.tumble = setInterval(() => { const el = this.root.querySelector('.card.moving .dice.rolling .faces'); if (!el) { clearInterval(this.tumble); this.tumble = null; return; } el.innerHTML = Array.from(el.children, () => die(1 + Math.floor(Math.random() * 6))).join(''); }, 95);
   }
 
   // A short buzz and chime when it is your move. Silent where the phone does not allow it.
@@ -268,6 +276,7 @@ export class Phone {
   toast(text, kind = 'bad', ms = 3200) {
     const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = text;
     this.$toasts.appendChild(el); setTimeout(() => el.remove(), ms);
+    while (this.$toasts.children.length > 3) this.$toasts.firstElementChild.remove(); // the newest three; older ones are in the log
   }
   async send(intent, as) {
     // A double tap must not act twice: the same one-shot move sent again within a second is dropped quietly.
@@ -300,7 +309,9 @@ export class Phone {
       this.lastFx = fresh[fresh.length - 1].n;
       if (prev && state.phase === 'playing') {
         const x = speedX(state), t = fresh.reduce((a, f) => a + fxTime(f, x), 0);
-        if (t) { this.busyUntil = Math.max(Date.now(), this.busyUntil) + Math.min(t, 12000 * x); clearTimeout(this.wake); this.wake = setTimeout(() => this.render(), this.busyUntil - Date.now() + 30); }
+        // The dice are shown here only once they have come to rest on the big screen, so no phone gives the roll away early.
+        { const from = Math.max(Date.now(), this.busyUntil); let acc = 0; for (const f of fresh) { if (f.k === 'dice') { this.diceAt = from + acc + fxTime(f, x) * 0.6; this.diceFor = f.n; this.rollTap = 0; clearTimeout(this.diceWake); this.diceWake = setTimeout(() => { this.tumbling(false); const me = this.actor(); if (me && f.p === me.id) { try { if (canBuzz()) navigator.vibrate(35); } catch (e) { /* no buzz on this phone */ } } this.render(); }, Math.max(0, this.diceAt - Date.now()) + 20); } acc += fxTime(f, x); } }
+        if (t) { this.busyUntil = Math.max(Date.now(), this.busyUntil) + Math.min(t, 12000 * x); if (fresh.some(f => f.k === 'dice')) this.diceUntil = this.busyUntil; clearTimeout(this.wake); this.wake = setTimeout(() => this.render(), this.busyUntil - Date.now() + 30); }
         // The last thing that happened to each house on this device, kept to show as a card once the big screen has played it.
         this.events = this.events || {};
         for (const f of fresh) {
@@ -405,7 +416,8 @@ export class Phone {
       case 'start': return this.send({ k: 'start' }, this.capId());
       case 'again': return this.send({ k: 'again' }, this.capId());
       case 'auto': return this.send({ k: 'auto', id: d.id, on: d.on === '1' }, this.capId() || mine);
-      case 'roll': case 'bail': case 'lantern': case 'buy': case 'decline': case 'stay': case 'endTurn': case 'raise': case 'pass':
+      case 'roll': this.rolled(); return this.send({ k: a }, d.as || mine).then((res) => { if (res && !res.ok && !res.dup) { this.rollTap = 0; this.tumbling(false); this.render(); } return res; });
+      case 'bail': case 'lantern': case 'buy': case 'decline': case 'stay': case 'endTurn': case 'raise': case 'pass':
         return this.send({ k: a }, d.as || mine);
       case 'speed': return this.send({ k: 'speed', v: d.v }, this.capId());
       case 'pause': return this.send({ k: 'pause', on: d.on === '1' }, mine || this.capId());
@@ -631,14 +643,33 @@ export class Phone {
       <button class="btn link" data-act="leave">Leave the table</button>`;
   }
 
+  // True the first time the roll button is drawn for a turn, so it can step forward once and then sit still.
+  arrived(key) { if (this.rollKey === key) return false; this.rollKey = key; return true; }
+  stillPhone() { if (this.still === undefined) this.still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); return this.still; }
+  tickCash() {
+    this.cashRaf = 0; const w = this.cashTw; if (!w) return;
+    const k = Math.max(0, Math.min(1, (Date.now() - w.t0) / w.ms)); w.now = w.from + (w.to - w.from) * (1 - (1 - k) ** 3);
+    const el = this.root.querySelector('header.me .purse .cash');
+    if (k >= 1) { this.cashTw = null; if (el) { el.className = 'cash'; el.innerHTML = money(w.to); } return; }
+    if (el) el.innerHTML = money(Math.round(w.now));
+    this.cashRaf = requestAnimationFrame(() => this.tickCash());
+  }
   header(me) {
-    const s = this.state, st = STOPS[me.pos], owe = E.totalDebt(s, me.id);
+    const s = this.state, owe = E.totalDebt(s, me.id);
+    // While the big screen is still playing a move out, the header keeps the stop and the coins from before it, and
+    // then counts the coins to their new total. The phone never runs ahead of the table.
+    const held = this.held || (this.held = {}), was = held[me.id], busy = s.phase === 'playing' && Date.now() < this.busyUntil && !!was;
+    if (!busy) {
+      if (was && was.cash !== me.cash && s.phase === 'playing' && !this.stillPhone()) { this.cashTw = { id: me.id, from: this.cashTw && this.cashTw.id === me.id ? this.cashTw.now : was.cash, to: me.cash, t0: Date.now(), ms: 650 }; this.cashTw.now = this.cashTw.from; if (!this.cashRaf) this.cashRaf = requestAnimationFrame(() => this.tickCash()); }
+      held[me.id] = { pos: me.pos, cash: me.cash };
+    }
+    const tw = this.cashTw && this.cashTw.id === me.id ? this.cashTw : null, cash = busy ? was.cash : tw ? Math.round(tw.now) : me.cash, st = STOPS[busy ? was.pos : me.pos];
     const seats = this.io.local ? this.localSeats().filter(p => !p.bot && !p.out) : [];
     return `${seats.length > 1 ? `<div class="aswho">${seats.map(p => `<button class="${p.id === me.id ? 'on' : ''}" data-act="as" data-id="${esc(p.id)}" style="--pc:${p.color}">${icon(p.sigil, 16)}${esc(p.name)}</button>`).join('')}</div>` : ''}
       <header class="me" style="--pc:${me.color}">
         <span class="tok lg">${icon(me.sigil, 32)}</span>
         <div class="who"><b>${esc(me.name)}</b><small>${me.out ? 'Folded' : me.inMists ? 'Lost in the Mist' : `${icon(SIDES[sideOf(me.pos)].glyph, 14)}${esc(st.name)}`}</small></div>
-        <div class="purse"><span class="cash">${money(me.cash)}</span><small>${owe ? `<em class="bad">owes ${owe}</em>` : `Round ${s.round}${s.maxRounds ? ' of ' + s.maxRounds + (s.round === s.maxRounds ? ', the last' : '') : ''}`}${me.lanterns ? ` · ${me.lanterns} ${me.lanterns > 1 ? 'Lanterns' : 'Lantern'}` : ''}</small></div>
+        <div class="purse"><span class="cash${tw ? (tw.to > tw.from ? ' up' : ' down') : ''}">${money(cash)}</span><small>${owe ? `<em class="bad">owes ${owe}</em>` : `Round ${s.round}${s.maxRounds ? ' of ' + s.maxRounds + (s.round === s.maxRounds ? ', the last' : '') : ''}`}${me.lanterns ? ` · ${me.lanterns} ${me.lanterns > 1 ? 'Lanterns' : 'Lantern'}` : ''}</small></div>
       </header>`;
   }
 
@@ -715,16 +746,21 @@ export class Phone {
     } else if (s.auction && !moving) {
       out.push(this.auctionCard(me));
     } else if (moving) {
-      const d = t.dice;
-      out.push(`<div class="card moving"><small class="eyebrow">${mine ? 'On the road' : esc(cur.name)}</small>${d ? `<div class="dice">${d.map(die).join('')}</div>` : ''}<p class="muted">Watch the big screen.</p>${!mine && nextUp ? '<p class="upnext"><b>You are up next</b></p>' : ''}</div>`);
+      // The dice stay on this card for the move they rolled. Anything else being shown on the big screen has no dice.
+      const d = Date.now() < (this.diceUntil || 0) ? t.dice : null, rolling = !!d && Date.now() < (this.diceAt || 0);
+      out.push(`<div class="card moving"><small class="eyebrow">${rolling ? (mine ? 'Rolling' : esc(cur.name) + ' rolls') : mine ? (d ? 'On the road' : 'On the big screen') : esc(cur.name)}</small>${d ? `<div class="dice ${rolling ? 'rolling' : 'landed'}"><span class="faces">${rolling ? d.map(() => die(1 + Math.floor(Math.random() * 6))).join('') : d.map(die).join('')}</span><b class="sum">${rolling ? '' : d.reduce((a, b) => a + b, 0)}</b></div>` : ''}<p class="muted">Watch the big screen.</p>${!mine && nextUp ? '<p class="upnext"><b>You are up next</b></p>' : ''}</div>`);
+      if (rolling) this.tumbling(true);
     } else if (mine) {
-      if (t.stage === 'roll') {
+      if (t.stage === 'roll' && this.rollTap && Date.now() - this.rollTap < 2500) {
+        out.push(`<div class="card moving"><small class="eyebrow">Rolling</small><div class="dice rolling"><span class="faces">${Array.from({ length: diceFor(s.length) }, () => die(1 + Math.floor(Math.random() * 6))).join('')}</span><b class="sum"></b></div><p class="muted">Watch the big screen.</p></div>`);
+        this.tumbling(true);
+      } else if (t.stage === 'roll') {
         const three = diceFor(s.length) === 3;
         if (!t.rolls && me.recap && !this.io.local) out.push(this.sinceCard(me.recap));
         if (me.inMists) out.push(`<div class="card act"><small class="eyebrow">Lost in the Mist</small><h2>Find your way out</h2><p class="muted">Roll ${three ? 'any pair' : 'doubles'} to walk free. Try ${me.mistTurns + 1} of 3. After the third you pay a guide and move on.</p>
           <button class="btn primary big" data-act="roll">Roll for ${three ? 'a pair' : 'doubles'}</button>
           <div class="row"><button class="btn ghost" data-act="bail" ${me.cash < RULES.bail ? 'disabled' : ''}>Pay a guide ${RULES.bail}</button>${me.lanterns ? '<button class="btn ghost" data-act="lantern">Use a Lantern</button>' : ''}</div><p class="hint due" hidden></p></div>`);
-        else { const canBuildNow = E.stopsOf(s, me.id).some(id => !E.whyNotBuild(s, me.id, id)); out.push(`<div class="card act"><small class="eyebrow">${t.rolls ? (three ? 'Triples' : 'Doubles') : 'Your turn'}</small>${this.coach(me, 'roll')}<button class="btn primary roll" data-act="roll">${icon('dice', 34)}<span>${t.rolls ? 'Roll again' : 'Roll the dice'}</span></button><p class="hint">${this.shakeOn() ? 'Shake your phone to roll, or tap. ' : ''}You can build or trade before you roll.</p>${canBuildNow ? this.coach(me, 'build') + '<button class="btn ghost big" data-act="tab" data-tab="deeds">Build first</button>' : ''}<p class="hint due" hidden></p></div>`); }
+        else { const canBuildNow = E.stopsOf(s, me.id).some(id => !E.whyNotBuild(s, me.id, id)); out.push(`<div class="card act"><small class="eyebrow">${t.rolls ? (three ? 'Triples' : 'Doubles') : 'Your turn'}</small>${this.coach(me, 'roll')}<button class="btn primary roll${this.arrived(`${s.round}:${me.id}:${t.rolls}`) ? ' enter' : ''}" data-act="roll">${icon('dice', 34)}<span>${t.rolls ? 'Roll again' : 'Roll the dice'}</span></button><p class="hint">${this.shakeOn() ? 'Shake your phone to roll, or tap. ' : ''}You can build or trade before you roll.</p>${canBuildNow ? this.coach(me, 'build') + '<button class="btn ghost big" data-act="tab" data-tab="deeds">Build first</button>' : ''}<p class="hint due" hidden></p></div>`); }
       } else if (t.stage === 'card') {
         const deck = t.card && t.card.deck === 'favor' ? 'Favor' : 'Fate';
         out.push(`<div class="card act flipcard"><small class="eyebrow">Your turn</small><button class="cardback ${deck.toLowerCase()}" data-act="flip" aria-label="Turn the ${deck} card over"><i>${icon(deck === 'Fate' ? 'fate' : 'favor', 54)}</i><b>${deck}</b></button><button class="btn primary big" data-act="flip">Turn it over</button><p class="hint">It turns itself over if you leave it.</p></div>`);

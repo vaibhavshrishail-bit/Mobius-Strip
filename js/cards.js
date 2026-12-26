@@ -2,10 +2,10 @@
 // phones show the ones that concern their own house. Each card is the poster of the stop involved, a
 // label, a title and one or two plain lines. Everything a card says comes from the event itself, so a
 // card played back a few seconds late still tells the truth about that moment.
-import { STOPS, RULES, CARDS, SIDES, REALMS, REALM_STOPS, GOALS, OMENS, OMEN_WORD, goalText, passWords, cardVoice, sideOf, twinOf, stopKind, bandStyle, MISTS_POS, diceFor } from './data.js?v=1317f8f2';
-import { stopArt } from './art.js?v=1317f8f2';
-import { howPic } from './howto.js?v=1317f8f2';
-import { icon, esc, lumen } from './icons.js?v=1317f8f2';
+import { STOPS, RULES, CARDS, SIDES, REALMS, REALM_STOPS, GOALS, OMENS, OMEN_WORD, goalText, passWords, cardVoice, sideOf, twinOf, stopKind, bandStyle, MISTS_POS, diceFor } from './data.js?v=414734c7';
+import { stopArt } from './art.js?v=414734c7';
+import { howPic } from './howto.js?v=414734c7';
+import { icon, esc, lumen } from './icons.js?v=414734c7';
 
 const DECK_STOP = { favor: { above: 3, below: 20 }, fate: { above: 13, below: 25 } };
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -125,6 +125,6 @@ export function cardHtml(c, shape = 'wide') {
     <div class="ecard-text"><span class="ecard-label">${esc(c.label)}</span>
       ${c.voice ? `<p class="ecard-voice">${esc(c.voice)}</p>` : ''}<h2>${esc(c.title)}</h2>
       <p class="ecard-line">${people}<span>${esc(c.line || '')}</span></p>${c.detail ? `<p class="ecard-detail">${esc(c.detail)}</p>` : ''}${c.extra || ''}${c.clock ? '<div class="clock"><i></i></div>' : ''}</div>
-    ${c.amt ? `<div class="ecard-amt">${c.unit ? lumen(26) : ''}<b>${esc(c.amt)}</b></div>` : ''}
+    ${c.side ? `<div class="ecard-side">${c.side}</div>` : ''}${c.amt ? `<div class="ecard-amt">${c.unit ? lumen(26) : ''}<b>${esc(c.amt)}</b></div>` : ''}
   </article>`;
 }
