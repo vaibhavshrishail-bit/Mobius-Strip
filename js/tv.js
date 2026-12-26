@@ -684,9 +684,9 @@ export class TV {
     this.endHtml = html; this.$ending.innerHTML = html; wireStory(this.$ending, s);
     this.recapKey = match;
     // The result is already on screen. The film is optional, even on a slow link.
-    import('./finale.js?v=e203c5f6').then(({ mount }) => {
+    import('./citadels.js?v=cit1').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
-      this.recap = mount(this.$ending, s, this.liveEnd === match && !this.quiet());
+      this.recap = mount(this.$ending, s, this.liveEnd === match && !this.quiet(), this.muted);
     }).catch(() => { /* Keep the interactive round chart. */ });
     const key = s.code + ':' + s.round + ':' + w.id + ':' + (s.endedAt || 0); if (this.confettiKey !== key) { this.confettiKey = key; confetti(this.stage, [w.color, '#f2b632', '#fbf6e9', w.color]); this.beep('win'); }
   }

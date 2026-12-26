@@ -106,25 +106,24 @@ Choose **Host on this screen** to watch four pawns cross the Möbius strip. **Se
 
 ## Closing cinematic
 
-After the awards, the host shows the winner, standings and rematch button immediately. A 25-second animation plays next to them. Use **Pause**, **Replay**, **Expand** or **Round chart**. Escape exits the expanded view. Calm mode, reduced motion and reopening a finished table keep the chart visible until you select **Show recap** and **Play recap**. Phones keep their existing results view.
+The host plays **Four Citadels** after the awards. The 18-second film shares the screen with the final standings and the rematch button. Use Pause, Replay, Mute, Expand or Round chart. Escape exits the expanded view. Calm mode, reduced motion and reopening a finished table leave the chart visible until the host chooses Show finale and Play finale. Phones keep their results view.
 
-The game host runs the following sequence locally in `js/finale.js`. GitHub Pages serves the code and fonts. No AI service, keys, video upload, extra hosting job or manual edits are needed per match. It plays on the host without saving a video file.
+- The first seven seconds honor the first paid house for each public goal. Multiple firsts share a seal. Later payouts and unclaimed goals are left out. With no firsts, the opening shows the omen.
+- Fog lifts over the Strip, then the victor's name and sigil appear. The city and its four spires are scenery shared by all matches. They do not count buildings.
+- The engine's first standing always wins. A cinematic title can recognize a sole lead in citadels, winning multiple goals first, or a sole lead in trades, tolls received, auction wins or distance, in that order. Otherwise the winner is Victor of Möbius. Titles do not affect scores, payouts or awards.
 
-| Seconds | What changes with each match |
-| --- | --- |
-| 0–5 | Two lanes on the twisted strip show final ownership in house colors, with flags and building levels. |
-| 5–10 | The leading traveler crosses the Twist. The distance is the engine's forward step count. The motion illustrates the journey. All tied leaders are named. |
-| 10–15 | The chart follows actual end-of-round net worth. A champion who overtook another house gets a comeback highlight. Otherwise the recap highlights the largest single-round gain or final worth. |
-| 15–20 | The champion's estate has a tower per held stop around a central seat. The spotlight goes to the highest building level, with list price breaking ties. |
-| 20–25 | The winner's color, crest, final worth and margin appear. Winner order comes directly from the game's standings. |
+The host loads static H.264/AAC streams from `cinema/citadels/` and draws the game data locally with `js/honours.js`. The 4K stream has a 1080p alternative for Data Saver, unsupported playback, slow loading or dropped frames. When neither plays, `js/finale.js` supplies the previous 25-second canvas recap. The chart remains available. No per-game render, service account or generation credits are required.
 
 ### Verify a change
 
 Run these commands at the repository root with Node 22 or newer.
 
 ```sh
+node cinema/test-citadels.mjs
 node cinema/test-finale.mjs
 node cinema/test.mjs
 ```
 
-The first test runs 180 games through the rules and bot engines, then checks playback and cleanup with a simulated screen. To check the real browser, start a table with rivals, call the last round and finish it. Skip or complete the awards. Check that the podium and rematch appear before the movie finishes. Toggle the chart, replay, expand and start a new game mid-replay. With Calm turned on, confirm the chart appears first. If the optional film module or canvas is unavailable, the chart and standings still work.
+The first test checks the new selection and player, the second the fallback, and the third the opening. For a TV check, start a local table with rivals, call the last round, then skip or finish the awards. Check the chart, sound, replay, expansion and rematch during playback. Repeat with Calm enabled. If autoplay begins silently, choose Unmute.
+
+Keep the packaged playlists, init files, fragments, font and license together in Git. To change the visuals, package new 16:9 H.264 High 24 fps and AAC-LC stereo streams as fMP4 VOD playlists in a new version directory, keeping the timed reveals aligned with the painter. Update the path and codec strings in `js/citadels.js` and cache versions through the host imports. Ordinary matches never rebuild the footage.
