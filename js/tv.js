@@ -1,18 +1,18 @@
-import { LobbyFilm } from './lobby-film.js?v=414734c7';
+import { LobbyFilm } from './lobby-film.js?v=b221fdb6';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=414734c7';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=414734c7';
-import { Board, W, H } from './board.js?v=414734c7';
-import { fxTime, ROUND_BEAT } from './host.js?v=414734c7';
-import { confetti, standingsBars, podium } from './alive.js?v=414734c7';
-import { eventCard, cardHtml } from './cards.js?v=414734c7';
-import { goalBoard, goalStrip } from './goals.js?v=414734c7';
-import { howStrip } from './howto.js?v=414734c7';
-import { Sound, stingOf } from './sound.js?v=414734c7';
-import { storyHtml, wireStory } from './story.js?v=414734c7';
-import { icon, money, esc, die, lumen } from './icons.js?v=414734c7';
+import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=b221fdb6';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=b221fdb6';
+import { Board, W, H } from './board.js?v=b221fdb6';
+import { fxTime, ROUND_BEAT } from './host.js?v=b221fdb6';
+import { confetti, standingsBars, podium } from './alive.js?v=b221fdb6';
+import { eventCard, cardHtml } from './cards.js?v=b221fdb6';
+import { goalBoard, goalStrip } from './goals.js?v=b221fdb6';
+import { howStrip } from './howto.js?v=b221fdb6';
+import { Sound, stingOf } from './sound.js?v=b221fdb6';
+import { storyHtml, wireStory } from './story.js?v=b221fdb6';
+import { icon, money, esc, die, lumen } from './icons.js?v=b221fdb6';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -497,6 +497,8 @@ export class TV {
         tw[p.id] = { from, to: p.cash, now: from, t0: due, ms: Math.min(700, 700 * x) };
         if (!this.cashRaf) this.cashRaf = requestAnimationFrame(() => this.tickCash());
       } else if (was !== p.cash) delete tw[p.id];
+      // Read off the clock here as well, so a screen that was hidden for a moment never keeps a stale figure.
+      if (tw[p.id]) { const w = tw[p.id], k = (at - w.t0) / Math.max(1, w.ms); if (k >= 1) delete tw[p.id]; else w.now = w.from + (w.to - w.from) * (1 - (1 - Math.max(0, k)) ** 3); }
       seen[p.id] = p.cash; shownCash[p.id] = tw[p.id] ? Math.round(tw[p.id].now) : p.cash; if (tw[p.id]) counting[p.id] = tw[p.id].to > tw[p.id].from ? 'up' : 'down';
     }
     this.$houses.innerHTML = s.players.map((p) => {
@@ -731,7 +733,7 @@ export class TV {
     this.endHtml = html; this.$ending.innerHTML = html; wireStory(this.$ending, s);
     this.recapKey = match;
     // The result is already on screen. The film is optional, even on a slow link.
-    import('./citadels.js?v=414734c7').then(({ mount }) => {
+    import('./citadels.js?v=b221fdb6').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
       this.recap = mount(this.$ending, s, this.liveEnd === match && !this.quiet(), this.muted);
     }).catch(() => { /* Keep the interactive round chart. */ });

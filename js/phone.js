@@ -1,17 +1,17 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=414734c7';
-import * as E from './engine.js?v=414734c7';
-import { fxTime } from './host.js?v=414734c7';
-import { icon, money, esc, die, lumen } from './icons.js?v=414734c7';
-import { stopArt } from './art.js?v=414734c7';
-import { howStrip } from './howto.js?v=414734c7';
-import { eventCard, cardHtml, tradeList } from './cards.js?v=414734c7';
-import { storyHtml, wireStory } from './story.js?v=414734c7';
-import { resultFile } from './share.js?v=414734c7';
-import { Sound } from './sound.js?v=414734c7';
-import { confetti } from './alive.js?v=414734c7';
-import { goalBoard, goalsWhen } from './goals.js?v=414734c7';
+import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=b221fdb6';
+import * as E from './engine.js?v=b221fdb6';
+import { fxTime } from './host.js?v=b221fdb6';
+import { icon, money, esc, die, lumen } from './icons.js?v=b221fdb6';
+import { stopArt } from './art.js?v=b221fdb6';
+import { howStrip } from './howto.js?v=b221fdb6';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=b221fdb6';
+import { storyHtml, wireStory } from './story.js?v=b221fdb6';
+import { resultFile } from './share.js?v=b221fdb6';
+import { Sound } from './sound.js?v=b221fdb6';
+import { confetti } from './alive.js?v=b221fdb6';
+import { goalBoard, goalsWhen } from './goals.js?v=b221fdb6';
 
 const list = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '');
 // When a house's jingle plays, under each setting the table can choose.
@@ -663,7 +663,10 @@ export class Phone {
       if (was && was.cash !== me.cash && s.phase === 'playing' && !this.stillPhone()) { this.cashTw = { id: me.id, from: this.cashTw && this.cashTw.id === me.id ? this.cashTw.now : was.cash, to: me.cash, t0: Date.now(), ms: 650 }; this.cashTw.now = this.cashTw.from; if (!this.cashRaf) this.cashRaf = requestAnimationFrame(() => this.tickCash()); }
       held[me.id] = { pos: me.pos, cash: me.cash };
     }
-    const tw = this.cashTw && this.cashTw.id === me.id ? this.cashTw : null, cash = busy ? was.cash : tw ? Math.round(tw.now) : me.cash, st = STOPS[busy ? was.pos : me.pos];
+    // The count is read off the clock here too, so a screen that was asleep or hidden never shows a stale figure.
+    let tw = this.cashTw && this.cashTw.id === me.id ? this.cashTw : null;
+    if (tw) { const k = (Date.now() - tw.t0) / tw.ms; if (k >= 1 || tw.to !== me.cash) { this.cashTw = null; tw = null; } else tw.now = tw.from + (tw.to - tw.from) * (1 - (1 - Math.max(0, k)) ** 3); }
+    const cash = busy ? was.cash : tw ? Math.round(tw.now) : me.cash, st = STOPS[busy ? was.pos : me.pos];
     const seats = this.io.local ? this.localSeats().filter(p => !p.bot && !p.out) : [];
     return `${seats.length > 1 ? `<div class="aswho">${seats.map(p => `<button class="${p.id === me.id ? 'on' : ''}" data-act="as" data-id="${esc(p.id)}" style="--pc:${p.color}">${icon(p.sigil, 16)}${esc(p.name)}</button>`).join('')}</div>` : ''}
       <header class="me" style="--pc:${me.color}">
