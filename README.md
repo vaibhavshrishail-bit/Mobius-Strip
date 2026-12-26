@@ -28,11 +28,12 @@ roll, claim, bid, build, mortgage and trade.
 - Auctions have theatre: a paddle goes up in the bidder's colour for every bid, and the last seconds are called going once, going twice
 - The richest house wears a crown on its token and its card, and between rounds the big screen shows every house's worth as bars
 - The board moves without getting in the way: buildings rise, a Citadel flies a pennant in its house colour, fog drifts over the Mist and thickens while a house is lost there, the Twist flashes as a house comes round it, and coins rain on Firstlight
-- Three public goals every game, drawn from ten (one each from Estate, Road and Purse). They open at half-time. Each is a race: the first house to reach one takes 1,500 coins, and a house that reaches it later takes half, once (1,000 and 500 in a Sprint). A goal met before half-time pays when they open, in the order houses met it. A house that has built cannot win one, so building and chasing the goals are two ways to play. None of them pays for buying everything, finishing a realm or building on it: they pay for single stops in many realms, blocking, twins, letting a stop go, free passage and bold bids
+- Three public goals every game, drawn from ten (one each from Estate, Road and Purse). They open at half-time. Each is a race: the first house to reach one takes 1,500 coins, and a house that reaches it later takes half, once (1,000 and 500 in a Sprint). The big screen keeps the three goals in view all game: when they open, who is first to each, and what the next house would take. A goal met before half-time pays when they open, in the order houses met it. A house with a building cannot win one, so building and chasing the goals are two ways to play. None of them pays for buying everything, finishing a realm or building on it: they pay for single stops in many realms, blocking, twins, letting a stop go, winning one back cheaply and bold bids
 - One omen every game, drawn from eight: a single rule that is different tonight, such as Twin Tide, Open Gates, One Bid or The Tithe Pot. Over an evening of rematches no goal or omen comes up twice until all of its kind have
 - Truces: a trade can grant free passage, one, three or five landings on the giver's stops with no toll. Granted both ways it is a truce
 - Four Favor and Fate cards act only on the richest house, the one worth most counting coins, stops and buildings: two grant free passage on its stops, two hold its tolls to 300 for two rounds
-- Rival houses chase the goals and make deals for them
+- The richest house, which four cards act on, is the one worth most as the card is turned over (coins, stops at their price or half if mortgaged, buildings at cost, less debt). The card names it and its worth, and the effect stays with that house
+- Rival houses chase the goals and deal with each other for them. They answer a person's offer but never put one in front of a person
 - Every house picks one of 24 jingles, played on the big screen when its turn starts. The captain or the big screen can set them to every turn, the first round only, or off
 - A proper ending: the screen wears a gold edge in the last round, then a podium, confetti, and an award for every house at the table, such as The Traveler, Paying the Troll and Lost in the Mist
 - The awards are read out one at a time on the big screen before the result, each with its house's jingle. Phones give nothing away until they have been, and the captain or the big screen can skip
@@ -106,24 +107,25 @@ Choose **Host on this screen** to watch four pawns cross the Möbius strip. **Se
 
 ## Closing cinematic
 
-The host plays **Four Citadels** after the awards. The 18-second film shares the screen with the final standings and the rematch button. Use Pause, Replay, Mute, Expand or Round chart. Escape exits the expanded view. Calm mode, reduced motion and reopening a finished table leave the chart visible until the host chooses Show finale and Play finale. Phones keep their results view.
+After the awards, the host shows the winner, standings and rematch button immediately. A 25-second animation plays next to them. Use **Pause**, **Replay**, **Expand** or **Round chart**. Escape exits the expanded view. Calm mode, reduced motion and reopening a finished table keep the chart visible until you select **Show recap** and **Play recap**. Phones keep their existing results view.
 
-- The first seven seconds honor the first paid house for each public goal. Multiple firsts share a seal. Later payouts and unclaimed goals are left out. With no firsts, the opening shows the omen.
-- Fog lifts over the Strip, then the victor's name and sigil appear. The city and its four spires are scenery shared by all matches. They do not count buildings.
-- The engine's first standing always wins. A cinematic title can recognize a sole lead in citadels, winning multiple goals first, or a sole lead in trades, tolls received, auction wins or distance, in that order. Otherwise the winner is Victor of Möbius. Titles do not affect scores, payouts or awards.
+The game host runs the following sequence locally in `js/finale.js`. GitHub Pages serves the code and fonts. No AI service, keys, video upload, extra hosting job or manual edits are needed per match. It plays on the host without saving a video file.
 
-The host loads static H.264/AAC streams from `cinema/citadels/` and draws the game data locally with `js/honours.js`. The 4K stream has a 1080p alternative for Data Saver, unsupported playback, slow loading or dropped frames. When neither plays, `js/finale.js` supplies the previous 25-second canvas recap. The chart remains available. No per-game render, service account or generation credits are required.
+| Seconds | What changes with each match |
+| --- | --- |
+| 0–5 | Two lanes on the twisted strip show final ownership in house colors, with flags and building levels. |
+| 5–10 | The leading traveler crosses the Twist. The distance is the engine's forward step count. The motion illustrates the journey. All tied leaders are named. |
+| 10–15 | The chart follows actual end-of-round net worth. A champion who overtook another house gets a comeback highlight. Otherwise the recap highlights the largest single-round gain or final worth. |
+| 15–20 | The champion's estate has a tower per held stop around a central seat. The spotlight goes to the highest building level, with list price breaking ties. |
+| 20–25 | The winner's color, crest, final worth and margin appear. Winner order comes directly from the game's standings. |
 
 ### Verify a change
 
 Run these commands at the repository root with Node 22 or newer.
 
 ```sh
-node cinema/test-citadels.mjs
 node cinema/test-finale.mjs
 node cinema/test.mjs
 ```
 
-The first test checks the new selection and player, the second the fallback, and the third the opening. For a TV check, start a local table with rivals, call the last round, then skip or finish the awards. Check the chart, sound, replay, expansion and rematch during playback. Repeat with Calm enabled. If autoplay begins silently, choose Unmute.
-
-Keep the packaged playlists, init files, fragments, font and license together in Git. To change the visuals, package new 16:9 H.264 High 24 fps and AAC-LC stereo streams as fMP4 VOD playlists in a new version directory, keeping the timed reveals aligned with the painter. Update the path and codec strings in `js/citadels.js` and cache versions through the host imports. Ordinary matches never rebuild the footage.
+The first test runs 180 games through the rules and bot engines, then checks playback and cleanup with a simulated screen. To check the real browser, start a table with rivals, call the last round and finish it. Skip or complete the awards. Check that the podium and rematch appear before the movie finishes. Toggle the chart, replay, expand and start a new game mid-replay. With Calm turned on, confirm the chart appears first. If the optional film module or canvas is unavailable, the chart and standings still work.

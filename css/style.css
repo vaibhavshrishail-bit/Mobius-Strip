@@ -116,6 +116,16 @@ button:disabled { cursor: not-allowed; }
 .ecard-detail { font: 500 22px/1.15 var(--ui); opacity: .78; }
 .ecard-who { display: inline-flex; align-items: center; gap: 5px; flex: none; }
 .ecard-who .to { width: 22px; height: 12px; background: currentColor; clip-path: polygon(0 35%, 60% 35%, 60% 0, 100% 50%, 60% 100%, 60% 65%, 0 65%); }
+/* Tonight's goals on the big screen's turn card: three chips in a row, each a name and where the race stands. */
+.ecard-goals { display: flex; gap: 8px; width: 100%; margin-top: 2px; }
+.gchip { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 5px 9px 5px 7px; border: 2px solid currentColor; border-radius: 9px; background: rgba(255, 255, 255, .45); }
+.ecard.below .gchip { background: rgba(255, 255, 255, .08); }
+.gchip .gb-ic { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #f2b632; color: #1d2038; border: 2px solid #1d2038; }
+.gchip-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.gchip b { font: 700 21px/1.05 var(--ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gchip-at { display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; }
+.gchip-at em { font: 600 19px/1.1 var(--ui); font-style: normal; opacity: .82; overflow: hidden; text-overflow: ellipsis; }
+.gchip.taken { background: rgba(72, 181, 130, .28); } .gchip.wait { border-style: dashed; }
 .ecard-amt { display: flex; align-items: center; gap: 6px; font: 800 62px/1 var(--display); padding-left: 8px; white-space: nowrap; }
 .ecard-who .to.both { clip-path: polygon(0 50%, 30% 0, 30% 35%, 70% 35%, 70% 0, 100% 50%, 70% 100%, 70% 65%, 30% 65%, 30% 100%); }
 .ecard.tone-bad .ecard-amt { color: #d9482b; } .ecard.below.tone-bad .ecard-amt { color: #ff8a70; }

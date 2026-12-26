@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, GOALS, OMENS, goalNeed, roundsFor, twinOf, sideOf, cardText, diceFor, speedX, passWords, goalBase } from './data.js?v=e203c5f6';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, GOALS, OMENS, goalNeed, roundsFor, twinOf, sideOf, cardText, diceFor, speedX, passWords, goalBase } from './data.js?v=1317f8f2';
 export { roundsFor };
 
 let NOW = 0;
@@ -243,7 +243,8 @@ export function goalAt(state, pid, g) {
       case 'keystone': return mine.some(id => REALM_STOPS[STOPS[id].realm] && REALM_STOPS[STOPS[id].realm].length === 3 && realms[STOPS[id].realm] === 1 && neededBy(state, id, pid)) ? 1 : 0;
       case 'ward': return mine.filter(id => { const t = state.owned[twinOf(id)]; return t && t.o !== pid && t.lv > 0; }).length;
       case 'walk': return st.walked || 0;
-      case 'pass': return state.players.filter(q => q.id !== pid && !q.out && passesOn(state, pid, q.id) > 0 && (st.passDeal || {})[q.id]).length;
+      case 'pass': return state.players.filter(q => q.id !== pid && !q.out && passesOn(state, pid, q.id) > 0 && (st.passDeal || {})[q.id]).length; // a goal of an earlier build, kept so a table saved then still reads
+      case 'long': return st.back || 0;
       case 'spoiler': return st.spoil || 0;
       case 'flip': return st.flip || 0;
       case 'lean': return st.lean || 0;
@@ -255,6 +256,16 @@ export function goalAt(state, pid, g) {
 }
 // The one house worth more than every other, or null while two share the lead.
 export function richest(state) { const w = alive(state).map(q => [netWorth(state, q.id), q.id]).sort((x, y) => y[0] - x[0]); return w.length > 1 && w[0][0] > w[1][0] ? w[0][1] : null; }
+// The same question with its working shown: who is worth most at this moment, by how much, and who is next. Worth is
+// coins, plus every stop at its price (half if mortgaged), plus buildings at what they cost, less any debt. If two
+// houses are level at the top there is no richest house. Cards read this at the moment they are turned over, and what
+// they do stays with the house named then, whoever is richest later.
+export function richestNow(state) {
+  const w = alive(state).map(q => ({ id: q.id, worth: netWorth(state, q.id) })).sort((x, y) => y.worth - x.worth);
+  if (w.length < 2) return { id: null, level: [] };
+  if (w[0].worth === w[1].worth) return { id: null, worth: w[0].worth, level: w.filter(x => x.worth === w[0].worth).map(x => x.id) };
+  return { id: w[0].id, worth: w[0].worth, next: w[1].id, nextWorth: w[1].worth, level: [] };
+}
 // The houses this one is at truce with: each has free passage left on the other's stops.
 export const passesOn = (state, pid, grantor) => { const p = getP(state, pid); return (p && p.pass && p.pass[grantor]) || 0; };
 export const truceWith = (state, pid) => state.players.filter(q => q.id !== pid && !q.out && passesOn(state, pid, q.id) > 0 && passesOn(state, q.id, pid) > 0).map(q => q.id);
@@ -529,16 +540,13 @@ function endGame(state, why) {
     const k = kinds.find(x => lead[x] && lead[x].id === r.id && !given.has(x));
     if (k) { given.add(k); won[r.id] = { k, id: r.id, n: lead[k].n }; }
   }
-  for (const r of upward) {
-    if (won[r.id]) continue;
-    const q = getP(state, r.id); let best = null;
-    for (const k of kinds) {
-      if (given.has(k)) continue; const n = val(k, q); if (!(n > 0)) continue;
-      const rank = live.filter(o => val(k, o) > n).length;
-      if (!best || rank < best.rank) best = { k, n, rank };
-    }
-    if (best) { given.add(best.k); won[r.id] = { k: best.k, id: r.id, n: best.n }; }
-  }
+  // The rest are matched so that nobody is left out: a house takes its best claim, and if another house already holds
+  // it, that house moves to its next best when it has one. Taking them one at a time could leave a house with nothing
+  // although an award for it was there.
+  const claims = (q) => kinds.filter(k => !given.has(k) && val(k, q) > 0).map(k => ({ k, rank: live.filter(o => val(k, o) > val(k, q)).length })).sort((a, b) => a.rank - b.rank).map(x => x.k);
+  const holder = {}, place = (q, seen) => { for (const k of claims(q)) { if (seen.has(k)) continue; seen.add(k); if (!holder[k] || place(getP(state, holder[k]), seen)) { holder[k] = q.id; return true; } } return false; };
+  for (const r of upward) if (!won[r.id]) place(getP(state, r.id), new Set());
+  for (const [k, id] of Object.entries(holder)) won[id] = { k, id, n: val(k, getP(state, id)) };
   state.awards = upward.map(r => won[r.id]).filter(Boolean);
   // The big screen reads the awards out one at a time before it shows the result. Until it has, or somebody skips
   // it, the result is not revealed and the phones wait.
@@ -681,17 +689,19 @@ function drawCard(state, p, deck, depth) {
     case 'perHolding': gain(state, p, stopsOf(state, p.id).length * e.amt, 'card'); break;
     case 'catchup': gain(state, p, hasRealm(state, p.id) ? e.lo : e.hi, 'card'); break;
     // The two cards that act on the house in front: the richest by worth, coins and stops and buildings together.
+    // The richest house is read now, as the card is turned over, and the card says who that is and what it is worth.
+    // What the card does then stays with that house, even if another overtakes it.
     case 'passage': {
-      const top = richest(state), lead = top ? getP(state, top) : null;
-      if (!lead) say(state, 'No house stands alone in front, so the card changes nothing.', 'info', p.id);
-      else if (lead.id === p.id) say(state, `${p.name} is the richest house, so the card is no use to it.`, 'info', p.id);
-      else { p.pass = p.pass || {}; const had = p.pass[lead.id] || 0; p.pass[lead.id] = Math.min(RULES.passMax, had + e.n); say(state, `${p.name} now holds ${passWords(p.pass[lead.id])} on the stops of ${lead.name}, the richest house.`, 'good', p.id); fx(state, { k: 'cardfx', kind: 'passage', p: p.id, to: lead.id, count: p.pass[lead.id] - had }); }
+      const top = richestNow(state), lead = top.id ? getP(state, top.id) : null, shown = { worth: top.worth, next: top.next, nextWorth: top.nextWorth };
+      if (!lead) { say(state, `No house is richest right now: ${top.level.map(id => getP(state, id).name).join(' and ')} are level${top.worth !== undefined ? ` on ${top.worth}` : ''}. The card does nothing.`, 'info', p.id); fx(state, { k: 'cardfx', kind: 'none', why: 'level', p: p.id, level: top.level, worth: top.worth }); }
+      else if (lead.id === p.id) { say(state, `${p.name} is the richest house right now, worth ${top.worth}, so the card does nothing for it.`, 'info', p.id); fx(state, { k: 'cardfx', kind: 'none', why: 'self', p: p.id, to: p.id, ...shown }); }
+      else { p.pass = p.pass || {}; const had = p.pass[lead.id] || 0; p.pass[lead.id] = Math.min(RULES.passMax, had + e.n); say(state, `${lead.name} is the richest house right now, worth ${top.worth}. ${p.name} now holds ${passWords(p.pass[lead.id])} on its stops, and keeps them whoever is richest later.`, 'good', p.id); fx(state, { k: 'cardfx', kind: 'passage', p: p.id, to: lead.id, count: p.pass[lead.id] - had, ...shown }); }
       break;
     }
     case 'cap': {
-      const top = richest(state), lead = top ? getP(state, top) : null;
-      if (!lead) say(state, 'No house stands alone in front, so the card changes nothing.', 'info', p.id);
-      else { state.cap = { p: lead.id, max: e.max, until: state.round + e.rounds - 1 }; say(state, `Until the end of round ${state.cap.until}, no stop of ${lead.name}, the richest house, charges more than ${e.max}.`, 'warn', p.id); fx(state, { k: 'cardfx', kind: 'cap', p: p.id, to: lead.id, max: e.max, until: state.cap.until }); }
+      const top = richestNow(state), lead = top.id ? getP(state, top.id) : null;
+      if (!lead) { say(state, `No house is richest right now: ${top.level.map(id => getP(state, id).name).join(' and ')} are level${top.worth !== undefined ? ` on ${top.worth}` : ''}. The card does nothing.`, 'info', p.id); fx(state, { k: 'cardfx', kind: 'none', why: 'level', p: p.id, level: top.level, worth: top.worth }); }
+      else { state.cap = { p: lead.id, max: e.max, until: state.round + e.rounds - 1 }; say(state, `${lead.name} is the richest house right now, worth ${top.worth}. Until the end of round ${state.cap.until} no stop of ${lead.name} charges more than ${e.max}, whoever is richest by then.`, 'warn', p.id); fx(state, { k: 'cardfx', kind: 'cap', p: p.id, to: lead.id, max: e.max, until: state.cap.until, worth: top.worth, next: top.next, nextWorth: top.nextWorth }); }
       break;
     }
     default: break;
@@ -757,11 +767,10 @@ function finishAuction(state) {
   state.auction = null;
   const p = a.high ? getP(state, a.high) : null;
   if (p && !p.out && p.cash >= a.bid) {
+    // Read as the hammer falls, before the winner pays: whether the winner is one of the smaller houses, and who is richest.
+    const small = underdogBonus(state, p.id) > 0, richest = richestNow(state).id;
     transfer(state, p, 'bank', a.bid, 'auction');
     const blocked = neededBy(state, s.id, p.id), others = alive(state).filter(q => q.id !== p.id);
-    // Read before the coins move: who holds least in hand, and who is worth most.
-    const small = underdogBonus(state, p.id) > 0;
-    const worths = alive(state).map(q => [netWorth(state, q.id), q.id]).sort((x, y) => y[0] - x[0]), richest = worths.length > 1 && worths[0][0] > worths[1][0] ? worths[0][1] : null;
     state.owned[s.id] = { o: p.id, lv: 0, m: false, via: 'auction' };
     if (p.st) { p.st.top = Math.max(p.st.top, a.bid); p.st.wins = (p.st.wins || 0) + 1; }
     // What the goals count: a win at under half the list price, a stop let go and won back for less, the stop
@@ -770,6 +779,7 @@ function finishAuction(state) {
     if (s.type !== 'hold') bump(p, 'roadsale');
     if (a.from === 'exchange') bump(p, 'market');
     if (small) bump(p, 'lean');
+    if (a.from === 'decline' && a.by === p.id && a.bid < s.price) bump(p, 'back'); // sent to auction by this house, and won back for less than its price
     if (richest && richest !== p.id && (a.bidders || []).includes(richest)) bump(p, 'march');
     if (state.story && a.bid > ((state.story.bid || {}).amt || 0)) state.story.bid = { r: state.round, p: p.id, stop: s.id, amt: a.bid };
     noteRealm(state, p.id);

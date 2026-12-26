@@ -1,6 +1,6 @@
 // Rival houses: a simple, readable AI that plays by the same intents as people.
-import { STOPS, RULES, REALMS, OWNABLE, GATES, WORKS, REALM_STOPS, GOALS, twinOf } from './data.js?v=e203c5f6';
-import { getP, hasDebt, totalDebt, liquidationValue, stopsOf, whyNotBuild, whyNotUnmortgage, unmortgageCost, buildCost, tradeProblem, goalAt, goalPrize, wonGoal, passesOn, gateChoices, neededBy, tollFor, tollFree, underdogBonus, goalAhead, wonList } from './engine.js?v=e203c5f6';
+import { STOPS, RULES, REALMS, OWNABLE, GATES, WORKS, REALM_STOPS, GOALS, twinOf } from './data.js?v=1317f8f2';
+import { getP, hasDebt, totalDebt, liquidationValue, stopsOf, whyNotBuild, whyNotUnmortgage, unmortgageCost, buildCost, tradeProblem, goalAt, goalPrize, wonGoal, passesOn, gateChoices, neededBy, tollFor, tollFree, underdogBonus, goalAhead, wonList } from './engine.js?v=1317f8f2';
 
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; }
 
@@ -132,6 +132,9 @@ function manage(state, p) {
 // to finish and cheap to build on, so its last stop is worth about half its citadel toll to either side.
 const topToll = (r) => Math.max(...REALM_STOPS[r].map(id => STOPS[id].rent[5]));
 
+// A rival proposes trades to other rivals. It does not put offers in front of people unless the table is set to
+// allow it; it still answers any offer a person makes to it.
+const mayAsk = (q) => RULES.rivalOffers === 'all' || !!q.bot;
 // Once every few rounds a rival tries to buy the last stop of a realm it nearly holds.
 function proposal(state, p) {
   if (state.trades.some(t => t.from === p.id || t.to === p.id)) return null;
@@ -141,7 +144,7 @@ function proposal(state, p) {
     if (mine.length !== set.length - 1) continue;
     const want = set.find(id => !mine.includes(id)), o = state.owned[want];
     if (!o || set.some(id => state.owned[id] && state.owned[id].lv > 0)) continue;
-    const owner = getP(state, o.o); if (!owner || owner.out) continue;
+    const owner = getP(state, o.o); if (!owner || owner.out || !mayAsk(owner)) continue;
     const total = set.reduce((a, id) => a + STOPS[id].price, 0);
     // Finishing a realm can close the goals to this house. It waits while they are worth more to it than the realm.
     if (RULES.goalBar && goalWorth(state, p.id) > Math.max(total * 0.95, topToll(r) * 0.58)) continue;
@@ -196,7 +199,7 @@ function goalDeal(state, p) {
     best = { mine, it: { k: 'trade', to, give, want } };
   };
   for (const q of state.players) {
-    if (q.id === me || q.out) continue;
+    if (q.id === me || q.out || !mayAsk(q)) continue;
     const truce = [{ ...none, passes: 3 }, { ...none, passes: 3 }];
     if (helps(q.id, truce[0], truce[1])) consider(q.id, truce[0], truce[1]);
     // free passage bought outright, for what its giver would take
@@ -242,7 +245,10 @@ function decide(state, pid) {
     const mood = 0.72 + 0.4 * hash(pid + ':' + a.stop + ':' + state.round);
     const next = a.high ? a.bid + RULES.bidStep : RULES.minBid;
     // A goal within reach is worth bidding for, on top of what the stop itself is worth.
-    const cap = Math.min(p.cash - reserve(state, pid) * 0.5, (stopValue(state, pid, a.stop) + goalPull(state, pid, a.stop, 'auction')) * mood + hammerPull(state, pid, a));
+    let cap = Math.min(p.cash - reserve(state, pid) * 0.5, (stopValue(state, pid, a.stop) + goalPull(state, pid, a.stop, 'auction')) * mood + hammerPull(state, pid, a));
+    // Long Way Round: a stop this house sent to auction is worth winning back for anything under its price, and
+    // not a coin more on the goal's account.
+    if (a.from === 'decline' && a.by === pid && chasing(state, pid, 'long')) { const under = STOPS[a.stop].price - RULES.bidStep; if (next <= under && countPull(state, pid, ['back']) > 0) cap = Math.max(cap, Math.min(under, p.cash)); }
     if (state.omen === 'onebid') {
       // One bid each: no feeling the way up, so a rival names most of what the lot is worth to it and stands by that.
       if ((a.bidders || []).includes(pid)) return { k: 'pass' };
@@ -277,6 +283,9 @@ function decide(state, pid) {
       if (v < s.price * 1.25 && pull <= 0 && p.cash >= s.price) {
         // Walk On By: letting this one go is worth a step toward the prize. Take the step when it beats the stop.
         if (chasing(state, pid, 'walk') && countPull(state, pid, ['walked']) > v - s.price) return { k: 'decline' };
+        // Long Way Round: send it to auction and try to win it back for less. About an even chance, weighed against what
+        // the stop is worth over its price. A rival tries this twice in a game at most, so a table is not kept bidding all night.
+        if (chasing(state, pid, 'long') && ((p.st && p.st.walked) || 0) < 2 && countPull(state, pid, ['back']) * 0.5 > v - s.price) return { k: 'decline' };
         // Under Finder's Fee a stop that is not worth its list price to this house is better let go for the fee.
         if (state.omen === 'fee' && v < s.price) return { k: 'decline' };
       }

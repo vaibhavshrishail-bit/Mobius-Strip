@@ -1,9 +1,9 @@
 // The host screen owns the game. It applies intents from phones, runs rival houses and
 // auction clocks, and sends the latest state back out.
-import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=e203c5f6';
-import { botIntent, stewardIntent } from './bot.js?v=e203c5f6';
-import { store, claudeDb } from './net.js?v=e203c5f6';
-import { moveMs, RULES, speedX } from './data.js?v=e203c5f6';
+import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=1317f8f2';
+import { botIntent, stewardIntent } from './bot.js?v=1317f8f2';
+import { store, claudeDb } from './net.js?v=1317f8f2';
+import { moveMs, RULES, speedX } from './data.js?v=1317f8f2';
 
 // The pause between rounds, when the big screen shows how every house stands.
 export const ROUND_BEAT = 2800;
@@ -28,7 +28,7 @@ export function fxBase(f) {
     case 'cash': return f.why === 'stipend' ? 2200 : f.why === 'exchange' ? 1600 : f.why === 'omen' ? 2200 : 0;
     case 'goal': return 3000;
     case 'goalsopen': return 3000;
-    case 'cardfx': return 2600;
+    case 'cardfx': return 3000;
     case 'debt': return 2000;
     case 'trade': return 3400;
     case 'notrade': return f.why === 'withdrawn' ? 0 : 2000;

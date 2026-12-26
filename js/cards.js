@@ -2,10 +2,10 @@
 // phones show the ones that concern their own house. Each card is the poster of the stop involved, a
 // label, a title and one or two plain lines. Everything a card says comes from the event itself, so a
 // card played back a few seconds late still tells the truth about that moment.
-import { STOPS, RULES, CARDS, SIDES, REALMS, REALM_STOPS, GOALS, OMENS, OMEN_WORD, goalText, passWords, cardVoice, sideOf, twinOf, stopKind, bandStyle, MISTS_POS, diceFor } from './data.js?v=e203c5f6';
-import { stopArt } from './art.js?v=e203c5f6';
-import { howPic } from './howto.js?v=e203c5f6';
-import { icon, esc, lumen } from './icons.js?v=e203c5f6';
+import { STOPS, RULES, CARDS, SIDES, REALMS, REALM_STOPS, GOALS, OMENS, OMEN_WORD, goalText, passWords, cardVoice, sideOf, twinOf, stopKind, bandStyle, MISTS_POS, diceFor } from './data.js?v=1317f8f2';
+import { stopArt } from './art.js?v=1317f8f2';
+import { howPic } from './howto.js?v=1317f8f2';
+import { icon, esc, lumen } from './icons.js?v=1317f8f2';
 
 const DECK_STOP = { favor: { above: 3, below: 20 }, fate: { above: 13, below: 25 } };
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -78,14 +78,18 @@ export function eventCard(state, f, ctx = {}) {
     }
     case 'cardfx': {
       // What a card aimed at the richest house did, with that house named.
-      const lead = P(f.to);
-      if (f.kind === 'cap') return { tone: 'info', label: 'Toll ceiling', title: lead.name, line: `No stop of ${lead.name}, the richest house, charges more than ${num(f.max)}.`, detail: `Until the end of round ${f.until}.`, stop: ctx.pos ? ctx.pos(f.to) : 0, who: lead };
-      return { tone: 'good', label: 'Free passage', title: `${p.name}`, line: `${p.name} takes ${passWords(f.count)} on the stops of ${lead.name}, the richest house.`, detail: 'A landing there costs nothing until they are used up.', stop: ctx.pos ? ctx.pos(f.p) : 0, who: p, to: lead, both: true };
+      // The card says who was richest as it was turned over and what that house was worth, so nobody has to ask.
+      const lead = P(f.to), was = f.worth !== undefined ? `, worth ${num(f.worth)}${f.next ? ` to ${P(f.next).name}’s ${num(f.nextWorth)}` : ''}` : '';
+      if (f.kind === 'none') return f.why === 'self'
+        ? { tone: 'info', label: 'No effect', title: p.name, line: `${p.name} is the richest house right now${was}.`, detail: 'This card acts on the richest house, so it does nothing for the house that drew it.', stop: ctx.pos ? ctx.pos(f.p) : 0, who: p }
+        : { tone: 'info', label: 'No effect', title: 'No richest house', line: `${(f.level || []).map(id => P(id).name).join(' and ')} are level${f.worth !== undefined ? ` on ${num(f.worth)}` : ''}.`, detail: 'With no single richest house, the card does nothing.', stop: ctx.pos ? ctx.pos(f.p) : 0, who: p };
+      if (f.kind === 'cap') return { tone: 'info', label: 'Toll ceiling', title: lead.name, line: `${lead.name} is the richest house right now${was}.`, detail: `No stop of ${lead.name} charges more than ${num(f.max)} until the end of round ${f.until}, whoever is richest by then.`, stop: ctx.pos ? ctx.pos(f.to) : 0, who: lead };
+      return { tone: 'good', label: 'Free passage', title: `${p.name}`, line: `${lead.name} is the richest house right now${was}.`, detail: `${p.name} takes ${passWords(f.count)} on ${lead.name}’s stops, and keeps them whoever is richest later.`, stop: ctx.pos ? ctx.pos(f.p) : 0, who: p, to: lead, both: true };
     }
     case 'goalsopen': {
       // Half-time, or the set round of a Saga: from here the three goals pay.
       const names = (state.goals || []).map(g => (GOALS[g.id] || {}).name).filter(Boolean);
-      return { tone: 'good', label: 'The goals are open', title: names.length === 3 ? `${names[0]}, ${names[1]} and ${names[2]}` : 'Tonight’s goals', line: 'The first house to reach one takes the prize. Later houses take half.', detail: 'A house that has built cannot win one.', pic: 'win', long: names.join('').length > 30 };
+      return { tone: 'good', label: 'The goals are open', title: names.length === 3 ? `${names[0]}, ${names[1]} and ${names[2]}` : 'Tonight’s goals', line: 'The first house to reach one takes the prize. Later houses take half.', detail: 'A house with a building can’t win one.', pic: 'win', long: names.join('').length > 30 };
     }
     case 'debt': return { tone: 'bad', label: 'In debt', title: `${p.name} owes ${num(f.amt)}`, line: 'Selling buildings and mortgaging stops to cover it.', stop: ctx.pos ? ctx.pos(f.p) : 0, who: p };
     case 'bankrupt': return { tone: 'bad', label: 'Ruined', title: p.name, line: f.saga ? 'The house cannot pay, and the Saga ends with it.' : `The bank takes back every stop. The house starts again with a Second Wind of ${RULES.grant}.`, stop: 18, who: p };
@@ -120,7 +124,7 @@ export function cardHtml(c, shape = 'wide') {
     <div class="ecard-pic">${pic}${c.stamp ? `<span class="ecard-stamp" style="--pc:${c.stamp.color}">${icon(c.stamp.sigil, 34)}</span>` : ''}${pips}</div>
     <div class="ecard-text"><span class="ecard-label">${esc(c.label)}</span>
       ${c.voice ? `<p class="ecard-voice">${esc(c.voice)}</p>` : ''}<h2>${esc(c.title)}</h2>
-      <p class="ecard-line">${people}<span>${esc(c.line || '')}</span></p>${c.detail ? `<p class="ecard-detail">${esc(c.detail)}</p>` : ''}${c.clock ? '<div class="clock"><i></i></div>' : ''}</div>
+      <p class="ecard-line">${people}<span>${esc(c.line || '')}</span></p>${c.detail ? `<p class="ecard-detail">${esc(c.detail)}</p>` : ''}${c.extra || ''}${c.clock ? '<div class="clock"><i></i></div>' : ''}</div>
     ${c.amt ? `<div class="ecard-amt">${c.unit ? lumen(26) : ''}<b>${esc(c.amt)}</b></div>` : ''}
   </article>`;
 }
