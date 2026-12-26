@@ -13,7 +13,7 @@ roll, claim, bid, build, mortgage and trade.
 - A card for everything that happens: the big screen shows it in a spotlight above the board, and the phones of the houses involved show it too
 - Rolling, buying, bidding, building and trading happen on the phones
 - A calm board: once the dice are rolled the rest of the board steps back and the stop in play stays lit, only the house whose turn it is lights up, and the ten stops nobody can own are drawn in grey with a dashed edge
-- Every house picks one of 24 colours and 24 sigils. The colours are measured to sit apart from every colour the board itself uses
+- Joining takes a name and one tap: a sigil, colour and jingle are picked from those still free, and **Make it yours** opens all 24 of each. The colours are measured to sit apart from every colour the board itself uses
 - During play the big screen keeps its tools behind one Menu button and shows the table code, with the QR code one button away
 - The big screen shows who plays next, and the next player's phone gets a heads-up on whatever tab it is on
 - Need to stop early? The captain can call the last round from a phone or from the Menu: every house finishes the round being played, then the game ends with the usual chart and awards. It can be called off again
@@ -34,6 +34,7 @@ roll, claim, bid, build, mortgage and trade.
 - The board moves without getting in the way: buildings rise, a Citadel flies a pennant in its house colour, fog drifts over the Mist and thickens while a house is lost there, the Twist flashes as a house comes round it, and coins rain on Firstlight
 - Three public goals every game, drawn from ten (one each from Estate, Road and Purse). They open at half-time. Each is a race: the first house to reach one takes 1,500 coins, and a house that reaches it later takes half, once (1,000 and 500 in a Sprint). The big screen keeps the three goals in view all game: when they open, who is first to each, and what the next house would take. A goal met before half-time pays when they open, in the order houses met it. A house with a building cannot win one, so building and chasing the goals are two ways to play. None of them pays for buying everything, finishing a realm or building on it: they pay for single stops in many realms, blocking, twins, letting a stop go, winning one back cheaply and bold bids
 - One omen every game, drawn from eight: a single rule that is different tonight, such as Twin Tide, Open Gates, One Bid or The Tithe Pot. Over an evening of rematches no goal or omen comes up twice until all of its kind have
+- Goals are said in plain words wherever they appear ("Let 3 stops go to auction", not just "Walk On By"): on the opening, on the big screen's turn card beside tonight's omen, and on every phone, where a tap opens the exact rule
 - Truces: a trade can grant free passage, one, three or five landings on the giver's stops with no toll. Granted both ways it is a truce
 - Four Favor and Fate cards act only on the richest house, the one worth most counting coins, stops and buildings: two grant free passage on its stops, two hold its tolls to 300 for two rounds
 - The richest house, which four cards act on, is the one worth most as the card is turned over (coins, stops at their price or half if mortgaged, buildings at cost, less debt). The card names it and its worth, and the effect stays with that house
@@ -48,18 +49,20 @@ roll, claim, bid, build, mortgage and trade.
 - Time left: the big screen shows how long the rest of the game should take at the pace this table is actually playing, to the nearest five minutes
 - Slow, Normal and Fast playback (a new table starts at Slow), and a pause any player can use
 - Nothing happens to a house silently: trade offers and their answers, the opening hand and the final round pop up on the phones involved, and a bar on every tab says when the table is waiting on you
+- Less at once: the Twist and the homecoming explain themselves once per house and then just play; a phone hears about an auction only if it joined it; a trade starts as stops and coins, with truces and free passage one tap away
+- Read from the couch: the words under the stops, realm names, plate notes and the desk are set larger, and the Larger text switch now reaches the board and plates too
 - How to play in eight pictures, the goals among them, with the full rules in words one tap behind (how to win, tonight's goals, then the turn), and tips on each phone the first time a player rolls, is offered a stop, bids or can build. Holdings warns before a first building that building closes tonight's goals
 - A sound of its own for every realm, made in the browser with no audio files
 - When the game ends, a chart of every house's worth round by round with the turning points marked
 - Shake a phone to roll (off until a player turns it on), and a large-text switch on the big screen
-- Live auctions on every phone when a stop is declined
+- Auctions are opt-in: when a stop is declined, every phone shows the lot in a few lines with one button, **Join the bidding**. Bid amounts appear only for the houses that join, and nobody else has to answer
 - Rules that keep the table close: hold a stop and you pay half toll on its twin; the two tithes take a share of what a house is worth; smaller houses collect a bigger Firstlight Stipend
 - Nobody is knocked out. A house that cannot pay hands its stops back to the bank, starts again with a Second Wind and plays on
 - A turn with nothing left to decide ends by itself, and an optional turn timer has a steward make the move for anyone who takes too long
 - Three to eight houses at a table. Rival AI houses can fill empty seats, so one or two people can still play
 - A one-screen mode for passing a single device around, and a seat on the host screen for anyone showing the board from their own phone
 - Sprint and Standard games end after a set number of rounds, which shrinks as the table grows. A Saga has no round limit and ends the moment any house is ruined
-- Every house starts with 1,500 coins, and the opening screen shows exactly what each house has
+- Every house starts with 1,500 coins. The opening screen is short: the coins, how the game is won, who rolls first, and tonight's three goals and omen, since those decide how a house will want to play
 - A Sprint is the short game: three dice every turn and about a third as many rolls as a Standard game
 
 ## If phones cannot join

@@ -2,10 +2,11 @@
 // phones show the ones that concern their own house. Each card is the poster of the stop involved, a
 // label, a title and one or two plain lines. Everything a card says comes from the event itself, so a
 // card played back a few seconds late still tells the truth about that moment.
-import { STOPS, RULES, CARDS, SIDES, REALMS, REALM_STOPS, GOALS, OMENS, OMEN_WORD, goalText, passWords, cardVoice, sideOf, twinOf, stopKind, bandStyle, MISTS_POS, diceFor } from './data.js?v=b221fdb6';
-import { stopArt } from './art.js?v=b221fdb6';
-import { howPic } from './howto.js?v=b221fdb6';
-import { icon, esc, lumen } from './icons.js?v=b221fdb6';
+import { STOPS, RULES, CARDS, SIDES, REALMS, REALM_STOPS, GOALS, OMENS, OMEN_WORD, goalText, goalShort, passWords, cardVoice, sideOf, twinOf, stopKind, bandStyle, MISTS_POS, diceFor } from './data.js?v=cdf676b6';
+import { stopArt } from './art.js?v=cdf676b6';
+import { howPic } from './howto.js?v=cdf676b6';
+import { goalStrip } from './goals.js?v=cdf676b6';
+import { icon, esc, lumen } from './icons.js?v=cdf676b6';
 
 const DECK_STOP = { favor: { above: 3, below: 20 }, fate: { above: 13, below: 25 } };
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -74,7 +75,8 @@ export function eventCard(state, f, ctx = {}) {
     case 'goal': {
       // A public goal is reached. What it asked for is read from the game, which fixed it at the start.
       const d = GOALS[f.g], g = (state.goals || []).find(x => x.id === f.g); if (!d) return null;
-      return { tone: 'good', label: 'Goal reached', title: d.name, line: `${p.name} ${f.nth > 1 ? 'reaches it too, and takes half the prize' : 'is the first to reach it, and takes the prize'}${f.pot ? `, with ${OMENS.pot.name}` : ''}.`, detail: (g ? goalText(g) : '') + (f.pot ? ` The pot held ${num(f.pot)}.` : ''), pic: 'win', who: p, stamp: p, amt: '+' + num(f.amt) };
+      // The goal is named by what it asked for, in plain words; its own name comes second.
+      return { tone: 'good', label: 'Goal reached', title: g ? goalShort(g) : d.name, long: true, line: `${p.name} ${f.nth > 1 ? 'reaches it too, and takes half the prize' : 'is the first to reach it, and takes the prize'}${f.pot ? `, with ${OMENS.pot.name}` : ''}.`, detail: `${d.name}.` + (f.pot ? ` The pot held ${num(f.pot)}.` : ''), pic: 'win', who: p, stamp: p, amt: '+' + num(f.amt) };
     }
     case 'cardfx': {
       // What a card aimed at the richest house did, with that house named.
@@ -88,8 +90,8 @@ export function eventCard(state, f, ctx = {}) {
     }
     case 'goalsopen': {
       // Half-time, or the set round of a Saga: from here the three goals pay.
-      const names = (state.goals || []).map(g => (GOALS[g.id] || {}).name).filter(Boolean);
-      return { tone: 'good', label: 'The goals are open', title: names.length === 3 ? `${names[0]}, ${names[1]} and ${names[2]}` : 'Tonight’s goals', line: 'The first house to reach one takes the prize. Later houses take half.', detail: 'A house with a building can’t win one.', pic: 'win', long: names.join('').length > 30 };
+      // The three goals are shown beneath in the same plain words as on every turn card.
+      return { tone: 'good', label: 'Tonight’s goals', title: 'The goals are open', line: 'First house to each takes the prize. Later houses take half.', extra: goalStrip(state), pic: 'win' };
     }
     case 'debt': return { tone: 'bad', label: 'In debt', title: `${p.name} owes ${num(f.amt)}`, line: 'Selling buildings and mortgaging stops to cover it.', stop: ctx.pos ? ctx.pos(f.p) : 0, who: p };
     case 'bankrupt': return { tone: 'bad', label: 'Ruined', title: p.name, line: f.saga ? 'The house cannot pay, and the Saga ends with it.' : `The bank takes back every stop. The house starts again with a Second Wind of ${RULES.grant}.`, stop: 18, who: p };
@@ -122,7 +124,7 @@ export function cardHtml(c, shape = 'wide') {
   const people = c.who ? `<span class="ecard-who">${tok(c.who)}${c.to ? `<i class="to ${c.both ? 'both' : ''}"></i>${tok(c.to)}` : ''}</span>` : '';
   return `<article class="ecard ${shape} tone-${c.tone} ${side}${c.long ? ' long' : ''}${c.facedown ? ' facedown' : ''}" style="${bandStyle(STOPS[c.stop])}">
     <div class="ecard-pic">${pic}${c.stamp ? `<span class="ecard-stamp" style="--pc:${c.stamp.color}">${icon(c.stamp.sigil, 34)}</span>` : ''}${pips}</div>
-    <div class="ecard-text"><span class="ecard-label">${esc(c.label)}</span>
+    <div class="ecard-text">${c.tags ? `<span class="ecard-tags"><span class="ecard-label">${esc(c.label)}</span>${c.tags}</span>` : `<span class="ecard-label">${esc(c.label)}</span>`}
       ${c.voice ? `<p class="ecard-voice">${esc(c.voice)}</p>` : ''}<h2>${esc(c.title)}</h2>
       <p class="ecard-line">${people}<span>${esc(c.line || '')}</span></p>${c.detail ? `<p class="ecard-detail">${esc(c.detail)}</p>` : ''}${c.extra || ''}${c.clock ? '<div class="clock"><i></i></div>' : ''}</div>
     ${c.side ? `<div class="ecard-side">${c.side}</div>` : ''}${c.amt ? `<div class="ecard-amt">${c.unit ? lumen(26) : ''}<b>${esc(c.amt)}</b></div>` : ''}

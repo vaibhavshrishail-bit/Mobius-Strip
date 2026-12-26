@@ -3,10 +3,10 @@
 // At the right-hand end the strip makes its half twist: a token riding the top goes off the edge and
 // comes back in on the left along the underside, and the other way round.
 // An SVG holds the two skies and the strip, so it stays sharp at any size. Tiles and tokens are DOM.
-import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=b221fdb6';
-import { tollNow, tollFree } from './engine.js?v=b221fdb6';
-import { icon, lumen, esc } from './icons.js?v=b221fdb6';
-import { stopArt } from './art.js?v=b221fdb6';
+import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=cdf676b6';
+import { tollNow, tollFree } from './engine.js?v=cdf676b6';
+import { icon, lumen, esc } from './icons.js?v=cdf676b6';
+import { stopArt } from './art.js?v=cdf676b6';
 
 export const W = 1920, H = 1080;
 const X0 = 34, PITCH = 98, TILE_W = 92;       // eighteen columns, one per pair of twins
@@ -91,7 +91,8 @@ export function miniBoard(ids = [1, 4, 8, 10, 12, 15, 16, 17]) {
 }
 
 // ---------- board DOM ----------
-const FOOT = { start: `collect ${RULES.stipend}`, favor: 'draw a card', fate: 'draw a card', mists: 'just passing', exchange: 'rings an auction', fogwall: 'up to the Mist' };
+// A word or two under the stops nobody can own, kept short so they can be set large.
+const FOOT = { start: `collect ${RULES.stipend}`, favor: 'draw a card', fate: 'draw a card', mists: 'just passing', exchange: 'auction', fogwall: 'to the Mist' };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // Where up to eight tokens stand inside one cell of the road.
 const SPOTS = [
@@ -179,7 +180,7 @@ export class Board {
         const toll = dark ? '' : s.type === 'works' ? `${tollNow(state, s.id, 1)}× roll` : String(tollNow(state, s.id));
         pips = o.m ? '' : o.lv >= 5 ? `<span class="pips citadel">${icon('tower', 18)}</span>` : o.lv > 0 ? `<span class="pips">${'<i></i>'.repeat(o.lv)}</span>` : '';
         html = `<span class="holder">${icon(owner.sigil, 18)}</span>${dark ? '<em>no toll</em>' : `<span class="toll ${s.type === 'works' ? 'words' : toll.length > 3 ? 'long' : ''}">${s.type === 'works' ? '' : '<small>toll</small>'}${toll}</span>`}`;
-      } else html = s.price ? `<span class="price">${lumen(14)}${s.price}</span>` : s.rate ? `<span class="plain">pay ${Math.round(s.rate * 100)}% of worth</span>` : `<span class="plain">${FOOT[s.type] || ''}</span>`;
+      } else html = s.price ? `<span class="price">${lumen(14)}${s.price}</span>` : s.rate ? `<span class="plain">pay ${Math.round(s.rate * 100)}%</span>` : `<span class="plain">${FOOT[s.type] || ''}</span>`;
       const key = (owner ? owner.color : '') + html + pips;
       if (el.dataset.key === key) return; el.dataset.key = key;
       el.classList.toggle('owned', !!owner); el.classList.toggle('mortgaged', !!(owner && o.m));

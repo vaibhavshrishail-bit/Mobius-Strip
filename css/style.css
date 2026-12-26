@@ -118,14 +118,17 @@ button:disabled { cursor: not-allowed; }
 .ecard-who .to { width: 22px; height: 12px; background: currentColor; clip-path: polygon(0 35%, 60% 35%, 60% 0, 100% 50%, 60% 100%, 60% 65%, 0 65%); }
 /* Tonight's goals on the big screen's turn card: three chips in a row, each a name and where the race stands. */
 .ecard-goals { display: flex; gap: 8px; width: 100%; margin-top: 2px; }
-.gchip { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 5px 9px 5px 7px; border: 2px solid currentColor; border-radius: 9px; background: rgba(255, 255, 255, .45); }
+.gchip { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 9px 5px 7px; border: 2px solid currentColor; border-radius: 9px; background: rgba(255, 255, 255, .45); min-height: 58px; }
 .ecard.below .gchip { background: rgba(255, 255, 255, .08); }
 .gchip .gb-ic { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #f2b632; color: #1d2038; border: 2px solid #1d2038; }
-.gchip-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.gchip b { font: 700 21px/1.05 var(--ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gchip-at { display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; }
-.gchip-at em { font: 600 19px/1.1 var(--ui); font-style: normal; opacity: .82; overflow: hidden; text-overflow: ellipsis; }
+.gchip b { flex: 1 1 auto; min-width: 0; font: 700 22px/1.08 var(--ui); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.gchip-by { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; } .gchip-by em { font: 700 15px/1 var(--ui); font-style: normal; opacity: .85; }
 .gchip.taken { background: rgba(72, 181, 130, .28); } .gchip.wait { border-style: dashed; }
+/* Beside the round on the turn card: tonight's omen, and when the goals open. */
+.ecard-tags { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; max-width: 100%; }
+.etag { display: inline-flex; align-items: center; gap: 6px; font: 700 20px/1 var(--ui); border: 2px solid #1d2038; border-radius: 5px; padding: 5px 9px 4px; white-space: nowrap; }
+.etag.omen { background: #1d2038; color: #f2c94c; } .etag.when { background: transparent; color: inherit; border-style: dashed; } .etag.when.open { border-style: solid; background: rgba(72, 181, 130, .28); }
+.ecard.below .etag { border-color: #f4eede; } .ecard.below .etag.omen { background: #f4eede; color: #1d2038; }
 .ecard-amt { display: flex; align-items: center; gap: 6px; font: 800 62px/1 var(--display); padding-left: 8px; white-space: nowrap; }
 .ecard-who .to.both { clip-path: polygon(0 50%, 30% 0, 30% 35%, 70% 35%, 70% 0, 100% 50%, 70% 100%, 70% 65%, 30% 65%, 30% 100%); }
 .ecard.tone-bad .ecard-amt { color: #d9482b; } .ecard.below.tone-bad .ecard-amt { color: #ff8a70; }
@@ -483,6 +486,24 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 .bigtext .desk .round b { font-size: 38px; } .bigtext .desk .round span { font-size: 24px; }
 .stage .purses .who b { font-size: 28px; } .stage .purses .cash { font-size: 44px; } .stage .purses .who small { font-size: 20px; }
 .stage .purses.n7 .who b, .stage .purses.n8 .who b { font-size: 24px; } .stage .purses.n7 .cash, .stage .purses.n8 .cash { font-size: 36px; } .stage .purses.n7 .who small, .stage .purses.n8 .who small { font-size: 18px; }
+/* A second pass for the couch: the words under the stops, the realm names, the notes on the house plates and the
+   desk were the smallest things on the screen. They are set larger, in the narrow face where the room is tight. */
+.stage .stop .foot .plain { font: 700 22px/0.98 'Sofia Sans Extra Condensed', var(--ui); opacity: .9; }
+.stage .stop .foot em { font-size: 22px; } .stage .stop .toll.long { font-size: 24px; } .stage .stop .toll.words { font-size: 23px; }
+.stage .ribbon b { font-size: 22px; height: 26px; top: -1px; }
+.stage .twist-plate b { font-size: 22px; }
+.stage .purses .who small { font: 700 24px/1.05 'Sofia Sans Extra Condensed', var(--ui); letter-spacing: .01em; }
+.stage .purses.n7 .who small, .stage .purses.n8 .who small { font-size: 21px; }
+.stage .now .who small { font-size: 21px; } .stage .now .status { font-size: 24px; }
+.stage .desk .seg { font-size: 20px; padding-inline: 8px; } .stage .desk .speed > span, .stage .desk .upnext small { font-size: 20px; }
+.stage .ecard-label { font-size: 21px; }
+/* Larger text now reaches the board and the plates too. */
+.bigtext .stop .foot { font-size: 30px; } .bigtext .stop .foot .plain { font-size: 22px; }
+.bigtext .ribbon b { font-size: 24px; height: 28px; top: -2px; }
+.bigtext .purses .who small { font-size: 27px; } .bigtext .purses.n7 .who small, .bigtext .purses.n8 .who small { font-size: 23px; }
+.bigtext .purses .who b { font-size: 31px; } .bigtext .purses.n7 .who b, .bigtext .purses.n8 .who b { font-size: 26px; }
+.bigtext .gchip b { font-size: 24px; } .bigtext .etag { font-size: 22px; }
+.bigtext .desk .seg { font-size: 22px; padding-inline: 7px; } .bigtext .desk .speed > span, .bigtext .desk .upnext small { font-size: 22px; }
 
 /* The bottom of the screen: one purse per house. */
 .purses { position: absolute; left: 14px; right: 14px; top: 946px; height: 120px; display: flex; gap: 10px; }
@@ -562,8 +583,18 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 .gb-omen .gb-text b { margin-top: 3px; }
 .gb-omen .gb-text p { color: #e6e1d0; }
 .opening.with-goals .open-card { gap: 14px; padding-block: 26px; }
-.opening.with-goals .open-card h1 { font-size: 58px; }
-.opening.with-goals .open-card > p { font-size: 25px; max-width: 78ch; }
+/* The opening's goals: three, each a few plain words, large enough for the couch. */
+.opening-goals { gap: 16px; margin-top: 10px; }
+.opening-goals h3 { font-size: 40px; gap: 18px; } .opening-goals h3 span { font-size: 27px; } .opening-goals h3 span b { color: #1d2038; }
+.opening-goals ol { gap: 16px; }
+.go-goal { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 16px; align-items: center; border: var(--edge); border-radius: 12px; background: #fff; color: #1d2038; padding: 18px 20px; box-shadow: 0 5px 0 #1d2038; }
+.go-goal .gb-ic { width: 60px; height: 60px; }
+.go-goal b { display: block; font: 800 36px/1.08 var(--display); }
+.go-goal small { display: block; font: 600 24px/1.1 var(--ui); color: var(--muted); margin-top: 6px; }
+.opening-goals .gb-omen { grid-template-columns: 60px minmax(0, 1fr); gap: 16px; padding: 16px 20px; } .opening-goals .gb-omen .gb-ic { width: 60px; height: 60px; }
+.opening-goals .gb-omen .gb-text small { font-size: 24px; } .opening-goals .gb-omen .gb-text b { font-size: 36px; } .opening-goals .gb-omen .gb-text p { font-size: 30px; line-height: 1.15; }
+.opening.with-goals .open-card > p { font-size: 32px; max-width: none; color: #1d2038; } .opening.with-goals .open-card > p b { font-weight: 700; }
+.opening.with-goals .open-card h1 { font-size: 64px; }
 .opening.with-goals .open-house { padding-block: 7px; }
 .rb-night { width: 470px; background: var(--bone); color: #1d2038; border: 3px solid #1d2038; border-radius: 14px; box-shadow: 0 8px 0 #1d2038; padding: 16px 18px 18px; animation: deal .3s cubic-bezier(.2, .9, .3, 1.15) both; }
 .rb-night .goalboard { gap: 8px; }
@@ -571,7 +602,7 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 .rb-night .goalboard h3 span { font-size: 20px; }
 .rb-night .goalboard ol { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .rb-night .gb-goal, .rb-night .gb-omen { padding: 9px 12px; }
-.rb-night .gb-text b { font-size: 24px; } .rb-night .gb-text p { font-size: 20px; }
+.rb-night .gb-text b { font: 700 25px/1.1 var(--ui); } .rb-night .gb-text p { font-size: 20px; } .rb-night .gb-goal { grid-template-columns: 46px minmax(0, 1fr); } .rb-night .goalboard h3 span b { color: #1d2038; }
 .pad .card.goals { padding: 14px; }
 .pad .goalboard { gap: 8px; }
 .pad .goalboard h3 { font-size: 20px; margin: 0; flex-direction: column; align-items: flex-start; gap: 3px; }
@@ -584,7 +615,26 @@ button.choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink
 .pad .gb-prize { font-size: 20px; gap: 3px; } .pad .gb-prize svg { width: 16px; height: 16px; }
 .pad .gb-by { max-width: 84px; } .pad .gb-by .tok { width: 30px; height: 30px; } .pad .gb-by b { font-size: 14px; }
 .pad .gb-goal.mine { background: color-mix(in srgb, var(--gold) 30%, #fff); }
-.notice-night { color: var(--muted); }
+.notice-night { color: var(--text); display: flex; flex-direction: column; gap: 6px; border-top: 2px solid rgba(29, 32, 56, .15); padding-top: 10px; }
+.notice-night > b { font: 800 19px/1 var(--display); } .notice-night p { margin: 0; color: var(--muted); } .notice-night p b { color: var(--text); }
+.notice-night ul { margin: 0; padding: 0 0 0 20px; display: grid; gap: 2px; } .notice-night li { font: 600 17px/1.18 var(--ui); }
+.notice-night > b small { font: 600 15px/1 var(--ui); color: var(--muted); margin-left: 6px; }
+/* The goals on a phone: each a few plain words; a tap opens the exact rule. */
+.pad .gb-goal { cursor: pointer; grid-template-columns: 30px minmax(0, 1fr) 22px; align-items: start; }
+.pad .gb-goal .gb-ic { width: 30px; height: 30px; } .pad .gb-goal .gb-ic svg { width: 17px; height: 17px; }
+.pad .gb-goal .gb-text b { font: 700 18px/1.15 var(--ui); }
+.pad .gb-goal .gb-text p { margin-top: 4px; } .pad .gb-name { color: var(--muted); font-weight: 600; margin-top: 2px; }
+.gb-more { font: 700 22px/1 var(--ui); color: var(--muted); text-align: center; align-self: center; }
+.pad .goalboard h3 span b { color: var(--text); font-weight: 700; }
+/* An auction this house has not joined: a few lines and one button. */
+.card.auction .amt.none { font-size: 30px; white-space: nowrap; }
+.card.auction.slim { gap: 8px; } .card.auction.slim h2 { font-size: 24px; margin: 0; } .card.auction.slim .amt { font-size: 32px; }
+.card.auction .btn.join { margin-top: 4px; }
+/* Joining: a name and one button, with the look picked for you beside it. */
+.lookrow { display: flex; align-items: center; gap: 12px; border: 2px dashed rgba(29, 32, 56, .35); border-radius: 10px; padding: 8px 10px; }
+.lookrow .tok { flex: none; } .lookname { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .lookname b { font: 700 18px/1.1 var(--ui); } .lookname small { font: 600 15px/1.1 var(--ui); color: var(--muted); }
+.lookrow .btn { flex: none; }
+.btn.tmore { margin: 2px 0 4px; }
 .open-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .open-grid.many { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .open-house { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; border: var(--edge); border-radius: 10px; padding: 10px 12px; background: #fff; }

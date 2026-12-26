@@ -1,7 +1,7 @@
 // Read the settled game only. The engine decides ties, pre-opening priority and eligibility.
-import { GOALS, OMENS, LEVEL_NAMES } from './data.js?v=b221fdb6';
-import { wonList } from './engine.js?v=b221fdb6';
-import { icon } from './icons.js?v=b221fdb6';
+import { GOALS, OMENS, LEVEL_NAMES } from './data.js?v=cdf676b6';
+import { wonList } from './engine.js?v=cdf676b6';
+import { icon } from './icons.js?v=cdf676b6';
 
 export function honours(game) {
   const players = game.players;

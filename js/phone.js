@@ -1,17 +1,18 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=b221fdb6';
-import * as E from './engine.js?v=b221fdb6';
-import { fxTime } from './host.js?v=b221fdb6';
-import { icon, money, esc, die, lumen } from './icons.js?v=b221fdb6';
-import { stopArt } from './art.js?v=b221fdb6';
-import { howStrip } from './howto.js?v=b221fdb6';
-import { eventCard, cardHtml, tradeList } from './cards.js?v=b221fdb6';
-import { storyHtml, wireStory } from './story.js?v=b221fdb6';
-import { resultFile } from './share.js?v=b221fdb6';
-import { Sound } from './sound.js?v=b221fdb6';
-import { confetti } from './alive.js?v=b221fdb6';
-import { goalBoard, goalsWhen } from './goals.js?v=b221fdb6';
+import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=cdf676b6';
+import * as E from './engine.js?v=cdf676b6';
+import { fxTime } from './host.js?v=cdf676b6';
+import { icon, money, esc, die, lumen } from './icons.js?v=cdf676b6';
+import { stopArt } from './art.js?v=cdf676b6';
+import { howStrip } from './howto.js?v=cdf676b6';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=cdf676b6';
+import { storyHtml, wireStory } from './story.js?v=cdf676b6';
+import { resultFile } from './share.js?v=cdf676b6';
+import { Sound } from './sound.js?v=cdf676b6';
+import { confetti } from './alive.js?v=cdf676b6';
+import { goalBoard, goalsWhen } from './goals.js?v=cdf676b6';
+import { goalShort } from './data.js?v=cdf676b6';
 
 const list = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '');
 // When a house's jingle plays, under each setting the table can choose.
@@ -23,10 +24,10 @@ const pref = (k) => { try { return localStorage.getItem(k); } catch (e) { return
 const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } };
 // What a new player is told the first time each thing comes up. Shown once per house per game, and never with Tips off.
 const COACH = {
-  roll: 'Tap to roll, or hold to shake the dice and let go to throw. Your token moves that many stops along the strip on the big screen, always left to right.',
-  buy: 'Claim it and every house that lands here pays you a toll. Send it to auction and every phone bids, yours included.',
-  auction: 'The highest bid when the bar empties wins the stop. Pass if it is too rich for you.',
-  build: 'You hold a whole realm, so its tolls are doubled. Open Holdings to build: every lodge raises the toll again. A house with a building can’t win tonight’s goals.',
+  roll: 'Tap to roll, or hold to shake the dice and let go to throw.',
+  buy: 'Claim it and every house that lands here pays you a toll. Or send it to auction, where any house may bid.',
+  auction: 'The highest bid when the bar empties wins the stop.',
+  build: 'You hold a whole realm, so its tolls are doubled. Build in Holdings to raise them again. A house with a building can’t win tonight’s goals.',
 };
 
 const TABS = [['play', 'Play', 'dice'], ['deeds', 'Holdings', 'deed'], ['trade', 'Trade', 'swap'], ['table', 'Table', 'table'], ['rules', 'Rules', 'book']];
@@ -101,16 +102,15 @@ export class Phone {
       this.later(f.why === 'toll' && from ? `+${f.amt} · ${from.name} pays your toll at ${STOPS[from.pos].name}` : f.why === 'ruin' ? `+${f.amt} · all that ${name(f.from)} could pay you` : `+${f.amt} from ${name(f.from)}`, 'good');
     } else if (f.k === 'pay' && f.from === me && f.to !== 'bank' && state.turn && state.turn.p !== me) {
       this.later(`−${f.amt} to ${name(f.to)}${f.why === 'card' ? ', by their card' : ''}`, 'bad');
-    } else if (f.k === 'sold' && f.p !== me) {
+    } else if (f.k === 'sold' && f.p !== me && this.bidOn === f.stop) {
       this.later(`${STOPS[f.stop].name} goes to ${name(f.p)} for ${f.amt}`, 'info');
-    } else if (f.k === 'nosale') {
-      this.later(`No bids. ${STOPS[f.stop].name} stays unclaimed.`, 'info');
     } else if ((f.k === 'lastcall' || (f.k === 'turn' && f.last)) && !this.finalShown) {
       this.finalShown = true; this.notices.push({ k: 'final', f, me });
     } else if (f.k === 'goal' && GOALS[f.g]) {
-      this.later(f.p === me ? `+${f.amt} · You reached the goal ${GOALS[f.g].name}` : `${name(f.p)} reached the goal ${GOALS[f.g].name}`, f.p === me ? 'good' : 'info');
+      const gg = (state.goals || []).find(x => x.id === f.g), what = gg ? goalShort(gg) : GOALS[f.g].name; // the goal in plain words, as everywhere else
+      this.later(f.p === me ? `+${f.amt} · Goal reached: ${what}` : `${name(f.p)} reached a goal: ${what}`, f.p === me ? 'good' : 'info');
     } else if (f.k === 'goalsopen') {
-      this.later('The goals are open. First to reach one takes the prize, later houses half.', 'good');
+      this.later('The goals are open. First house takes the prize, later houses half.', 'good');
     } else if (f.k === 'cardfx') {
       if (f.kind === 'none') { if (f.p === me) this.later(f.why === 'self' ? 'You are the richest house right now, so the card does nothing for you.' : 'No single house is richest right now, so the card does nothing.', 'info'); }
       else if (f.kind === 'cap') this.later(f.to === me ? `Toll ceiling: you were richest when the card was turned. Your stops charge ${f.max} at most until the end of round ${f.until}.` : `Toll ceiling: ${name(f.to)} was richest when the card was turned. Its stops charge ${f.max} at most until the end of round ${f.until}.`, f.to === me ? 'bad' : 'info');
@@ -149,7 +149,7 @@ export class Phone {
     if (me.bot && !this.io.local) return { text: 'A rival AI is playing for you', go: 'Take over', tone: 'info' };
     if (E.hasDebt(s, me.id)) return { text: `You owe ${E.totalDebt(s, me.id)}`, go: 'Settle it', tone: 'bad' };
     if (Date.now() < this.busyUntil) return null;
-    if (s.auction) { const a = s.auction; return a.high === me.id || a.passed.includes(me.id) ? null : { text: `Auction: ${STOPS[a.stop].name}`, go: 'Bid', tone: 'turn' }; }
+    if (s.auction) { const a = s.auction; return a.high === me.id || a.passed.includes(me.id) || E.hasDebt(s, me.id) ? null : this.bidding(a, me.id) ? { text: `Auction: ${STOPS[a.stop].name}`, go: 'Bid', tone: 'turn' } : { text: `Auction: ${STOPS[a.stop].name}`, go: 'Join', tone: 'info', quiet: true }; }
     if (s.turn.p !== me.id) return null;
     const st = s.turn.stage;
     if (st === 'done' && !E.canImprove(s, me.id) && !s.trades.some(x => x.to === me.id)) return null; // ends by itself
@@ -214,7 +214,7 @@ export class Phone {
     const dealt = (n.f.dealt && n.f.dealt[n.me]) || [], order = s.players.filter(p => !p.out), at = order.findIndex(p => p.id === n.me);
     const nth = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'][at] || 'later';
     const stops = dealt.length ? `<dl class="notice-list"><div><dt>Your ${dealt.length} stops to start with</dt><dd>${dealt.map(id => `<span class="nstop" style="${bandStyle(STOPS[id])}">${esc(STOPS[id].name)}</span>`).join('')}</dd></div></dl>` : '';
-    return wrap('good', s.length === 'sprint' ? 'Sprint game' : s.length === 'saga' ? 'Saga game' : 'Standard game', `You start with ${Number(n.f.cash).toLocaleString('en-US')} coins`, `${stops}<p>${diceFor(s.length) === 3 ? 'A Sprint: you roll three dice every turn. ' : ''}${at === 0 ? 'You roll first.' : `You roll ${nth}, after ${esc(order[at - 1].name)}.`} ${s.maxRounds ? `The richest house after ${s.maxRounds} rounds wins.` : 'The game ends when the first house is ruined, and the richest house wins.'}</p>${s.goals ? `<p class="notice-night"><b>Tonight’s goals:</b> ${esc(list(s.goals.map(g => (GOALS[g.id] || {}).name).filter(Boolean)))}. ${esc(goalsWhen(s))} They are on your Play screen.${OMENS[s.omen] ? ` <b>The ${OMEN_WORD}:</b> ${esc(OMENS[s.omen].name)}.` : ''}</p>` : ''}`);
+    return wrap('good', s.length === 'sprint' ? 'Sprint game' : s.length === 'saga' ? 'Saga game' : 'Standard game', `You start with ${Number(n.f.cash).toLocaleString('en-US')} coins`, `${stops}<p>${diceFor(s.length) === 3 ? 'A Sprint: you roll three dice every turn. ' : ''}${at === 0 ? 'You roll first.' : `You roll ${nth}, after ${esc(order[at - 1].name)}.`} ${s.maxRounds ? `The richest house after ${s.maxRounds} rounds wins.` : 'The game ends when the first house is ruined, and the richest house wins.'}</p>${s.goals ? `<div class="notice-night"><b>Tonight’s goals<small>${E.goalsOpen(s) ? 'open now' : `open in round ${E.goalsOpenAt(s)}`} · on your Play screen</small></b><ul>${s.goals.filter(g => GOALS[g.id]).map(g => `<li>${esc(goalShort(g))}</li>`).join('')}</ul>${OMENS[s.omen] ? `<p><b>The ${OMEN_WORD}, ${esc(OMENS[s.omen].name)}:</b> ${esc(OMENS[s.omen].text)}</p>` : ''}</div>` : ''}`);
   }
 
   // ---------- tips for new players ----------
@@ -333,7 +333,7 @@ export class Phone {
     if (prev) this.noteChange(prev, state);
     if (this.draft && (!E.getP(state, this.draft.to) || E.getP(state, this.draft.to).out)) this.draft = null;
     if (!this.io.local && state.phase === 'playing') {
-      const mine = E.waitingOn(state).includes(this.io.me()) && !(state.auction && state.auction.high === this.io.me());
+      const mine = !state.auction && E.waitingOn(state).includes(this.io.me()); // an auction asks nothing of a house that has not joined it
       const key = mine ? (state.auction ? 'a' + state.auction.stop : 't' + state.turn.p + state.turn.rolls + state.round) : '';
       if (mine && key !== this.cued) this.cue(); this.cued = key;
     }
@@ -382,6 +382,7 @@ export class Phone {
       case 'shake': setPref('gc-shake', d.v === 'on' ? 'on' : 'off'); if (d.v === 'on') this.enableMotion(true).then((ok) => { if (!ok) { setPref('gc-shake', 'off'); this.render(); } }); return this.render();
       case 'tab': this.tab = d.tab; this.sheet = null; return this.render();
       case 'as': this.as = d.id; this.draft = null; this.sureAt = 0; return this.render();
+      case 'lookMore': this.form.custom = true; this.form.name = (this.root.querySelector('#house-name') || {}).value || this.form.name; this.screen = ''; return this.render();
       case 'sigil': this.form.sigil = d.sigil; this.form.name = (this.root.querySelector('#house-name') || {}).value || this.form.name; this.screen = ''; return this.render();
       case 'color': this.form.color = d.color; this.form.name = (this.root.querySelector('#house-name') || {}).value || this.form.name; this.screen = ''; return this.render();
       case 'edit': this.editing = true; this.form = { name: me ? me.name : '', sigil: me ? me.sigil : null, color: me ? me.color : null, jingle: me ? me.jingle : null }; this.screen = ''; return this.render();
@@ -427,6 +428,8 @@ export class Phone {
         if (!(this.sureAt && Date.now() - this.sureAt < 8000)) { this.sureAt = Date.now(); clearTimeout(this.sureTimer); this.sureTimer = setTimeout(() => this.render(), 8100); return this.render(); }
         if (Date.now() - this.sureAt < 700) return undefined;
         this.sureAt = 0; return this.send({ k: 'bankrupt' }, mine);
+      case 'bidJoin': { const a = this.state.auction; if (a) { this.bidding(a, d.as || mine); this.joined.ids.add(d.as || mine); this.bidOn = a.stop; } return this.render(); }
+      case 'goalMore': this.goalShown = this.goalShown === d.goal ? null : d.goal; return this.render();
       case 'bid': return this.send({ k: 'bid', amt: Number(d.amt) }, d.as || mine);
       case 'gate': return this.send({ k: 'gate', to: Number(d.to) }, mine);
       case 'build': case 'sell': case 'mortgage': case 'unmortgage': {
@@ -442,6 +445,7 @@ export class Phone {
       case 'tCash': { const side = this.draft[d.side], max = E.getP(s, d.side === 'give' ? mine : this.draft.to).cash; side.cash = Math.max(0, Math.min(max, side.cash + Number(d.by))); return this.render(); }
       case 'tLantern': { const side = this.draft[d.side], max = E.getP(s, d.side === 'give' ? mine : this.draft.to).lanterns; side.lanterns = Math.max(0, Math.min(max, side.lanterns + Number(d.by))); return this.render(); }
       // Free passage: none, or 1, 3 or 5 landings on the giver's stops with no toll. A truce sets the same both ways.
+      case 'tMore': { if (this.draft) this.draft.more = true; return this.render(); }
       case 'tPass': { this.draft[d.side].passes = Number(d.n) || 0; return this.render(); }
       case 'tTruce': { this.draft.give.passes = this.draft.want.passes = Number(d.n) || 0; return this.render(); }
       case 'tSend': return this.send({ k: 'trade', to: this.draft.to, give: this.draft.give, want: this.draft.want }, mine).then(r => { if (r && r.ok) { this.draft = null; this.toast('Offer sent.', 'good'); this.render(); } });
@@ -480,7 +484,7 @@ export class Phone {
     this.$tabs.hidden = false;
     const offers = s.trades.filter(t => t.to === me.id).length, owe = E.hasDebt(s, me.id);
     const need = this.tab === 'play' ? null : this.needOf(me);
-    this.$tabs.innerHTML = TABS.map(([k, label, ic]) => `<button class="${this.tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${icon(ic, 22)}<span>${label}</span>${(k === 'trade' && offers) || (k === 'deeds' && owe) || (k === 'play' && need) ? '<i class="dot"></i>' : ''}</button>`).join('');
+    this.$tabs.innerHTML = TABS.map(([k, label, ic]) => `<button class="${this.tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${icon(ic, 22)}<span>${label}</span>${(k === 'trade' && offers) || (k === 'deeds' && owe) || (k === 'play' && need && !need.quiet) ? '<i class="dot"></i>' : ''}</button>`).join('');
     const needHtml = need ? `<button class="needbar tone-${need.tone}" data-act="tab" data-tab="play"><span>${esc(need.text)}</span><b>${esc(need.go)}</b></button>` : '';
     if (this.$need.innerHTML !== needHtml) this.$need.innerHTML = needHtml; this.$need.hidden = !need; this.root.querySelector('.pad').classList.toggle('has-need', !!need);
     const body = this.tab === 'deeds' ? this.viewDeeds(me) : this.tab === 'trade' ? this.viewTrade(me) : this.tab === 'table' ? this.viewTable(me) : this.tab === 'rules' ? this.viewRules() : this.viewPlay(me);
@@ -499,10 +503,17 @@ export class Phone {
   picks(except) {
     const others = this.state.players.filter(p => p.id !== except);
     const takenS = new Set(others.map(p => p.sigil)), takenC = new Set(others.map(p => p.color));
-    const sigil = this.form.sigil && !takenS.has(this.form.sigil) ? this.form.sigil : SIGILS.find(x => !takenS.has(x));
-    const color = this.form.color && !takenC.has(this.form.color) ? this.form.color : PLAYER_COLORS.find(x => !takenC.has(x));
+    // A look nobody chose yet is drawn at random from what is free, once per form, so six phones do not all open on the same sigil.
+    if (!this.form.dice) this.form.dice = [Math.random(), Math.random(), Math.random()];
+    const any = (list, r) => list[Math.min(list.length - 1, Math.floor(r * list.length))];
+    const freeS = SIGILS.filter(x => !takenS.has(x)), freeC = PLAYER_COLORS.filter(x => !takenC.has(x));
+    // The draw is kept while it stays free, so the look shown beside the name does not change when another house sits down.
+    const soft = this.form.soft || (this.form.soft = {});
+    const sigil = this.form.sigil && !takenS.has(this.form.sigil) ? this.form.sigil : soft.sigil && !takenS.has(soft.sigil) ? soft.sigil : any(freeS, this.form.dice[0]);
+    const color = this.form.color && !takenC.has(this.form.color) ? this.form.color : soft.color && !takenC.has(soft.color) ? soft.color : any(freeC, this.form.dice[1]);
     const takenJ = new Set(others.map(p => p.jingle)), free = JINGLES.filter(j => !takenJ.has(j.id));
-    const jingle = this.form.jingle && !takenJ.has(this.form.jingle) ? this.form.jingle : (free[0] || JINGLES[0]).id;
+    const jingle = this.form.jingle && !takenJ.has(this.form.jingle) ? this.form.jingle : soft.jingle && !takenJ.has(soft.jingle) ? soft.jingle : (any(free, this.form.dice[2]) || JINGLES[0]).id;
+    soft.sigil = sigil; soft.color = color; soft.jingle = jingle;
     return { takenS, takenC, sigil, color, jingle, freeJ: free };
   }
   sigilPicker(except) {
@@ -513,14 +524,18 @@ export class Phone {
       <label>Choose a colour <small>${esc(COLOR_NAMES[ci] || '')}</small></label><div class="swatches">${COLOR_ORDER.map(i => { const c = PLAYER_COLORS[i]; return `<button type="button" class="swatch ${c === color ? 'on' : ''}" style="--pc:${c}" data-act="color" data-color="${c}" ${takenC.has(c) ? 'disabled' : ''} aria-label="${COLOR_NAMES[i]}" title="${COLOR_NAMES[i]}"></button>`; }).join('')}</div>
       ${jingles}`;
   }
-  joinForm(label, except = null) {
-    return `<form class="joinform"><label for="house-name">Name your house</label>
+  // A new house needs only a name: its sigil, colour and jingle are picked for it from those still free, shown beside
+  // the name, and can be changed before sitting down or at any time in the lobby. full: the pickers are open.
+  joinForm(label, except = null, full = false) {
+    const open = full || this.form.custom, pk = this.picks(except), ci = PLAYER_COLORS.indexOf(pk.color), jn = JINGLES.find(j => j.id === pk.jingle) || JINGLES[0];
+    const look = open ? this.sigilPicker(except) : `<div class="lookrow"><span class="tok lg" style="--pc:${pk.color}">${icon(pk.sigil, 30)}</span><span class="lookname"><b>${esc(SIGIL_NAMES[pk.sigil] || '')}, ${esc((COLOR_NAMES[ci] || '').toLowerCase())}</b><small>${esc(jn.name)} jingle</small></span><button type="button" class="btn sm ghost" data-act="lookMore">Make it yours</button></div>`;
+    return `<form class="joinform${open ? '' : ' quick'}"><label for="house-name">Name your house</label>
       <input id="house-name" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="House name" enterkeyhint="done">
-      ${this.sigilPicker(except)}
+      ${look}
       <button class="btn primary big" type="submit">${label}</button></form>${this.io.local ? '' : this.textCtl()}`;
   }
   viewEdit(me) {
-    return `<div class="brand"><small>Table ${esc(this.state.code)}</small><h1>Your house</h1></div>${this.joinForm('Save', me.id)}<button class="btn link" data-act="editDone">Cancel</button>`;
+    return `<div class="brand"><small>Table ${esc(this.state.code)}</small><h1>Your house</h1></div>${this.joinForm('Save', me.id, true)}<button class="btn link" data-act="editDone">Cancel</button>`;
   }
   viewRules() {
     const sw = (act, on) => `<button class="seg ${on ? 'on' : ''}" data-act="${act}" data-v="on">On</button><button class="seg ${on ? '' : 'on'}" data-act="${act}" data-v="off">Off</button>`;
@@ -710,25 +725,40 @@ export class Phone {
       <div class="row"><button class="btn primary" data-act="tAccept" data-id="${tr.id}" data-as="${esc(me.id)}" ${s.auction ? 'disabled' : ''}>Accept</button><button class="btn ghost" data-act="tDecline" data-id="${tr.id}" data-as="${esc(me.id)}">Decline</button></div></div>`;
   }
 
+  // Has this house joined the bidding on the lot under the hammer? Joining is a tap on this phone; a house that has
+  // already bid is in. Nobody is asked to answer an auction they do not want.
+  bidding(a, pid) {
+    const key = `${a.stop}:${a.by}:${this.state.round}`;
+    if (!this.joined || this.joined.key !== key) { this.joined = { key, ids: new Set() }; this.bidOn = null; }
+    const yes = this.joined.ids.has(pid) || a.high === pid || (a.bidders || []).includes(pid);
+    if (yes) this.bidOn = a.stop;
+    return yes;
+  }
   auctionCard(me) {
     const s = this.state, a = s.auction, st = STOPS[a.stop], hi = a.high ? E.getP(s, a.high) : null, min = a.high ? a.bid + RULES.bidStep : RULES.minBid, one = s.omen === 'onebid';
     const who = this.io.local ? this.localSeats().filter(p => !p.bot && !p.out) : [me];
+    let anyIn = false;
     const rows = who.map(p => {
       let body;
+      const isIn = this.bidding(a, p.id);
       if (a.high === p.id) body = '<p class="lead">You hold the high bid.</p>';
-      else if (a.passed.includes(p.id)) body = '<p class="muted">Passed on this lot.</p>';
+      else if (a.passed.includes(p.id)) body = '<p class="muted">Out of this one.</p>';
       else if (E.hasDebt(s, p.id)) body = '<p class="muted">Settle your debt first.</p>';
       else if (one && (a.bidders || []).includes(p.id)) body = `<p class="muted">Your one bid is in${hi ? `, and ${esc(hi.name)} has bid more` : ''}.</p>`;
+      else if (!isIn) body = `<button class="btn primary big join" data-act="bidJoin" data-as="${esc(p.id)}" ${min > p.cash ? 'disabled' : ''}>Join the bidding</button>${min > p.cash ? '<p class="muted">You cannot cover the next bid.</p>' : ''}`;
       else {
         // Under One Bid there is no raising later, so the choices run up to the list price instead of a step or two above the last bid.
         const r5 = (v) => Math.round(v / 5) * 5, opts = one ? [...new Set([min, ...[0.25, 0.5, 0.75, 1].map(x => r5(st.price * x)).filter(v => v > min)])].filter((v, i) => i === 0 || v <= p.cash) : [min, min + 40, min + 90].filter((v, i) => i === 0 || v <= p.cash);
-        body = `${!this.io.local && this.outbid === a.stop && hi ? `<p class="lead outbid">${esc(hi.name)} has outbid you at ${a.bid}.</p>` : ''}${this.coach(p, 'auction')}<div class="bids">${opts.map(v => `<button class="btn ${v === min ? 'primary' : 'ghost'}" data-act="bid" data-amt="${v}" data-as="${esc(p.id)}" ${v > p.cash ? 'disabled' : ''}>Bid ${v}</button>`).join('')}<button class="btn ghost" data-act="pass" data-as="${esc(p.id)}">Pass</button></div>${one ? `<p class="muted onebid">${esc(OMENS.onebid.name)}: you bid once on this lot, so bid what it is worth to you.</p>` : ''}${min > p.cash ? '<p class="muted">You cannot cover the next bid.</p>' : ''}`;
+        body = `${!this.io.local && this.outbid === a.stop && hi ? `<p class="lead outbid">${esc(hi.name)} has outbid you at ${a.bid}.</p>` : ''}${this.coach(p, 'auction')}<div class="bids">${opts.map(v => `<button class="btn ${v === min ? 'primary' : 'ghost'}" data-act="bid" data-amt="${v}" data-as="${esc(p.id)}" ${v > p.cash ? 'disabled' : ''}>Bid ${v}</button>`).join('')}<button class="btn ghost" data-act="pass" data-as="${esc(p.id)}">Drop out</button></div>${one ? `<p class="muted onebid">${esc(OMENS.onebid.name)}: you bid once on this lot, so bid what it is worth to you.</p>` : ''}${min > p.cash ? '<p class="muted">You cannot cover the next bid.</p>' : ''}`;
       }
+      if (isIn || a.high === p.id) anyIn = true;
       return `<div class="bidder">${who.length > 1 ? `<h4><span class="tok sm" style="--pc:${p.color}">${icon(p.sigil, 14)}</span>${esc(p.name)} <small>${money(p.cash)}</small></h4>` : ''}${body}</div>`;
     }).join('');
+    const high = `<div class="high"><span class="amt${a.high ? '' : ' none'}">${a.high ? money(a.bid) : 'No bids yet'}</span><span>${hi ? `led by ${esc(hi.name)}` : `opening bid ${RULES.minBid}`}</span></div>`;
+    // A house that has not joined sees the lot in a few lines and one button. The full card is for the bidders.
+    if (!anyIn) return `<div class="card auction slim" style="${bandStyle(st)}"><small class="eyebrow">Auction</small><h2>${esc(st.name)}</h2><p class="muted">${esc(stopKind(st))} · list price ${st.price}</p>${high}<div class="clock"><i></i></div>${rows}</div>`;
     return `<div class="card auction" style="${bandStyle(st)}"><div class="lotpic">${stopArt(st.id, 'poster')}</div><small class="eyebrow">Auction</small><h2>${esc(st.name)}</h2><p class="muted">${esc(stopKind(st))} · list price ${st.price}</p>
-      <div class="high"><span class="amt">${a.high ? money(a.bid) : 'No bids yet'}</span><span>${hi ? `led by ${esc(hi.name)}` : `opening bid ${RULES.minBid}`}</span></div>
-      <div class="clock"><i></i></div>${rows}<button class="btn link" data-act="stop" data-stop="${st.id}">See the tolls</button></div>`;
+      ${high}<div class="clock"><i></i></div>${rows}<button class="btn link" data-act="stop" data-stop="${st.id}">See the tolls</button></div>`;
   }
 
   viewPlay(me) {
@@ -787,7 +817,7 @@ export class Phone {
       out.push(`<div class="card wait"><span class="tok lg" style="--pc:${cur.color}">${icon(cur.sigil, 30)}</span><div><small class="eyebrow">Now playing</small><h2>${esc(cur.name)}</h2><p class="muted">${what}</p>${nextUp ? '<p class="upnext"><b>You are up next</b></p>' : ''}</div></div>`);
     }
     if (!s.auction && !(mine && t.stage === 'buy')) out.push(`<button class="here" data-act="stop" data-stop="${me.pos}" style="${bandStyle(STOPS[me.pos])}">${icon(stopGlyph(STOPS[me.pos]), 20)}<span>You are at <b>${esc(STOPS[me.pos].name)}</b>, in the ${SIDES[sideOf(me.pos)].short}</span><i>details</i></button>`);
-    if (s.goals) out.push(`<div class="card goals">${goalBoard(s, me.id)}</div>`);
+    if (s.goals) out.push(`<div class="card goals">${goalBoard(s, me.id, this.goalShown || null)}</div>`);
     out.push(`<h3>Chronicle</h3><ul class="log">${s.log.slice(-5).reverse().map(l => `<li class="k-${l.kind}">${esc(l.text)}</li>`).join('')}</ul>`);
     return out.join('');
   }
@@ -802,7 +832,7 @@ export class Phone {
     const stillOpen = (s.goals || []).filter(g => !E.wonGoal(g, me.id)).map(g => (GOALS[g.id] || {}).name).filter(Boolean);
     const warn = stillOpen.length && !E.barred(s, me.id) && groups.some(g => g.whole) ? `<p class="hint goalwarn">A house with a building can’t win tonight’s goals. Still open to you: ${esc(stillOpen.join(', '))}.</p>` : '';
     const btn = (act, id, label, why, ok) => `<button class="btn sm ${act === 'build' || act === 'unmortgage' ? 'primary' : 'ghost'}" data-act="${act}" data-stop="${id}" ${why || !ok ? 'disabled' : ''} title="${esc(why || '')}">${label}</button>`;
-    return `<p class="worth">Net worth ${money(E.netWorth(s, me.id))} <small>${build ? 'You can build now.' : liq ? 'You can sell and mortgage now.' : 'Build on your own turn.'}</small></p>` + warn + groups.map(g => `<section class="realm" style="${g.size ? bandStyle(STOPS[g.ids[0]]) : `--c:${g.color}`}"><h3>${esc(g.title)}${g.size ? `<small>${g.whole ? 'whole realm' : `${g.ids.length} of ${g.size}`}</small>` : ''}</h3>${g.size && !g.whole ? `<p class="whynot realmhint">Hold all ${g.size} stops of ${esc(g.title)} to double their tolls and build on them.</p>` : ''}
+    return `<p class="worth">Net worth ${money(E.netWorth(s, me.id))} <small>${build ? 'You can build now.' : liq ? 'You can sell and mortgage now.' : 'Build on your own turn.'}</small></p>` + (groups.some(g => g.size && !g.whole) ? '<p class="whynot realmhint">Hold every stop of a realm to double its tolls and build there.</p>' : '') + warn + groups.map(g => `<section class="realm" style="${g.size ? bandStyle(STOPS[g.ids[0]]) : `--c:${g.color}`}"><h3>${esc(g.title)}${g.size ? `<small>${g.whole ? 'whole realm' : `${g.ids.length} of ${g.size}`}</small>` : ''}</h3>
       ${g.ids.map(id => {
         const st = STOPS[id], o = s.owned[id];
         const state = o.m ? 'mortgaged' : st.type === 'hold' ? (o.lv ? LEVEL_NAMES[o.lv].toLowerCase() : 'no buildings') : '';
@@ -829,19 +859,22 @@ export class Phone {
     // What is already promised: on the "give" side the passages they hold on my stops, on the "get" side mine on theirs.
     const held = (key) => (key === 'give' ? E.passesOn(s, them.id, me.id) : E.passesOn(s, me.id, them.id));
     const passTimes = (n) => (n === 1 ? 'once' : `${['', '', 'two', 'three', 'four', 'five'][n]} times`);
+    // Truces and free passage open from one button, so a plain swap of stops and coins stays a short form.
+    const more = !!(d.more || d.give.passes || d.want.passes);
     const side = (who, key, title) => {
       const ids = E.stopsOf(s, who.id), x = d[key];
       const chips = ids.map(id => { const st = STOPS[id], o = s.owned[id], locked = st.type === 'hold' && REALM_STOPS[st.realm].some(r => s.owned[r] && s.owned[r].lv > 0); return `<button class="tchip ${x.stops.includes(id) ? 'on' : ''}" style="${bandStyle(st)}" data-act="tStop" data-side="${key}" data-stop="${id}" ${locked ? 'disabled title="Sell the buildings in this realm first."' : ''}>${esc(st.name)}${o.m ? ' (mortgaged)' : ''}</button>`; }).join('') || '<p class="muted">No holdings.</p>';
       return `<section class="tside"><h4>${title}</h4><div class="tchips">${chips}</div>
         <div class="stepper"><span>Coins</span><button class="btn sm ghost" data-act="tCash" data-side="${key}" data-by="-50">−50</button><b class="num">${x.cash}</b><button class="btn sm ghost" data-act="tCash" data-side="${key}" data-by="10">+10</button><button class="btn sm ghost" data-act="tCash" data-side="${key}" data-by="50">+50</button><button class="btn sm ghost" data-act="tCash" data-side="${key}" data-by="200">+200</button></div>
-        <div class="stepper passrow"><span>Free passage</span>${[0, ...RULES.passChoices].map(n => `<button class="btn sm ${x.passes === n ? 'primary' : 'ghost'}" data-act="tPass" data-side="${key}" data-n="${n}" ${n && held(key) + n > RULES.passMax ? 'disabled' : ''}>${n || 'None'}</button>`).join('')}</div>
+        ${more ? `<div class="stepper passrow"><span>Free passage</span>${[0, ...RULES.passChoices].map(n => `<button class="btn sm ${x.passes === n ? 'primary' : 'ghost'}" data-act="tPass" data-side="${key}" data-n="${n}" ${n && held(key) + n > RULES.passMax ? 'disabled' : ''}>${n || 'None'}</button>`).join('')}</div>` : ''}
         ${x.passes ? `<p class="hint passhint">${key === 'give' ? `${esc(them.name)} may land on your stops ${passTimes(x.passes)} and pay no toll.` : `You may land on ${esc(them.name)}’s stops ${passTimes(x.passes)} and pay no toll.`}${held(key) ? ` ${key === 'give' ? 'They hold' : 'You hold'} ${held(key)} already.` : ''}</p>` : ''}
         ${who.lanterns ? `<div class="stepper"><span>Lanterns</span><button class="btn sm ghost" data-act="tLantern" data-side="${key}" data-by="-1">−</button><b class="num">${x.lanterns}</b><button class="btn sm ghost" data-act="tLantern" data-side="${key}" data-by="1">+</button></div>` : ''}</section>`;
     };
     const empty = (x) => !x.cash && !x.stops.length && !x.lanterns && !x.passes;
     const truce = `<div class="truce"><span>Truce</span>${RULES.passChoices.map(n => `<button class="btn sm ${d.give.passes === n && d.want.passes === n ? 'primary' : 'ghost'}" data-act="tTruce" data-n="${n}" ${Math.max(held('give'), held('want')) + n > RULES.passMax ? 'disabled' : ''}>${n} each</button>`).join('')}<small>Free passage both ways: land on each other’s stops that many times and pay nothing.</small></div>`;
-    out.push(`<div class="card composer"><h3>Trade with ${esc(them.name)}<button class="x" data-act="tradeClear" aria-label="Cancel">×</button></h3>${truce}${side(me, 'give', 'You give')}${side(them, 'want', 'You get')}
-      <button class="btn primary big" data-act="tSend" ${(empty(d.give) && empty(d.want)) || s.auction ? 'disabled' : ''}>Send the offer</button>${s.auction ? '<p class="hint">Offers wait until the auction is over.</p>' : empty(d.give) && empty(d.want) ? '<p class="hint">Tap a stop, add coins or offer free passage on either side first.</p>' : ''}${them.bot ? '<p class="hint">Rival houses answer at once. They rarely give away the last stop of a realm cheaply.</p>' : ''}</div>`);
+    out.push(`<div class="card composer"><h3>Trade with ${esc(them.name)}<button class="x" data-act="tradeClear" aria-label="Cancel">×</button></h3>${more ? truce : ''}${side(me, 'give', 'You give')}${side(them, 'want', 'You get')}
+      ${more ? '' : '<button class="btn ghost big tmore" data-act="tMore">Add a truce or free passage</button>'}
+      <button class="btn primary big" data-act="tSend" ${(empty(d.give) && empty(d.want)) || s.auction ? 'disabled' : ''}>Send the offer</button>${s.auction ? '<p class="hint">Offers wait until the auction is over.</p>' : empty(d.give) && empty(d.want) ? '<p class="hint">Tap a stop or add coins on either side first.</p>' : ''}${them.bot ? '<p class="hint">Rival houses answer at once. They rarely give away the last stop of a realm cheaply.</p>' : ''}</div>`);
     return out.join('');
   }
 

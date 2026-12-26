@@ -347,24 +347,26 @@ const word = (n) => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'
 export const GOAL_GROUPS = { estate: 'Estate', road: 'Road', purse: 'Purse' };
 export const GOALS = {
   // Estate: the shape of what a house holds, not the size of it.
-  seeds:    { group: 'estate', name: 'Light Touch',    prize: 1500,  of: (len, n) => (len === 'sprint' || n >= 7 ? 4 : 5), text: (n) => `Hold one stop in each of ${word(n)} realms, and never two in one realm.` },
-  keystone: { group: 'estate', name: 'Keystone',       prize: 1500,  of: 1, not: ['sprint'], text: () => 'Hold the third stop of a realm while another house holds the other two.' },
-  twins2:   { group: 'estate', name: 'Twin Keys',      prize: 1500, of: (len) => (len === 'sprint' ? 1 : 2), text: (n) => (n === 1 ? 'Hold a stop and its twin, the stop straight above or beneath it.' : `Hold ${word(n)} pairs of twins: a stop and the stop straight above or beneath it.`) },
-  ward:     { group: 'estate', name: 'Shield Wall',    prize: 1500, of: 2, not: ['sprint'], text: () => 'Hold the twins of two stops other houses have built on.' },
+  seeds:    { group: 'estate', name: 'Light Touch',    short: (n) => `One stop each in ${n} realms`, prize: 1500,  of: (len, n) => (len === 'sprint' || n >= 7 ? 4 : 5), text: (n) => `Hold one stop in each of ${word(n)} realms, and never two in one realm.` },
+  keystone: { group: 'estate', name: 'Keystone',       short: () => 'Block another house’s realm', prize: 1500,  of: 1, not: ['sprint'], text: () => 'Hold the third stop of a realm while another house holds the other two.' },
+  twins2:   { group: 'estate', name: 'Twin Keys',      short: (n) => (n === 1 ? 'Hold a pair of twins' : `Hold ${n} pairs of twins`), prize: 1500, of: (len) => (len === 'sprint' ? 1 : 2), text: (n) => (n === 1 ? 'Hold a stop and its twin, the stop straight above or beneath it.' : `Hold ${word(n)} pairs of twins: a stop and the stop straight above or beneath it.`) },
+  ward:     { group: 'estate', name: 'Shield Wall',    short: () => 'Hold twins of 2 built stops', prize: 1500, of: 2, not: ['sprint'], text: () => 'Hold the twins of two stops other houses have built on.' },
   // Road: what a house lets go, and where it may pass.
-  walk:     { group: 'road', name: 'Walk On By',       prize: 1500,  of: (len) => (len === 'sprint' ? 2 : 3), text: (n) => `Let ${word(n)} stops you could afford go to auction.` },
-  long:     { group: 'road', name: 'Long Way Round',   prize: 1500,  of: 1, text: () => 'Send a stop to auction, then win it there for less than its price.' },
+  walk:     { group: 'road', name: 'Walk On By',       short: (n) => `Let ${n} stops go to auction`, prize: 1500,  of: (len) => (len === 'sprint' ? 2 : 3), text: (n) => `Let ${word(n)} stops you could afford go to auction.` },
+  long:     { group: 'road', name: 'Long Way Round',   short: () => 'Auction a stop, win it for less', prize: 1500,  of: 1, text: () => 'Send a stop to auction, then win it there for less than its price.' },
   // Purse: bids and deals.
-  lean:     { group: 'purse', name: 'Underdog’s Bid',  prize: 1500, of: (len) => (len === 'sprint' ? 1 : 2), text: (n) => `Win ${n === 1 ? 'an auction' : `${word(n)} auctions`} while yours is one of the smaller houses.` },
-  spoiler:  { group: 'purse', name: 'Spoiler',         prize: 1500, of: 1, text: () => 'Win at auction the stop another house needed to complete a realm.' },
-  march:    { group: 'purse', name: 'Under Their Nose', prize: 1500, of: 1, text: () => 'Win an auction that the richest house at that moment bid in.' },
-  flip:     { group: 'road', name: 'Quick Hands',      prize: 1500, of: 1, not: ['sprint'], text: () => 'Trade away a stop you won at auction.' },
+  lean:     { group: 'purse', name: 'Underdog’s Bid',  short: (n) => (n === 1 ? 'Win an auction as a small house' : `Win ${n} auctions as a small house`), prize: 1500, of: (len) => (len === 'sprint' ? 1 : 2), text: (n) => `Win ${n === 1 ? 'an auction' : `${word(n)} auctions`} while yours is one of the smaller houses.` },
+  spoiler:  { group: 'purse', name: 'Spoiler',         short: () => 'Win a needed stop at auction', prize: 1500, of: 1, text: () => 'Win at auction the stop another house needed to complete a realm.' },
+  march:    { group: 'purse', name: 'Under Their Nose', short: () => 'Outbid the richest house', prize: 1500, of: 1, text: () => 'Win an auction that the richest house at that moment bid in.' },
+  flip:     { group: 'road', name: 'Quick Hands',      short: () => 'Trade away an auction win', prize: 1500, of: 1, not: ['sprint'], text: () => 'Trade away a stop you won at auction.' },
 };
 // Free passage, in words: "one free passage", "three free passages".
 export const passWords = (n) => (n === 1 ? 'one free passage' : `${word(n)} free passages`);
 // What a goal asks for at this table, fixed when the game starts.
 export const goalNeed = (id, length, houses) => { const g = GOALS[id]; return typeof g.of === 'function' ? g.of(length, houses) : g.of; };
 export const goalText = (g) => GOALS[g.id].text(g.of);
+// The same goal in a few plain words, for the places where there is room for no more: what to do, not what it is called.
+export const goalShort = (g) => (GOALS[g.id].short ? GOALS[g.id].short(g.of) : GOALS[g.id].name);
 
 // ---------- the omen ----------
 // One rule that is different tonight, drawn from eight when the game starts and announced with the goals. Each one
@@ -430,7 +432,7 @@ export const goalBase = (id, length) => (length === 'sprint' ? RULES.goalSprint 
 // these; the full rules sit behind them for anyone who wants the detail.
 export const HOWTO = [
   { pic: 'go',    head: 'Roll and move',  text: 'Tap the dice on your phone. Always left to right.' },
-  { pic: 'claim', head: 'Free stop',      text: 'Claim it, or everyone bids for it.' },
+  { pic: 'claim', head: 'Free stop',      text: 'Claim it, or any house may bid for it.' },
   { pic: 'toll',  head: 'Held stop',      text: 'Pay its toll, unless a truce gives you free passage.' },
   { pic: 'build', head: 'Whole realm',    text: 'All of one colour doubles tolls. Then build.' },
   { pic: 'twin',  head: 'Twins',          text: 'Hold a stop: pay half on the one beneath or above it.' },
@@ -491,6 +493,7 @@ export const RULEBOOK = [
   ] },
   { title: 'Auctions', lines: [
     `Bidding opens at ${RULES.minBid} and rises by at least ${RULES.bidStep}. Every bid restarts a short clock.`,
+    'Any house may join the bidding from its phone. Nobody has to.',
     'The highest bid when the clock runs out wins. If nobody bids, the stop stays free.',
   ] },
   { title: 'The richest house', lines: [

@@ -1,18 +1,18 @@
-import { LobbyFilm } from './lobby-film.js?v=b221fdb6';
+import { LobbyFilm } from './lobby-film.js?v=cdf676b6';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=b221fdb6';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=b221fdb6';
-import { Board, W, H } from './board.js?v=b221fdb6';
-import { fxTime, ROUND_BEAT } from './host.js?v=b221fdb6';
-import { confetti, standingsBars, podium } from './alive.js?v=b221fdb6';
-import { eventCard, cardHtml } from './cards.js?v=b221fdb6';
-import { goalBoard, goalStrip } from './goals.js?v=b221fdb6';
-import { howStrip } from './howto.js?v=b221fdb6';
-import { Sound, stingOf } from './sound.js?v=b221fdb6';
-import { storyHtml, wireStory } from './story.js?v=b221fdb6';
-import { icon, money, esc, die, lumen } from './icons.js?v=b221fdb6';
+import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=cdf676b6';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=cdf676b6';
+import { Board, W, H } from './board.js?v=cdf676b6';
+import { fxTime, ROUND_BEAT } from './host.js?v=cdf676b6';
+import { confetti, standingsBars, podium } from './alive.js?v=cdf676b6';
+import { eventCard, cardHtml } from './cards.js?v=cdf676b6';
+import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=cdf676b6';
+import { howStrip } from './howto.js?v=cdf676b6';
+import { Sound, stingOf } from './sound.js?v=cdf676b6';
+import { storyHtml, wireStory } from './story.js?v=cdf676b6';
+import { icon, money, esc, die, lumen } from './icons.js?v=cdf676b6';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -261,7 +261,8 @@ export class TV {
   async play(f) {
     const s = this.state, x = speedX(s), t = fxTime(f, x);
     this.now = f.k; if (f.k === 'turn') this.turnOf = f.p;
-    if (f.k !== 'move' && f.k !== 'auction') this.show(eventCard(s, f, this.ctx()));
+    // A house's first homecoming gets its card. After that the coins and the rain say it, and the spotlight stays on the move.
+    if (f.k !== 'move' && f.k !== 'auction' && !(f.k === 'cash' && f.again)) this.show(eventCard(s, f, this.ctx()));
     switch (f.k) {
       case 'open': this.render(); this.showOpening(f); await this.hold(t); this.$opening.hidden = true; return;
       case 'turn': {
@@ -294,7 +295,8 @@ export class TV {
         const n = Math.abs(f.steps), dir = Math.sign(f.steps), wrap = (v) => ((v % N) + N) % N;
         for (let i = 1; i <= n; i++) {
           const a = wrap(f.from + dir * (i - 1)), b = wrap(f.from + dir * i), kind = hopKind(a, b), ms = hopMs(kind, n) * x;
-          if (kind === 'twist') { this.show(eventCard(s, { k: 'twist', p: f.p, down: b >= HALF_N }, this.ctx())); this.beep(b >= HALF_N ? 'twistdown' : 'twistup'); setTimeout(() => this.board.twistFx(b >= HALF_N), ms * 0.55); if (el) { el.style.setProperty('--flip', ms + 'ms'); el.classList.add('flip'); } }
+          // The Twist explains itself once for each house. After that the flip on the board is enough.
+          if (kind === 'twist') { const seen = this.twisted || (this.twisted = new Set()); if (!seen.has(f.p)) { seen.add(f.p); this.show(eventCard(s, { k: 'twist', p: f.p, down: b >= HALF_N }, this.ctx())); } this.beep(b >= HALF_N ? 'twistdown' : 'twistup'); setTimeout(() => this.board.twistFx(b >= HALF_N), ms * 0.55); if (el) { el.style.setProperty('--flip', ms + 'ms'); el.classList.add('flip'); } }
           await this.board.travel(f.p, a, b, ms, kind === 'straight' && !this.quiet());
           if (el) el.classList.remove('flip');
           if (kind === 'straight' && i < n) { this.beep('hop'); if (!this.quiet()) this.board.step(f.p); }
@@ -444,17 +446,17 @@ export class TV {
     this.$float.appendChild(el); setTimeout(() => el.remove(), 1900);
   }
 
-  // What every house starts with, shown once as the game opens.
+  // The opening, shown once: what every house starts with, how the game is won, and tonight's goals and omen, since
+  // those decide how a house will want to play. Nothing else: the rest is on the board and in the rules.
   showOpening(f) {
     const s = this.state, dealt = f.dealt || {}, any = Object.keys(dealt).length > 0;
-    const total = STOPS.reduce((a, st) => a + (st.price || 0), 0), count = STOPS.filter(st => st.price).length;
+    const win = s.maxRounds ? `The richest house after ${s.maxRounds} rounds wins.` : 'The first house to be ruined ends the game, and the richest house wins.';
     this.$opening.innerHTML = `<div class="open-card"><span class="ecard-label">The opening</span>
       <h1>Every house starts with ${lumen(44)}${f.cash.toLocaleString('en-US')}${any ? ' and three stops' : ''}</h1>
-      <p>${any ? 'One cheap, one middling and one dear, dealt so every house opens worth about the same.' : `That buys about six average stops. All ${count} together cost ${total.toLocaleString('en-US')}, so nobody can have everything.`} Coming home to ${esc(STOPS[0].name)} pays ${RULES.stipend}.${diceFor(s.length) === 3 ? ` <b>A Sprint: three dice every turn, ${s.maxRounds} rounds.</b>` : ''}</p>
-      <div class="open-grid ${s.players.length > 4 ? 'many' : ''}">${s.players.map(p => `<div class="open-house"><span class="tok lg" style="--pc:${p.color}">${icon(p.sigil, 30)}</span><b>${esc(p.name)}</b><span class="cash">${money(f.cash)}</span>
-        ${(dealt[p.id] || []).length ? `<ul>${dealt[p.id].slice().sort((a, b) => a - b).map(id => `<li style="--c:${stopColor(STOPS[id])}"><i></i>${esc(STOPS[id].name)}<em>${STOPS[id].price}</em></li>`).join('')}</ul>` : ''}</div>`).join('')}</div>
-      ${goalBoard(s)}
-      <small>${esc(s.players[0].name)} takes the first turn.</small></div>`;
+      <p>${diceFor(s.length) === 3 ? '<b>A Sprint: three dice every turn.</b> ' : ''}${win} <b>${esc(s.players[0].name)} rolls first.</b></p>
+      ${any ? `<div class="open-grid ${s.players.length > 4 ? 'many' : ''}">${s.players.map(p => `<div class="open-house"><span class="tok lg" style="--pc:${p.color}">${icon(p.sigil, 30)}</span><b>${esc(p.name)}</b><span class="cash">${money(f.cash)}</span>
+        <ul>${(dealt[p.id] || []).slice().sort((a, b) => a - b).map(id => `<li style="--c:${stopColor(STOPS[id])}"><i></i>${esc(STOPS[id].name)}<em>${STOPS[id].price}</em></li>`).join('')}</ul></div>`).join('')}</div>` : ''}
+      ${goalOpening(s)}</div>`;
     this.$opening.classList.toggle('with-goals', !!s.goals);
     this.$opening.hidden = false; if (s.goals) this.beep('omen', 0.5);
   }
@@ -508,7 +510,7 @@ export class TV {
       const high = lot && lot.high === p.id, dropped = lot && !high && (lot.passed || []).includes(p.id);
       const note = high ? `high bid ${lot.bid.toLocaleString('en-US')}` : dropped ? 'dropped out' : totalDebt(s, p.id) ? 'in debt' : p.inMists ? 'in the Mist' : lid ? `tolls held to ${lid}` : `${stops} ${stops === 1 ? 'stop' : 'stops'}`;
       const lead = this.leader === p.id;
-      return `<div class="purse ${turn === p.id ? 'active' : ''} ${waiting.has(p.id) && !this.running ? 'waiting' : ''} ${lead ? 'lead' : ''} ${lead && this.crownAt && Date.now() - this.crownAt < 1600 ? 'crowned' : ''}${high ? ' bidlead' : ''}${dropped ? ' bidout' : ''}" data-id="${esc(p.id)}">
+      return `<div class="purse ${turn === p.id ? 'active' : ''} ${waiting.has(p.id) && !this.running && !s.auction ? 'waiting' : ''} ${lead ? 'lead' : ''} ${lead && this.crownAt && Date.now() - this.crownAt < 1600 ? 'crowned' : ''}${high ? ' bidlead' : ''}${dropped ? ' bidout' : ''}" data-id="${esc(p.id)}">
         <span class="tok" style="--pc:${p.color}">${icon(p.sigil, 26)}${lead ? `<i class="crownmark" title="In the lead">${icon('crown', 18)}</i>` : ''}</span>
         <div class="who"><b>${esc(p.name)}</b><span class="cash ${counting[p.id] || ''}">${money(shownCash[p.id])}</span><small class="${/stops?$/.test(note) ? 'plain' : ''}">${esc(note)} · worth ${netWorth(s, p.id).toLocaleString('en-US')}</small></div></div>`;
     }).join('');
@@ -556,7 +558,7 @@ export class TV {
     if (live && (this.now === 'auction' || this.now === 'bid' || !this.running)) { card = eventCard(s, { k: 'auction', stop: s.auction.stop }, this.ctx()); this.board.lot(s.auction.stop); }
     else if (!s.auction) this.board.lot(-1);
     // The turn card, which stands while the table waits for a roll, carries tonight's three goals and where each stands.
-    if (card && card.tone === 'turn' && s.goals) card = { ...card, extra: goalStrip(s) };
+    if (card && card.tone === 'turn' && s.goals) card = { ...card, tags: goalTags(s), extra: goalStrip(s) };
     const html = card ? cardHtml(card, 'wide') : `<article class="ecard wide tone-info above empty"><div class="ecard-text"><span class="ecard-label">${esc(GAME_NAME)}</span><h2>${esc(TAGLINE)}</h2></div></article>`;
     if (this.spotHtml === html && !fresh) return;
     this.spotHtml = html; this.$spot.innerHTML = html;
@@ -733,7 +735,7 @@ export class TV {
     this.endHtml = html; this.$ending.innerHTML = html; wireStory(this.$ending, s);
     this.recapKey = match;
     // The result is already on screen. The film is optional, even on a slow link.
-    import('./citadels.js?v=b221fdb6').then(({ mount }) => {
+    import('./citadels.js?v=cdf676b6').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
       this.recap = mount(this.$ending, s, this.liveEnd === match && !this.quiet(), this.muted);
     }).catch(() => { /* Keep the interactive round chart. */ });
