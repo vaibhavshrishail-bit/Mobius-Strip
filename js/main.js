@@ -1,60 +1,137 @@
 // Entry point: the start screen, and the three ways to sit at a table.
-import { Host, savedTable } from './host.js?v=cdf676b6';
-import { TV } from './tv.js?v=cdf676b6';
-import { Phone, rulesHtml } from './phone.js?v=cdf676b6';
-import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=cdf676b6';
-import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=cdf676b6';
-import { waitingOn, getP } from './engine.js?v=cdf676b6';
-import { miniBoard } from './board.js?v=cdf676b6';
-import { howStrip } from './howto.js?v=cdf676b6';
-import { icon, esc } from './icons.js?v=cdf676b6';
+import { Host, savedTable } from './host.js?v=44ccdc7e';
+import { TV } from './tv.js?v=44ccdc7e';
+import { Phone, rulesHtml } from './phone.js?v=44ccdc7e';
+import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=44ccdc7e';
+import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=44ccdc7e';
+import { waitingOn, getP } from './engine.js?v=44ccdc7e';
+import { howStrip } from './howto.js?v=44ccdc7e';
+import { icon, esc } from './icons.js?v=44ccdc7e';
 
 const app = document.getElementById('app');
+// The boot script's record of this browser: what it can do, its quality tier, the step the page has reached and any
+// errors. It also owns the screen that is shown when something cannot start.
+const BOOT = window.GC_BOOT || { at() {}, note() {}, err() {}, fail() {}, clearFail() {}, focusFirst() {}, setTier() {}, paint() {}, backs: [], caps: {}, tier: 'standard', build: 'dev' };
 const CFG = window.GC_CONFIG || {};
 const inClaude = () => !!(window.claude && window.claude.use);
 let session = null; // { role, code, stop() }
 
 function joinUrl(code) {
-  const base = CFG.publicUrl || (inClaude() ? '' : location.href.split('#')[0]);
+  // The address a phone is sent to is the page itself, without anything this screen was opened with (?debug=1, ?tier=...).
+  const base = CFG.publicUrl || (inClaude() ? '' : location.origin + location.pathname);
   return base ? base + '#join-' + code.toLowerCase() : null;
 }
 function setHash(h) { try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch (e) { try { location.hash = h || ''; } catch (e2) { /* ignore */ } } }
 function endSession() { if (session) { try { session.stop(); } catch (e) { /* ignore */ } session = null; } }
 
 // ---------- start screen ----------
+// A screen wide enough to be the board gets the game's menu: one screen, nothing to scroll, Host game first. A phone
+// gets the way in to somebody else's table first. Either can reach the other's choices.
+// A television's browser can report a small page (960 wide, or less) for a very large screen, so width alone does not
+// tell a television from a phone held sideways: a wide page counts as a big screen unless it is small and touched.
+const bigScreen = () => {
+  const w = window.innerWidth, h = window.innerHeight, wide = w >= h * 1.15;
+  const touch = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches) && !(window.matchMedia('(pointer: fine)').matches && w >= 900);
+  return wide && (w >= 900 || (!touch && w >= 560));
+};
+let homeBig = null, homeNote = '';
+function fitMenu() {
+  const st = app.querySelector('.menu-stage'); if (!st) return;
+  const w = app.clientWidth || window.innerWidth, h = app.clientHeight || window.innerHeight, k = Math.min(w / 1920, h / 1080) || 0.2;
+  st.style.transform = `scale(${k})`; st.style.left = Math.max(0, (w - 1920 * k) / 2) + 'px'; st.style.top = Math.max(0, (h - 1080 * k) / 2) + 'px';
+}
+window.addEventListener('resize', () => { if (!app.classList.contains('at-home')) return; if (bigScreen() !== homeBig) home(homeNote); else fitMenu(); });
+// Back on a remote closes whatever sheet is open on the menu.
+const closeSheet = () => { const sh = app.querySelector('.homesheet'); if (!sh || sh.hidden) return false; sh.hidden = true; sh.innerHTML = ''; const b = app.querySelector('[data-autofocus]'); if (b && document.documentElement.classList.contains('dpad')) b.focus(); return true; };
+BOOT.backs.push(() => app.classList.contains('at-home') && closeSheet());
+
 function home(note) {
-  endSession(); setHash('');
-  const saved = savedTable(), mode = saved ? store.get('gc-mode-' + saved.code) : null;
-  app.className = 'app at-home';
-  app.innerHTML = `<main class="home">
-    <header class="masthead"><small>A trading game for the big screen, ${esc(TABLE_SIZE.toLowerCase())}</small>
-      <h1>${esc(GAME_NAME)}</h1>
-      ${miniBoard()}
-      <p>${esc(TAGLINE)} Eighteen stops in the daylight of the Above, their eighteen twins in the dark of the Below directly beneath, and one twist that carries you from one side to the other. Claim the stops, build on them, and collect tolls from every house that passes.</p></header>
-    <div class="choices">
-      <button class="choice" data-go="host">${icon('table', 34)}<span><b>Host on this screen</b><small>This screen becomes the board, so put it where everyone can see it. Each phone joins with a code and becomes that player's controller.</small></span></button>
-      <form class="choice joinbox" id="join-form">${icon('gate', 34)}<span><b>Join with this phone</b><small>Enter the four-letter code from the big screen.</small>
-        <span class="codeline"><input id="table-code" inputmode="text" autocapitalize="characters" autocomplete="off" maxlength="4" placeholder="CODE" aria-label="Table code"><button class="btn primary" type="submit">Join</button></span></span></form>
-      <button class="choice" data-go="local">${icon('dice', 34)}<span><b>Play on one screen</b><small>Pass one device around, or play alone against two or more rival houses.</small></span></button>
-      ${saved && saved.phase !== 'ended' ? `<button class="choice resume" data-go="resume">${icon('lantern', 34)}<span><b>Resume table ${esc(saved.code)}</b><small>${saved.phase === 'lobby' ? 'Still in the lobby' : `Round ${saved.round}`} · ${saved.players.length} houses${mode === 'local' ? ' · one screen' : ''}</small></span></button>` : ''}
-    </div>
-    ${note ? `<p class="note">${esc(note)}</p>` : ''}
-    <claude-share></claude-share>
-    <h3>How to play</h3>
-    ${howStrip()}
-    <details class="rules"><summary>The full rules in words</summary>
-      <p>The big screen shows the board. Rolling, buying, bidding, building and trading all happen on your phone. Three to eight houses can play, and houses run by the game can fill empty seats.</p>
-      <div class="rulebook">${rulesHtml()}</div></details>
-  </main>`;
-  const inp = app.querySelector('#table-code');
-  inp.addEventListener('input', () => { inp.value = inp.value.toUpperCase().replace(/[^A-Z]/g, ''); });
-  app.querySelector('#join-form').addEventListener('submit', (e) => { e.preventDefault(); const code = inp.value.trim().toUpperCase(); if (code.length !== 4) { inp.focus(); return; } startPhone(code); });
-  app.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
+  endSession(); setHash(''); BOOT.clearFail(); BOOT.at('menu');
+  const saved = savedTable(), mode = saved ? store.get('gc-mode-' + saved.code) : null, big = bigScreen();
+  homeBig = big; homeNote = note || '';
+  app.className = 'app at-home ' + (big ? 'big' : 'small');
+  const resume = saved && saved.phase !== 'ended' ? `<button class="mbtn resume" data-go="resume"><b>Resume table ${esc(saved.code)}</b><small>${saved.phase === 'lobby' ? 'Still in the lobby' : `Round ${saved.round}`} · ${saved.players.length} houses${mode === 'local' ? ' · one screen' : ''}</small></button>` : '';
+  const joinForm = `<form class="joinline" id="join-form"><label for="table-code">${big ? 'The four-letter code on the big screen' : 'Enter the code from the big screen'}</label>
+    <span class="codeline"><input id="table-code" inputmode="text" autocapitalize="characters" autocomplete="off" maxlength="4" placeholder="CODE" aria-label="Table code"><button class="btn primary" type="submit">Join</button></span></form>`;
+  if (big) {
+    app.innerHTML = `<main class="menu">
+      <div class="menu-bg" aria-hidden="true"></div>
+      <div class="menu-stage">
+        <header class="menu-brand"><h1>${esc(GAME_NAME)}</h1><p>${esc(TAGLINE)}</p></header>
+        <nav class="menu-main" aria-label="Start">
+          <button class="mbtn primary" data-go="host" data-autofocus><b>Host game</b><small>This screen becomes the board. Phones join with a code.</small></button>
+          <button class="mbtn" data-go="local"><b>Play on one screen</b><small>Pass one device around, or play against rival houses.</small></button>
+          ${resume}
+        </nav>
+        <nav class="menu-more" aria-label="More"><button data-go="join">Join with a code</button><button data-go="how">How to play</button><button data-go="settings">Settings</button></nav>
+        ${note ? `<p class="menu-note">${esc(note)}</p>` : ''}
+        <p class="menu-foot">${esc(TABLE_SIZE)} · the board on this screen, the controls on every phone</p>
+        <div class="homesheet" hidden></div>
+      </div>
+      <claude-share></claude-share>
+    </main>`;
+    fitMenu();
+  } else {
+    app.innerHTML = `<main class="home small">
+      <header class="hm-brand"><h1>${esc(GAME_NAME)}</h1><p>${esc(TAGLINE)}</p></header>
+      <section class="hm-join"><h2>Join a table</h2>${joinForm}</section>
+      ${note ? `<p class="note">${esc(note)}</p>` : ''}
+      <section class="hm-host"><h2>Or start one</h2>
+        <button class="mbtn" data-go="host"><b>Host on this screen</b><small>This screen becomes the board. Show it on the TV with AirPlay, a cast or a cable.</small></button>
+        <button class="mbtn" data-go="local"><b>Play on one screen</b><small>Pass one device around, or play against rival houses.</small></button>
+        ${resume}</section>
+      <nav class="hm-more"><button data-go="how">How to play</button><button data-go="settings">Settings</button></nav>
+      <claude-share></claude-share>
+      <div class="homesheet" hidden></div>
+    </main>`;
+  }
+  const wireJoin = (root) => {
+    const form = root.querySelector('#join-form'); if (!form) return;
+    const inp = form.querySelector('#table-code');
+    inp.addEventListener('input', () => { inp.value = inp.value.toUpperCase().replace(/[^A-Z]/g, ''); });
+    form.addEventListener('submit', (e) => { e.preventDefault(); const code = inp.value.trim().toUpperCase(); if (code.length !== 4) { inp.focus(); return; } startPhone(code); });
+  };
+  wireJoin(app);
+  const sheet = (title, body, cls = '') => {
+    const sh = app.querySelector('.homesheet');
+    sh.innerHTML = `<div class="hs-back" data-go="close"></div><div class="hs-card ${cls}" role="dialog" aria-label="${esc(title)}"><header><h2>${esc(title)}</h2><button class="btn primary" data-go="close" data-autofocus2>Close</button></header><div class="hs-body">${body}</div></div>`;
+    sh.hidden = false; wireJoin(sh);
+    const first = sh.querySelector('input, .hs-body button') || sh.querySelector('[data-go="close"]'); if (first && (document.documentElement.classList.contains('dpad') || first.tagName === 'INPUT')) first.focus();
+  };
+  const settings = () => {
+    const forced = BOOT.tierForced || 'auto', names = { auto: 'Chosen for this screen', standard: 'Standard', compat: 'Compatibility', basic: 'Basic' };
+    sheet('Settings', `<h3>Picture quality on this screen</h3><div class="hs-segs">${Object.entries(names).map(([k, v]) => `<button class="seg ${forced === k ? 'on' : ''}" data-tier="${k}">${v}</button>`).join('')}</div>
+      <p class="hs-hint">${forced === 'auto' ? `This screen was given ${names[BOOT.tier] || 'Standard'}, from what its browser can do.` : 'Set by hand.'} Standard has the film and every effect. Compatibility is the same game with fewer moving effects. Basic has no animation at all.</p>
+      <h3>Diagnostics</h3><div class="hs-segs"><button class="seg ${BOOT.debug ? 'on' : ''}" data-debug="1">Show on this screen</button><button class="seg ${BOOT.debug ? '' : 'on'}" data-debug="0">Off</button></div>
+      <p class="hs-hint">Shows what this browser can do, each step of starting up and any errors, large enough to photograph. Build ${esc(BOOT.build || 'dev')}.</p>`, 'narrow');
+  };
+  app.onclick = (e) => {
+    const t = e.target.closest('[data-tier], [data-debug]');
+    if (t && app.classList.contains('at-home')) {
+      if (t.dataset.tier) BOOT.setTier(t.dataset.tier);
+      else { BOOT.debug = t.dataset.debug === '1'; try { localStorage.setItem('gc-debug', BOOT.debug ? 'on' : 'off'); } catch (err) { /* no storage */ } const p = document.getElementById('gc-debug'); if (!BOOT.debug && p) p.remove(); BOOT.paint(); }
+      return settings();
+    }
+    const b = e.target.closest('[data-go]'); if (!b || !app.classList.contains('at-home')) return;
     const go = b.dataset.go; wakeAudio();
     if (go === 'host') startHost();
     else if (go === 'local') startLocal();
     else if (go === 'resume') (mode === 'local' ? startLocal(saved) : startHost(saved));
-  }));
+    else if (go === 'close') closeSheet();
+    else if (go === 'join') sheet('Join a table', `<p class="hs-hint">To play from this device, enter the code shown on the screen that is hosting.</p>${joinForm}`, 'narrow');
+    else if (go === 'how') {
+      const lead = 'The richest house wins: coins, stops and buildings all count. Roll, travel the strip, and claim the stops you land on or send them to auction. Your phone tells you what to do next.';
+      if (!big) return sheet('How to play', `<p class="hs-lead">${lead}</p>${howStrip('grid')}<details class="rules"><summary>The full rules in words</summary><div class="rulebook">${rulesHtml()}</div></details>`);
+      // On the big screen it is the same sheet the table sees during a game: eight pictures, with the words behind a button.
+      const sh = app.querySelector('.homesheet');
+      sh.innerHTML = `<div class="rulesheet menu-rules" role="dialog" aria-label="How to play"><header><h1>How to play</h1><p>${lead}</p><button class="btn ghost" data-go="words">The full rules in words</button><button class="btn primary" data-go="close">Close</button></header>${howStrip('big')}<div class="rulebook">${rulesHtml()}</div></div>`;
+      sh.hidden = false; if (document.documentElement.classList.contains('dpad')) sh.querySelector('[data-go="close"]').focus();
+    }
+    else if (go === 'words') { const el = app.querySelector('.menu-rules'); if (el) { el.classList.toggle('text'); b.textContent = el.classList.contains('text') ? 'Back to the pictures' : 'The full rules in words'; } }
+    else if (go === 'settings') settings();
+  };
+  // A remote control starts on Host game. The ring only shows once an arrow key has been pressed.
+  if (big) { const b = app.querySelector('[data-autofocus]'); if (b) { try { b.focus({ preventScroll: true }); } catch (e) { /* ignore */ } } }
 }
 
 // Browsers only let sound start inside a tap or click, so the button that opens a table also opens the sound.
@@ -66,11 +143,30 @@ function wakeAudio() {
 function shell(cls, html) { app.className = 'app ' + cls; app.innerHTML = html; }
 
 // ---------- host on the big screen ----------
+// The table is put on the screen in a fixed order, and each step is on record for the diagnostics: the lobby's own
+// screen first, then the link for phones (which goes on connecting behind a lobby that says so), then the board and
+// the table itself. If any step fails the screen says what failed and offers to try again, to play on one screen, or
+// to go back to the menu. It never stops on a half-made board.
+let hostRun = 0;
 async function startHost(resume) {
-  endSession();
-  const code = resume ? resume.code : makeCode();
-  shell('at-tv', `<div class="tv" id="tv"><div class="center-msg"><div class="spinner"></div><h2>Opening table ${esc(code)}</h2></div></div><aside class="hostpad" id="hostpad" hidden><button class="padclose" title="Hide">×</button><div class="padwrap" id="hostpadwrap"></div></aside>`);
-  const link = await openLink(code);
+  endSession(); BOOT.clearFail();
+  const run = ++hostRun, code = resume ? resume.code : makeCode();
+  const stopped = (why, e) => {
+    if (run !== hostRun) return;
+    BOOT.err('host', (e && e.message) || why, e && e.stack ? String(e.stack).split('\n')[1] : '');
+    endSession();
+    BOOT.fail(why, { what: 'open the table', retry: () => startHost(resume), local: () => startLocal(), home: () => home() });
+  };
+  BOOT.at('host: opening', 'table ' + code);
+  shell('at-tv', `<div class="tv" id="tv"><div class="center-msg opening-table"><div class="spinner"></div><h2>Opening table ${esc(code)}</h2><p>Setting up the board and the link for phones.</p></div></div><aside class="hostpad" id="hostpad" hidden><button class="padclose" title="Hide">×</button><div class="padwrap" id="hostpadwrap"></div></aside>`);
+  let link;
+  try { BOOT.at('host: link'); link = await openLink(code, { wait: false }); } catch (e) { return stopped('The link that phones use to join could not be set up.', e); }
+  if (run !== hostRun || !document.getElementById('tv')) { try { link.close(); } catch (e) { /* ignore */ } return; } // the table was closed while it was opening
+  BOOT.note('link', `${link.kind}${link.client_ ? ', ' + link.client_ + ' client' : ''}${link.lost ? ', no live link in this browser' : ''}`);
+  try { await startHostWith(link, code, resume, run); } catch (e) { try { link.close(); } catch (e2) { /* ignore */ } return stopped('This screen could not set the table up.', e); }
+}
+async function startHostWith(link, code, resume, run) {
+  BOOT.at('host: board');
   const root = document.getElementById('tv'); root.innerHTML = '';
   let host = null, seatPad = null, padPinned = false, padTimer = null, localSeated = 0;
   // The device that shows the board can seat a house too (handy when a phone hosts over AirPlay).
@@ -84,7 +180,9 @@ async function startHost(resume) {
     seatPad.setState(JSON.parse(JSON.stringify(host.state))); padPinned = true; showPad(true);
   };
   drawer.querySelector('.padclose').addEventListener('click', () => { padPinned = false; showPad(false); });
-  const tv = new TV(root, { ac: sharedAc, act: (it) => host.act('#host', it), joinUrl, local: false, linkKind: link.kind, linkLost: !!link.lost, inClaude: inClaude(), online: () => link.online(), seat: openSeat });
+  const tv = new TV(root, { ac: sharedAc, act: (it) => host.act('#host', it), joinUrl, local: false, linkKind: link.kind, linkClient: link.client_ || '', linkLost: !!link.lost, inClaude: inClaude(), online: () => link.online(), seat: openSeat,
+    relink: () => startHost(host ? host.state : resume), goLocal: () => startLocal(), goHome: () => home() });
+  BOOT.at('host: table');
   host = new Host({ code, link, state: resume || null, onChange: (s) => {
     tv.setState(s);
     if (!seatPad) return;
@@ -103,15 +201,22 @@ async function startHost(resume) {
     };
     if (localWaited(s)) check(); else if (!padPinned) padTimer = setTimeout(check, 1400);
   } });
+  session = { role: 'host', code, host, tv, stop() { try { host.stop(); } catch (e) { /* ignore */ } try { tv.destroy(); } catch (e) { /* ignore */ } try { link.close(); } catch (e) { /* ignore */ } } };
   if (resume && resume.players.some(p => String(p.id).startsWith('local-'))) { seatPad = new Phone(document.getElementById('hostpadwrap'), { local: true, code, me: () => null, leave: () => { padPinned = false; showPad(false); }, send: async (intent, as) => host.act(as || '#host', intent) }); seatPad.setState(JSON.parse(JSON.stringify(host.state))); }
   store.set('gc-mode-' + code, 'host');
   tv.setState(host.state);
   const back = document.createElement('button'); back.className = 'tool leave-tv'; back.title = 'Close this table'; back.textContent = '×';
   back.addEventListener('click', () => { if (back.dataset.sure) home(); else { back.dataset.sure = '1'; back.textContent = 'Close table?'; setTimeout(() => { delete back.dataset.sure; back.textContent = '×'; }, 3000); } });
   root.querySelector('.tv-tools').appendChild(back);
-  let wasOnline = link.online();
-  let warned = false;
-  const watch = setInterval(() => { const on = link.online(), late = !on && !warned && Date.now() - tv.madeAt >= 5000; if (late) warned = true; if (on) warned = false; if (on !== wasOnline || late) { if (on && !wasOnline) host.broadcast(); wasOnline = on; if (host.state.phase === 'lobby') tv.render(); } }, 1500);
+  // The lobby follows the link: connecting, then the code to join the moment it is up, or what to do if it is not.
+  let wasOnline = link.online(), wasState = '';
+  const watch = setInterval(() => {
+    const on = link.online(), st = on ? 'on' : Date.now() - tv.madeAt < 9000 ? 'wait' : 'off';
+    if (on && !wasOnline) host.broadcast();
+    if (st !== wasState) { wasState = st; if (on) BOOT.at('host: live'); else if (st === 'off') BOOT.at('host: link down'); if (host.state.phase === 'lobby') tv.render(); }
+    wasOnline = on;
+  }, 500);
+  BOOT.at('host: lobby');
   const sleep = stayAwake();
   const seatTool = document.createElement('button'); seatTool.className = 'tool'; seatTool.title = 'My seat on this screen'; seatTool.textContent = 'Seat';
   seatTool.addEventListener('click', () => { if (drawer.hidden) openSeat(); else { padPinned = false; showPad(false); } });
@@ -122,7 +227,11 @@ async function startHost(resume) {
 
 // ---------- one screen: board and controller side by side ----------
 async function startLocal(resume) {
-  endSession();
+  endSession(); BOOT.clearFail(); BOOT.at('one screen: opening');
+  try { await startLocalWith(resume); BOOT.at('one screen: lobby'); }
+  catch (e) { BOOT.err('one screen', e && e.message); endSession(); BOOT.fail('This screen could not set the table up.', { what: 'open the table', retry: () => startLocal(resume), home: () => home() }); }
+}
+async function startLocalWith(resume) {
   const code = resume ? resume.code : makeCode();
   shell('at-local', `<div class="split"><div class="tvwrap"><div class="tv" id="tv"></div><button class="tool zoomer" id="zoomer">Follow</button></div><div class="padwrap" id="pad"></div></div>`);
   const link = new LocalBus(), root = document.getElementById('tv');
@@ -228,3 +337,4 @@ if (hot && hot.ready) hot.ready((d) => route(d || {})); else route((hot && hot.d
 claudeRoom();
 window.GC = { RULES, get session() { return session; } };
 window.GC_STARTED = true;
+BOOT.at('started');

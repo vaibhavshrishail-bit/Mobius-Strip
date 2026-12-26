@@ -1,20 +1,32 @@
-import { LobbyFilm } from './lobby-film.js?v=cdf676b6';
+import { LobbyFilm } from './lobby-film.js?v=44ccdc7e';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=cdf676b6';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=cdf676b6';
-import { Board, W, H } from './board.js?v=cdf676b6';
-import { fxTime, ROUND_BEAT } from './host.js?v=cdf676b6';
-import { confetti, standingsBars, podium } from './alive.js?v=cdf676b6';
-import { eventCard, cardHtml } from './cards.js?v=cdf676b6';
-import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=cdf676b6';
-import { howStrip } from './howto.js?v=cdf676b6';
-import { Sound, stingOf } from './sound.js?v=cdf676b6';
-import { storyHtml, wireStory } from './story.js?v=cdf676b6';
-import { icon, money, esc, die, lumen } from './icons.js?v=cdf676b6';
+import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=44ccdc7e';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=44ccdc7e';
+import { Board, W, H } from './board.js?v=44ccdc7e';
+import { fxTime, ROUND_BEAT } from './host.js?v=44ccdc7e';
+import { confetti, standingsBars, podium } from './alive.js?v=44ccdc7e';
+import { eventCard, cardHtml } from './cards.js?v=44ccdc7e';
+import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=44ccdc7e';
+import { howStrip } from './howto.js?v=44ccdc7e';
+import { Sound, stingOf } from './sound.js?v=44ccdc7e';
+import { storyHtml, wireStory } from './story.js?v=44ccdc7e';
+import { icon, money, esc, die, lumen } from './icons.js?v=44ccdc7e';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// The boot script's record of what this browser can do, its quality tier and its errors. Absent in tests that load the modules alone.
+const BOOT = typeof window !== 'undefined' ? window.GC_BOOT : null;
+// Redrawing a panel replaces its buttons. If a remote control's focus was on one of them it goes to the same button in
+// the new drawing, so a second press of OK lands where the first did; if that button is gone, to the first one there is.
+const focusKey = (a) => (a && a.dataset ? ['act', 'tool', 'go', 'v', 'id'].filter(k => a.dataset[k] !== undefined).map(k => `[data-${k}="${a.dataset[k]}"]`).join('') : '');
+function keepFocus(root, draw) {
+  const a = document.activeElement, key = a && a !== document.body && root.contains(a) ? focusKey(a) : '';
+  const out = draw();
+  if (key && !root.contains(document.activeElement)) { const b = root.querySelector(key); if (b && !b.disabled) { try { b.focus({ preventScroll: true }); } catch (e) { /* ignore */ } } else if (BOOT && BOOT.dpad) BOOT.focusFirst(); }
+  return out;
+}
+const TIER_NAMES = { auto: 'chosen for this screen', standard: 'Standard', compat: 'Compatibility', basic: 'Basic' };
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 
 export class TV {
@@ -40,6 +52,7 @@ export class TV {
       <div class="tv-tools">
         <button class="tool" data-tool="text" title="Larger text on the cards and panels">Aa</button>
         <button class="tool" data-tool="calm" title="Calm: fewer moving effects, for a screen that struggles" aria-pressed="false">Calm<span class="more"> mode: fewer moving effects</span></button>
+        <button class="tool quality" data-tool="quality" title="Picture quality on this screen: chosen for you, or set by hand">Quality</button>
         <button class="tool" data-tool="rules" title="Rules">${icon('book', 20)}</button>
         <button class="tool" data-tool="sound" title="Sound">${icon('sound', 22)}</button>
         <button class="tool" data-tool="full" title="Full screen">${icon('expand', 22)}</button>
@@ -54,6 +67,18 @@ export class TV {
     root.querySelector('[data-tool="text"]').classList.toggle('on', this.stage.classList.contains('bigtext'));
     // Calm is remembered on this screen: the fog stands still, the last round's edge stops glowing, and no confetti, coin rain or flying dice.
     try { if (localStorage.getItem('gc-calm') === 'on') this.setCalm(true, false); } catch (e) { /* no storage */ }
+    // The quality tier this screen was given (or set to by hand): anything below Standard starts calm unless the table has chosen otherwise.
+    // Back on a remote closes whatever is open over the board: the rules, the code to scan, the Menu.
+    this.onBack = () => {
+      if (!this.stage.isConnected) return false;
+      const rules = root.querySelector('.rulesheet'), qr = root.querySelector('.qrsheet'), tools = root.querySelector('.tv-tools.open');
+      if (rules && !rules.hidden) { rules.hidden = true; return true; }
+      if (qr && !qr.hidden) { qr.hidden = true; return true; }
+      if (tools) { this.toolsOpen(false); return true; }
+      return false;
+    };
+    if (BOOT) BOOT.backs.push(this.onBack);
+    this.tierNow(); if (BOOT) BOOT.onTier = () => { if (this.stage.isConnected) { this.tierNow(); if (this.state) this.render(); } };
     this.board = new Board(root.querySelector('.board'));
     this.$houses = root.querySelector('.purses'); this.$now = root.querySelector('.now'); this.$spot = root.querySelector('.spot'); this.$desk = root.querySelector('.desk');
     this.$lobby = root.querySelector('.lobby'); this.$ending = root.querySelector('.ending'); this.$cer = root.querySelector('.ceremony'); this.$float = root.querySelector('.floaters'); this.$opening = root.querySelector('.opening');
@@ -86,7 +111,22 @@ export class TV {
     this.raf = () => { this.tickClock(); this.rafId = requestAnimationFrame(this.raf); }; this.rafId = requestAnimationFrame(this.raf);
   }
 
-  destroy() { this.stopRecap(); if (this.film) this.film.destroy(); cancelAnimationFrame(this.rafId); this.ro.disconnect(); document.removeEventListener('keydown', this.onKey); document.removeEventListener('pointerdown', this.onTap, true); document.removeEventListener('keydown', this.onTap, true); if (this.ac) this.ac.onstatechange = null; }
+  // What the quality tier means on this screen. Compatibility and Basic start in Calm (the table can still switch it off),
+  // and the lobby shows the film's still picture instead of loading the film.
+  tierNow() {
+    const tier = (BOOT && BOOT.tier) || 'standard'; this.tier = tier;
+    let chose = null; try { chose = localStorage.getItem('gc-calm'); } catch (e) { /* no storage */ }
+    if (!chose) this.setCalm(tier !== 'standard', false);
+    const b = this.root.querySelector('[data-tool="quality"]'); if (b) b.textContent = 'Quality: ' + (BOOT && BOOT.tierForced ? TIER_NAMES[tier] : `${TIER_NAMES[tier]} (auto)`);
+  }
+  nextQuality() {
+    if (!BOOT) return;
+    const order = ['auto', 'standard', 'compat', 'basic'], now = BOOT.tierForced || 'auto', next = order[(order.indexOf(now) + 1) % order.length];
+    clearTimeout(this.toolsTimer); this.toolsTimer = setTimeout(() => this.toolsOpen(false), 12000);
+    BOOT.setTier(next); this.tierNow();
+    this.toast(next === 'auto' ? `Quality is chosen for this screen again: ${TIER_NAMES[BOOT.tier]}.` : next === 'standard' ? 'Standard: the film and every effect.' : next === 'compat' ? 'Compatibility: the same game with fewer moving effects.' : 'Basic: no animation at all, for a screen that struggles.');
+  }
+  destroy() { this.stopRecap(); if (BOOT) { BOOT.onTier = null; const i = BOOT.backs.indexOf(this.onBack); if (i >= 0) BOOT.backs.splice(i, 1); } if (this.film) this.film.destroy(); cancelAnimationFrame(this.rafId); try { this.ro.disconnect(); } catch (e) { /* ignore */ } document.removeEventListener('keydown', this.onKey); document.removeEventListener('pointerdown', this.onTap, true); document.removeEventListener('keydown', this.onTap, true); if (this.ac) this.ac.onstatechange = null; }
 
   click(e) {
     if (e.target.closest('.opening')) { this.skip && this.skip(); return; }
@@ -100,6 +140,10 @@ export class TV {
     if (b.dataset.tool === 'rules') return this.showRules();
     if (b.dataset.tool === 'text') { const on = this.stage.classList.toggle('bigtext'); b.classList.toggle('on', on); this.board.fitNames(); try { localStorage.setItem('gc-bigtext', on ? 'on' : 'off'); } catch (err) { /* no storage */ } return; }
     if (b.dataset.tool === 'calm') return this.setCalm(!this.stage.classList.contains('calm'), true);
+    if (b.dataset.tool === 'quality') return this.nextQuality();
+    if (b.dataset.tool === 'relink') { if (this.opts.relink) this.opts.relink(); return; }
+    if (b.dataset.tool === 'golocal') { if (this.opts.goLocal) this.opts.goLocal(); return; }
+    if (b.dataset.tool === 'gohome') { if (b.dataset.sure || !this.state || !this.state.players.length) { if (this.opts.goHome) this.opts.goHome(); } else { b.dataset.sure = '1'; b.textContent = 'Close this table?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Leave'; } }, 3000); } return; }
     if (b.dataset.tool === 'jingles') return this.nextJingles();
     if (b.dataset.tool === 'rulestext') { const el = this.root.querySelector('.rulesheet'); el.classList.toggle('text'); b.textContent = el.classList.contains('text') ? 'Back to the pictures' : 'The full rules in words'; return; }
     if (b.dataset.tool === 'seat') { if (this.opts.seat) this.opts.seat(); return; }
@@ -470,7 +514,7 @@ export class TV {
     if (s.phase !== 'lobby' && this.film) {
       this.film.destroy(); this.film = null; this.filmSettings = false;
     }
-    this.$lobby.hidden = s.phase !== 'lobby' || !this.filmSettings; this.$ending.hidden = s.phase !== 'ended' || reading; this.$cer.hidden = !reading; if (!reading) this.cerKey = null;
+    this.$lobby.hidden = s.phase !== 'lobby' || !(this.filmSettings || this.filmBroken); this.$ending.hidden = s.phase !== 'ended' || reading; this.$cer.hidden = !reading; if (!reading) this.cerKey = null;
     this.root.querySelector('.hud').hidden = s.phase !== 'playing';
     if (s.phase !== 'playing') { this.board.lot(-1); this.board.focus(-1); this.board.spot(false); this.$opening.hidden = true; this.root.querySelector('.qrsheet').hidden = true; if (this.root.querySelector('.tv-tools.open')) this.toolsOpen(false); }
     if (s.phase === 'lobby') return this.renderLobby();
@@ -583,7 +627,7 @@ export class TV {
       ${next}
       ${this.opts.local ? '' : `<div class="rejoin"><div><small>Table code</small><b>${esc(s.code)}</b></div>${url ? '<button class="seg" data-tool="qr">Show QR code</button>' : ''}</div>`}`;
     this.lastLabel(); this.jingleLabel();
-    if (this.deskHtml === html) return; if (this.pressing) { this.held = true; return; } this.deskHtml = html; this.$desk.innerHTML = html;
+    if (this.deskHtml === html) return; if (this.pressing) { this.held = true; return; } this.deskHtml = html; keepFocus(this.$desk, () => { this.$desk.innerHTML = html; });
   }
 
   tickClock() {
@@ -614,6 +658,12 @@ export class TV {
       : url ? 'Scan with your phone camera to take a seat.'
       : 'Open this page on your phone, choose Join a table, and enter the code.';
     const live = this.opts.online ? this.opts.online() : true;
+    // Where the way in stands: local (no phones), live (phones can join), preview (other tabs of this browser only),
+    // connecting (the first few seconds), or down / lost (no phone can reach this table, so no code is shown for it).
+    const link = this.opts.local ? 'local' : this.opts.linkLost ? 'lost' : this.opts.linkKind === 'live' ? (live ? 'live' : Date.now() - this.madeAt < 9000 ? 'connecting' : 'down') : this.opts.linkKind === 'room' ? 'live' : this.opts.linkKind === 'tabs' ? (this.opts.inClaude ? 'down' : 'preview') : 'lost';
+    if (BOOT && this.linkSaid !== link) { this.linkSaid = link; BOOT.note('link', `${link} (${this.opts.linkKind || 'none'}${this.opts.linkClient ? ', ' + this.opts.linkClient + ' client' : ''})`); BOOT.note('lobby', `table ${s.code}, ${s.players.length} seated`); }
+    const where = url ? url.replace(/^https?:\/\//, '').replace(/#.*$/, '').replace(/\/(index\.html)?$/, '') : '';
+    const qr = link === 'live' && url ? qrSvg(url) : '';
     const linkNote = this.opts.local ? '' : this.opts.linkKind === 'live' ? (live ? 'Anyone can join from their own phone. No account needed.' : Date.now() - this.madeAt < 5000 ? 'Connecting the live link. Phones can join once it is up.' : 'The live link is not answering, so phones cannot join yet. Check this screen’s internet connection. If it stays down, close this table and choose “Play on one screen”.') : this.opts.linkKind === 'room' ? 'Phones signed in to this Claude account can join from anywhere.' : this.opts.linkLost ? 'This browser could not open the live link, so phones cannot join a table hosted here. Host on a laptop or a phone instead, and show that screen on the TV.' : this.opts.linkKind === 'tabs' ? (this.opts.inClaude ? 'The live link did not connect, so phones cannot reach this table yet. Close the table and host again.' : 'Preview link: other tabs in this browser can join.') : '';
     const night = s.night && s.night.games ? s.night : null;
     const tonight = () => {
@@ -622,33 +672,52 @@ export class TV {
       const card = ({ p, r }) => `<div class="nightcard ${p.id === top ? 'top' : ''}"><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 26)}</span><div class="nm"><b>${esc(p.name)}</b><small>${r.awards.length ? esc(r.awards.slice().reverse().map(k => (AWARDS[k] || {}).name).filter(Boolean).join(' · ')) : r.played ? 'no award yet' : 'new to the table'}</small></div><div class="wins"><b>${r.wins}</b><small>${r.wins === 1 ? 'win' : 'wins'}</small></div></div>`;
       return `<div class="howrow tonight"><h3>Tonight <span>${night.games} ${night.games === 1 ? 'game' : 'games'} played</span><button class="btn ghost sm" data-tool="rules">How to play</button><button class="btn ghost sm" data-act="nightReset">Start the count again</button></h3><div class="nightgrid">${rows.map(card).join('')}</div></div>`;
     };
-    if (this.film) this.film.root.hidden = !!this.filmSettings;
-    if (!this.filmSettings) {
+    // The cinematic lobby is the usual one. It is made here and only here, and if making or filling it fails for any
+    // reason (a browser that cannot lay it out, a film that will not load), the plain lobby below takes over at once:
+    // the code to join, the seats and Start never depend on the film.
+    if (!this.filmSettings && !this.filmBroken) {
       if (this.pressing) { this.held = true; return; }
-      if (!this.film) this.film = new LobbyFilm(this.stage);
-      const count = s.players.length, missing = RULES.minPlayers - count;
-      const scan = url && live && !this.opts.linkLost && this.opts.linkKind !== 'tabs';
-      const join = this.opts.local ? `<h3>One-screen table</h3><p>${esc(how)}</p>` :
-        `<h3>${scan ? 'Scan to join' : 'Join the table'}</h3>
-         ${scan ? `<div class="qr">${qrSvg(url)}</div>` : `<p>${esc(linkNote || how)}</p>`}
-         <div class="tour-code">Table code <strong>${esc(s.code)}</strong></div>`;
-      this.film.update(join, `
-        <h4>Houses seated <span>${count} / ${RULES.maxPlayers}</span></h4>
-        <div class="seatgrid">${seats || '<p>Waiting for the first house</p>'}</div>
-        <div class="tour-actions">
-          ${this.opts.seat ? '<button data-tool="seat">Take a seat</button>' : ''}
-          <button data-act="addRival" ${count >= RULES.maxPlayers ? 'disabled' : ''}>Add rival</button>
-          <button data-tool="film">Settings</button>
-        </div>
-        <button class="tour-start" data-act="start" ${missing > 0 ? 'disabled' : ''}>Start game</button>
-        <p>${missing > 0 ? `Seat ${missing} more ${missing === 1 ? 'house' : 'houses'} to start` : esc(L[s.length].label) + ' · ' + (seated ? 'As seated' : 'Shuffled order')}</p>`);
-      this.renderWarm();
-      return;
+      try {
+        if (!this.film) { this.film = new LobbyFilm(this.stage, { tier: this.tier }); if (BOOT) BOOT.note('film', this.tier === 'standard' ? 'loading' : `still picture (${this.tier} quality)`); }
+        this.film.root.hidden = false;
+        const count = s.players.length, missing = RULES.minPlayers - count;
+        const fix = `<div class="tour-fix"><button data-tool="relink">Try again</button><button data-tool="golocal">Play on one screen</button></div>`;
+        const join = link === 'local' ? `<h3>One-screen table</h3><p>${esc(how)}</p>`
+          : link === 'connecting' ? `<h3>Opening the table</h3><div class="tour-wait" role="progressbar" aria-label="Connecting"><i></i></div><p>Connecting the live link. The code to join appears here in a moment.</p>`
+          : link === 'down' || link === 'lost' ? `<h3>Phones cannot join yet</h3><p>${esc(link === 'lost' ? 'This browser could not open the live link that phones use to reach a table.' : 'The live link is not answering. Check this screen’s internet connection.')}</p>${fix}`
+          : link === 'preview' ? `<h3>Join the table</h3><p>${esc(linkNote)}</p><div class="tour-code"><span>Table code</span><strong>${esc(s.code)}</strong></div>`
+          : `<h3>${qr ? 'Scan to join' : 'Join the table'}</h3>
+             ${qr ? `<div class="qr">${qr}</div>` : ''}
+             <div class="tour-code"><span>${qr ? 'or enter' : 'Table code'}</span><strong>${esc(s.code)}</strong></div>
+             <p class="tour-url">at <b>${esc(where)}</b></p>`;
+        const filmRoot = this.film.root; keepFocus(filmRoot, () => this.film.update(join, `
+          <h4>Houses seated <span>${count} / ${RULES.maxPlayers}</span></h4>
+          <div class="seatgrid">${seats || '<p>Waiting for the first house</p>'}</div>
+          <div class="tour-actions">
+            ${this.opts.seat ? '<button data-tool="seat">Take a seat</button>' : ''}
+            <button data-act="addRival" ${count >= RULES.maxPlayers ? 'disabled' : ''}>Add rival</button>
+            <button data-tool="film">Settings</button>
+            <button data-tool="gohome">Leave</button>
+          </div>
+          <button class="tour-start" data-act="start" ${missing > 0 ? 'disabled' : ''}>Start game</button>
+          <p>${missing > 0 ? `Seat ${missing} more ${missing === 1 ? 'house' : 'houses'} to start` : esc(L[s.length].label) + ' · ' + (seated ? 'As seated' : 'Shuffled order')}</p>`));
+        // It must really be on the screen. A browser that could not lay the film lobby out leaves it with no size at all.
+        const measure = (el) => (el && typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null), box = measure(this.film.root), room = measure(this.stage);
+        if (box && room && room.width > 200 && (box.width < 200 || box.height < 200)) throw new Error('the film lobby has no size on this screen');
+        this.$lobby.hidden = true;
+        this.renderWarm();
+        return;
+      } catch (e) {
+        this.filmBroken = true; if (BOOT) { BOOT.err('lobby film', e && e.message); BOOT.note('film', 'off: the plain lobby is shown'); }
+        try { if (this.film) this.film.destroy(); } catch (e2) { /* it is gone either way */ } this.film = null;
+      }
     }
+    if (this.film) this.film.root.hidden = true;
+    this.$lobby.hidden = false;
     const html = `
-      <header><div><h1>${esc(GAME_NAME)}</h1><p>${esc(TAGLINE)}</p></div><button class="btn" data-tool="film">Back to film</button></header>
+      <header><div><h1>${esc(GAME_NAME)}</h1><p>${esc(TAGLINE)}</p></div>${this.filmBroken ? '' : '<button class="btn" data-tool="film">Back to film</button>'}<button class="btn ghost" data-tool="gohome">Leave</button></header>
       <div class="lobby-grid">
-        <div class="panel join">${this.opts.local ? `<div class="local-note">${icon('table', 80)}<b>One-screen table</b></div>` : `${url ? `<div class="qr">${qrSvg(url)}</div>` : ''}<div class="code"><small>Table code</small><b>${esc(s.code)}</b></div>`}<p>${esc(how)}</p><small class="link-note">${esc(linkNote)}</small>${this.opts.seat ? '<button class="btn ghost sm" data-tool="seat">Take a seat on this screen</button>' : ''}</div>
+        <div class="panel join">${this.opts.local ? `<div class="local-note">${icon('table', 80)}<b>One-screen table</b></div>` : link === 'connecting' ? `<div class="join-wait"><div class="tour-wait" role="progressbar" aria-label="Connecting"><i></i></div><b>Opening the table</b></div>` : link === 'down' || link === 'lost' ? `<div class="join-wait"><b>Phones cannot join yet</b><div class="join-fix"><button class="btn primary" data-tool="relink">Try again</button><button class="btn" data-tool="golocal">Play on one screen</button></div></div>` : `${qr || (link === 'preview' && url) ? `<div class="qr">${qr || qrSvg(url)}</div>` : ''}<div class="code"><small>Table code</small><b>${esc(s.code)}</b></div>`}<p>${esc(link === 'live' && where ? `${how} Or open ${where} and enter the code.` : link === 'connecting' ? 'Connecting the live link. The code to join appears here in a moment.' : link === 'lost' ? 'This browser could not open the live link that phones use to reach a table.' : link === 'down' ? 'The live link is not answering. Check this screen’s internet connection.' : how)}</p><small class="link-note">${esc(link === 'down' || link === 'lost' || link === 'connecting' ? '' : linkNote)}</small>${this.opts.seat ? '<button class="btn ghost sm" data-tool="seat">Take a seat on this screen</button>' : ''}</div>
         <div class="panel seats ${s.players.length > 4 ? 'many' : ''}"><h3>Houses at the table <span>${s.players.length} of ${RULES.maxPlayers}</span></h3><div class="seatgrid">${seats || '<p class="empty">No one seated yet.</p>'}</div>
           <button class="btn ghost" data-act="addRival" ${s.players.length >= RULES.maxPlayers ? 'disabled' : ''}>Add a rival house</button></div>
         <div class="panel setup"><h3>Game length</h3>
@@ -665,7 +734,7 @@ export class TV {
     // The pictures carry a fresh id every time they are drawn, so compare without those: the lobby is only rebuilt
     // when something a person can see has changed, not for every practice throw.
     const sig = html.replace(/\bart\d+\b/g, 'art');
-    if (this.lobbyHtml !== sig) { if (this.pressing) { this.held = true; return; } this.lobbyHtml = sig; this.$lobby.innerHTML = html; }
+    if (this.lobbyHtml !== sig) { if (this.pressing) { this.held = true; return; } this.lobbyHtml = sig; keepFocus(this.$lobby, () => { this.$lobby.innerHTML = html; }); }
     this.renderWarm();
   }
 
@@ -732,10 +801,12 @@ export class TV {
     const match = s.code + ':' + (s.endedAt || 0);
     if (this.endHtml === html && this.recapKey === match) return;
     this.stopRecap();
-    this.endHtml = html; this.$ending.innerHTML = html; wireStory(this.$ending, s);
+    this.endHtml = html; keepFocus(this.$ending, () => { this.$ending.innerHTML = html; }); wireStory(this.$ending, s);
     this.recapKey = match;
     // The result is already on screen. The film is optional, even on a slow link.
-    import('./citadels.js?v=cdf676b6').then(({ mount }) => {
+    // On a browser that cannot read the film's code, or on Basic quality, it is not asked for at all.
+    if (this.tier === 'basic' || (BOOT && BOOT.caps.optionalChaining === false)) { if (BOOT) BOOT.note('closing film', 'not loaded on this browser: the result and its chart are shown'); }
+    else import('./citadels.js?v=44ccdc7e').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
       this.recap = mount(this.$ending, s, this.liveEnd === match && !this.quiet(), this.muted);
     }).catch(() => { /* Keep the interactive round chart. */ });

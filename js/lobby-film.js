@@ -1,7 +1,7 @@
 // Only the host constructs a player. The QR and actions are kept outside the film.
-import { REALMS, REALM_STOPS, STOPS, GAME_NAME, TAGLINE } from './data.js?v=cdf676b6';
-import { streamFilm } from './film-stream.js?v=cdf676b6';
-import { esc } from './icons.js?v=cdf676b6';
+import { REALMS, REALM_STOPS, STOPS, GAME_NAME, TAGLINE } from './data.js?v=44ccdc7e';
+import { streamFilm } from './film-stream.js?v=44ccdc7e';
+import { esc } from './icons.js?v=44ccdc7e';
 
 const chapters = Object.entries(REALM_STOPS).map(([key, ids]) => ({
   ...REALMS[key], stops: ids.map(id => STOPS[id].name).join('   ·   ')
@@ -9,7 +9,7 @@ const chapters = Object.entries(REALM_STOPS).map(([key, ids]) => ({
 const media = 'cinema/media/';
 
 export class LobbyFilm {
-  constructor(stage) {
+  constructor(stage, opts = {}) {
     const root = this.root = document.createElement('section');
     root.className = 'tour';
     root.innerHTML = `
@@ -55,7 +55,11 @@ export class LobbyFilm {
       }
     };
     this.caption(0);
-    if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // The film is an extra. On a screen given the Compatibility or Basic quality it is not loaded at all: the still
+    // picture stands in for it, and Play film starts it by hand (Basic has no film).
+    const tier = opts.tier || 'standard';
+    if (tier === 'basic') this.button.hidden = true;
+    if (tier === 'standard' && (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
       this.load(!!(navigator.connection && navigator.connection.saveData));
     }
   }
@@ -93,7 +97,9 @@ export class LobbyFilm {
     v.style.visibility = '';
     v.onloadedmetadata = () => { if (at > 0 && at < v.duration) v.currentTime = at; };
     if (this.stopStream) this.stopStream();
-    this.stopStream = streamFilm(v, light, this.failed);
+    // A browser that cannot stream the film at all must not take the lobby down with it.
+    try { this.stopStream = streamFilm(v, light, this.failed); }
+    catch (e) { this.stopStream = null; this.light = true; this.failed(); return; }
     if (v.src) this.play();
   }
 

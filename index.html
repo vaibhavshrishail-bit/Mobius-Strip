@@ -18,31 +18,21 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Crect width=%2724%27 height=%2724%27 rx=%275%27 fill=%27%23bfe1e6%27/%3E%3Crect y=%2712%27 width=%2724%27 height=%2712%27 fill=%27%231c1f45%27/%3E%3Crect x=%270%27 y=%278%27 width=%2724%27 height=%274%27 fill=%27%23f2cf63%27/%3E%3Crect x=%270%27 y=%2712%27 width=%2724%27 height=%274%27 fill=%27%23454c9c%27/%3E%3Cpath d=%27M0 8h24M0 12h24M0 16h24%27 stroke=%27%231d2038%27 stroke-width=%271.4%27/%3E%3Ccircle cx=%278%27 cy=%2710%27 r=%273.2%27 fill=%27%23e2553a%27 stroke=%27%231d2038%27 stroke-width=%271.2%27/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/rokkitt-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/sofia-sans-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/style.css?v=cdf676b6">
-<link rel="stylesheet" href="css/film.css?v=cdf676b6">
-<link rel="stylesheet" href="css/finale.css?v=cdf676b6">
+<link rel="stylesheet" href="css/style.css?v=44ccdc7e">
+<link rel="stylesheet" href="css/film.css?v=44ccdc7e">
+<link rel="stylesheet" href="css/finale.css?v=44ccdc7e">
+<script src="js/boot.js?v=44ccdc7e"></script>
 </head>
 <body>
-<div id="app" class="app at-home">
-  <main class="home">
-    <header class="masthead"><small>A trading game for the big screen, for 3 to 8 houses</small><h1>Möbius</h1>
-      <p>One road. Two worlds. One twist. Setting up the table.</p></header>
+<div id="app" class="app at-home loading">
+  <main class="menu-load">
+    <h1>Möbius</h1>
+    <p>One road. Two worlds. One twist.</p>
+    <div class="spinner" aria-label="Loading"></div>
   </main>
 </div>
-<script>
-// If this browser cannot run the game, say so plainly instead of leaving a blank screen.
-window.GC_FAIL = function (why) {
-  if (window.GC_STARTED) return;
-  var p = document.querySelector('.masthead p'); if (!p) return;
-  p.textContent = 'This browser could not start the game' + (why ? ' (' + why + ')' : '') + '. For the big screen, use a laptop connected to the TV or mirror a phone to it. Phones need a browser from the last few years.';
-  p.style.fontWeight = '700';
-};
-window.addEventListener('error', function (e) { if (!window.GC_STARTED) window.GC_FAIL(e && e.message ? String(e.message).slice(0, 80) : 'a file did not load'); }, true);
-setTimeout(function () { window.GC_FAIL('it took too long to load'); }, 12000);
-</script>
-<script nomodule>window.GC_FAIL('it is too old');</script>
-<script src="js/config.js?v=cdf676b6"></script>
-<script src="js/qrcode.js?v=cdf676b6"></script>
-<script type="module" src="js/main.js?v=cdf676b6"></script>
+<script src="js/config.js?v=44ccdc7e"></script>
+<script src="js/qrcode.js?v=44ccdc7e"></script>
+<script type="module" src="js/main.js?v=44ccdc7e"></script>
 </body>
 </html>

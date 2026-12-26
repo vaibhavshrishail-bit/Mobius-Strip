@@ -9,12 +9,12 @@
 .orbit-bar [data-chart] { margin-left:auto; }
 .ending .crown > .story { max-height:763px; overflow:auto; }
 .ending.orbit-wide { z-index:75; }
-.ending.orbit-wide .last-orbit { position:absolute; inset:0; background:#080b1d; gap:8px; align-items:center; }
+.ending.orbit-wide .last-orbit { position:absolute; top:0; right:0; bottom:0; left:0; background:#080b1d; gap:8px; align-items:center; }
 .ending.orbit-wide .orbit-screen { width:1760px; border:0; box-shadow:none; border-radius:0; }
 .ending.orbit-wide .orbit-bar { width:1760px; }
 .ending.orbit-wide .finish,.ending.orbit-wide .champ { visibility:hidden; }
 @font-face { font-family:Royal; font-style:normal; font-weight:700; font-display:swap; src:url(../cinema/citadels/Royal.ttf) format('truetype'); }
 .citadels .orbit-screen { position:relative; aspect-ratio:16/9; background:#050912; }
 .citadels video,.citadels canvas { display:block; width:100%; height:100%; }
-.citadels canvas { position:absolute; inset:0; pointer-events:none; }
-.citadels .orbit-bar .btn { padding-inline:18px; }
+.citadels canvas { position:absolute; top:0; right:0; bottom:0; left:0; pointer-events:none; }
+.citadels .orbit-bar .btn { padding-left:18px; padding-right:18px; }

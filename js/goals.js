@@ -1,9 +1,9 @@
 // Tonight's three public goals and the omen, as markup. The big screen shows the board at the opening and between
 // rounds; every phone shows it with that house's own progress.
-import { GOALS, OMENS, OMEN_WORD, RULES, goalText, goalShort, goalBase } from './data.js?v=cdf676b6';
-import { goalAt, getP, wonGoal, goalsOpen, goalsOpenAt, barred } from './engine.js?v=cdf676b6';
-import { icon, esc, lumen } from './icons.js?v=cdf676b6';
-import { goalAhead, wonList } from './engine.js?v=cdf676b6';
+import { GOALS, OMENS, OMEN_WORD, RULES, goalText, goalShort, goalBase } from './data.js?v=44ccdc7e';
+import { goalAt, getP, wonGoal, goalsOpen, goalsOpenAt, barred } from './engine.js?v=44ccdc7e';
+import { icon, esc, lumen } from './icons.js?v=44ccdc7e';
+import { goalAhead, wonList } from './engine.js?v=44ccdc7e';
 
 const GROUP_ICON = { estate: 'tower', road: 'compass', purse: 'coin' };
 const num = (n) => Number(n || 0).toLocaleString('en-US');
