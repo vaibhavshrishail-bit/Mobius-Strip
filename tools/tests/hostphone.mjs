@@ -47,6 +47,10 @@ try {
   const muted = await T(() => window.GC.session.tv.muted === true);
   await openFolds(a); await a.locator('[data-act="screen"][data-what="mute"][data-v="0"]').first().click(); await sleep(500);
   ok('the host phone turns the big screen’s sound off and on', muted && await T(() => window.GC.session.tv.muted === false));
+  await openFolds(a); await a.locator('[data-act="screen"][data-what="music"][data-v="0"]').first().click(); await sleep(500);
+  const musicOff = await T(() => window.GC.session.tv.musicOn === false);
+  await openFolds(a); await a.locator('[data-act="screen"][data-what="music"][data-v="1"]').first().click(); await sleep(500);
+  ok('the host phone turns the background music off and on', musicOff && await T(() => window.GC.session.tv.musicOn === true));
 
   // the big screen reloads in the lobby: same table, seats kept
   await sleep(4500); await tv.reload(); await tv.waitForSelector('.tour-code strong', { timeout: 15000 });

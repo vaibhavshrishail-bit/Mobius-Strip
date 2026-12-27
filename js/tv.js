@@ -1,18 +1,18 @@
-import { LobbyFilm } from './lobby-film.js?v=ad22fcb4';
+import { LobbyFilm } from './lobby-film.js?v=2e245735';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { goalShort, STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=ad22fcb4';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn, goalsOpen } from './engine.js?v=ad22fcb4';
-import { Board, W, H } from './board.js?v=ad22fcb4';
-import { fxTime, ROUND_BEAT } from './host.js?v=ad22fcb4';
-import { confetti, standingsBars, podium } from './alive.js?v=ad22fcb4';
-import { eventCard, cardHtml } from './cards.js?v=ad22fcb4';
-import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=ad22fcb4';
-import { howStrip } from './howto.js?v=ad22fcb4';
-import { Sound, stingOf } from './sound.js?v=ad22fcb4';
-import { storyHtml, wireStory } from './story.js?v=ad22fcb4';
-import { icon, money, esc, die, lumen } from './icons.js?v=ad22fcb4';
+import { goalShort, STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=2e245735';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn, goalsOpen } from './engine.js?v=2e245735';
+import { Board, W, H } from './board.js?v=2e245735';
+import { fxTime, ROUND_BEAT } from './host.js?v=2e245735';
+import { confetti, standingsBars, podium } from './alive.js?v=2e245735';
+import { eventCard, cardHtml } from './cards.js?v=2e245735';
+import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=2e245735';
+import { howStrip } from './howto.js?v=2e245735';
+import { Sound, Music, stingOf } from './sound.js?v=2e245735';
+import { storyHtml, wireStory } from './story.js?v=2e245735';
+import { icon, money, esc, die, lumen } from './icons.js?v=2e245735';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // The boot script's record of what this browser can do, its quality tier and its errors. Absent in tests that load the modules alone.
@@ -132,7 +132,7 @@ export class TV {
     BOOT.setTier(next); this.tierNow();
     this.toast(next === 'auto' ? `Quality is chosen for this screen again: ${TIER_NAMES[BOOT.tier]}.` : next === 'standard' ? 'Standard: the film and every effect.' : next === 'compat' ? 'Compatibility: the same game with fewer moving effects.' : 'Basic: still board, lighter films.');
   }
-  destroy() { this.stopRecap(); clearTimeout(this.wakeT); if (this.wake && document.removeEventListener) ['mousemove', 'pointerdown', 'keydown'].forEach((k) => document.removeEventListener(k, this.wake, true)); if (BOOT) { BOOT.onTier = null; const i = BOOT.backs.indexOf(this.onBack); if (i >= 0) BOOT.backs.splice(i, 1); } if (this.film) this.film.destroy(); cancelAnimationFrame(this.rafId); try { this.ro.disconnect(); } catch (e) { /* ignore */ } document.removeEventListener('keydown', this.onKey); document.removeEventListener('pointerdown', this.onTap, true); document.removeEventListener('keydown', this.onTap, true); if (this.ac) this.ac.onstatechange = null; }
+  destroy() { this.stopRecap(); clearTimeout(this.wakeT); try { if (this.tune) this.tune.stop(); } catch (e) { /* gone either way */ } if (this.wake && document.removeEventListener) ['mousemove', 'pointerdown', 'keydown'].forEach((k) => document.removeEventListener(k, this.wake, true)); if (BOOT) { BOOT.onTier = null; const i = BOOT.backs.indexOf(this.onBack); if (i >= 0) BOOT.backs.splice(i, 1); } if (this.film) this.film.destroy(); cancelAnimationFrame(this.rafId); try { this.ro.disconnect(); } catch (e) { /* ignore */ } document.removeEventListener('keydown', this.onKey); document.removeEventListener('pointerdown', this.onTap, true); document.removeEventListener('keydown', this.onTap, true); if (this.ac) this.ac.onstatechange = null; }
 
   click(e) {
     if (e.target.closest('.opening')) { this.skip && this.skip(); return; }
@@ -187,6 +187,13 @@ export class TV {
     return this.ac;
   }
   soundOff() { return this.muted || !this.ac || this.ac.state !== 'running'; }
+  // Background music: on unless the host phone or this screen's own setting says otherwise, and only while sound itself is on.
+  wantsMusic() { if (this.musicOn === undefined) { let saved = null; try { saved = localStorage.getItem('gc-music'); } catch (e) { /* no storage */ } this.musicOn = saved !== 'off'; } return this.musicOn; }
+  setMusic(on) { this.musicOn = !!on; try { localStorage.setItem('gc-music', on ? 'on' : 'off'); } catch (e) { /* no storage */ } this.syncMusic(); }
+  syncMusic() {
+    const s = this.state, play = this.wantsMusic() && !this.soundOff() && !!s && (s.phase === 'lobby' || s.phase === 'playing');
+    try { if (play) { if (!this.tune) this.tune = new Music(this.ac); this.tune.start(); } else if (this.tune) this.tune.stop(); } catch (e) { /* the game goes on without music */ }
+  }
   // Calm mode, for a screen that struggles with many moving things at once.
   setCalm(on, save) {
     if (on && this.recap) this.recap.pause();
@@ -247,7 +254,7 @@ export class TV {
     if (on) this.lonelyT = setTimeout(() => { if (this.lonelyOn) this.showQr(true); }, 6000);
     else if (el && el.getAttribute('data-lonely')) { el.hidden = true; el.removeAttribute('data-lonely'); }
   }
-  soundIcon() { const b = this.root.querySelector('[data-tool="sound"]'); if (!b) return; const off = this.soundOff(); b.innerHTML = icon(off ? 'mute' : 'sound', 22); b.title = off ? 'Sound is off. Click to turn it on.' : 'Sound is on. Click to turn it off.'; b.setAttribute('aria-label', b.title); }
+  soundIcon() { this.syncMusic(); const b = this.root.querySelector('[data-tool="sound"]'); if (!b) return; const off = this.soundOff(); b.innerHTML = icon(off ? 'mute' : 'sound', 22); b.title = off ? 'Sound is off. Click to turn it on.' : 'Sound is on. Click to turn it off.'; b.setAttribute('aria-label', b.title); }
   beep(name, delay = 0) { const ac = this.ac; if (!ac || !this.sound || this.muted || ac.state !== 'running') return; try { this.sound.play(name, delay); } catch (e) { /* keep the show going */ } }
   sting(stop) { const n = stingOf(stop); if (n) this.beep(n); }
 
@@ -277,6 +284,7 @@ export class TV {
     if (typeof sc.big === 'boolean' && sc.big !== this.stage.classList.contains('bigtext')) this.setBigText(sc.big);
     if (typeof sc.calm === 'boolean' && sc.calm !== this.stage.classList.contains('calm')) { this.setCalm(sc.calm, false); try { localStorage.setItem('gc-calm', sc.calm ? 'on' : 'off'); } catch (e) { /* no storage */ } }
     if (typeof sc.mute === 'boolean' && sc.mute !== !!this.muted) { this.muted = sc.mute; if (!sc.mute) this.audio(); this.soundIcon(); }
+    if (typeof sc.music === 'boolean' && sc.music !== this.wantsMusic()) this.setMusic(sc.music);
     const el = this.root.querySelector('.qrsheet');
     if (sc.qr && sc.qr !== this.qrAsked) { this.qrAsked = sc.qr; if (!first || Date.now() - sc.qr < 60000) this.showQr(false, true); }
     else if (!sc.qr && this.qrAsked) { this.qrAsked = 0; if (el) el.hidden = true; }
@@ -289,15 +297,18 @@ export class TV {
   // Tell the table what this screen is showing, wherever it differs from what the table has on record.
   reportScreen() {
     const s = this.state, say = this.opts.screen; if (!s || !say) return;
-    const sc = s.screen || {}, now = { big: this.stage.classList.contains('bigtext'), calm: this.stage.classList.contains('calm'), mute: !!this.muted };
-    for (const k of ['big', 'calm', 'mute']) if (sc[k] !== now[k]) say(k, now[k]);
+    const sc = s.screen || {}, now = { big: this.stage.classList.contains('bigtext'), calm: this.stage.classList.contains('calm'), mute: !!this.muted, music: this.wantsMusic() };
+    for (const k of ['big', 'calm', 'mute', 'music']) if (sc[k] !== now[k]) say(k, now[k]);
   }
 
   setState(state) {
     // The host hands over the same state object each time, so remember what was last seen instead of comparing objects.
     if (state.phase !== 'ended' && this.recapKey) this.stopRecap();
     const wasPlaying = this.lastPhase === 'playing'; this.state = state;
-    this.applyScreen(state.screen); this.applyLonely(state); if (!this.reported) { this.reported = true; setTimeout(() => this.reportScreen(), 0); }
+    // Nobody presses anything on a display, so the screen asks for its sound by itself. A browser that insists on a press
+    // first keeps it quiet until then; older television browsers simply start.
+    if (!this.askedSound) { this.askedSound = true; if (!this.muted) try { this.audio(); } catch (e) { /* stays quiet */ } }
+    this.applyScreen(state.screen); this.applyLonely(state); this.syncMusic(); if (!this.reported) { this.reported = true; setTimeout(() => this.reportScreen(), 0); }
     if (wasPlaying && state.phase === 'ended') this.liveEnd = state.code + ':' + (state.endedAt || 0);
     if (this.lastV !== state.v) { this.lastV = state.v; this.changedAt = Date.now(); }
     this.lastPhase = state.phase;
@@ -448,7 +459,7 @@ export class TV {
   }
   // ---------- moments ----------
   // A house's own jingle, when its turn begins.
-  jingle(id, delay = 0) { const ac = this.ac; if (!ac || !this.sound || this.muted || ac.state !== 'running') return; try { this.sound.jingle(id, delay); } catch (e) { /* no sound, no harm */ } }
+  jingle(id, delay = 0) { const ac = this.ac; if (!ac || !this.sound || this.muted || ac.state !== 'running') return; try { if (this.tune) this.tune.duck(2.5 + delay); this.sound.jingle(id, delay); } catch (e) { /* no sound, no harm */ } }
   // While a house holds its roll button down, the dice on the big screen rattle.
   shaking(pid) {
     if ((pid || null) === (this.shaker || null)) return; this.shaker = pid || null;
@@ -916,7 +927,7 @@ export class TV {
     let calm = false;
     try { calm = localStorage.getItem('gc-calm') === 'on'; } catch (e) { /* storage unavailable */ }
     const reduced = this.quiet() && (this.still || this.tier === 'standard');
-    import('./citadels.js?v=ad22fcb4').then(({ mount }) => {
+    import('./citadels.js?v=2e245735').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
       this.recap = mount(this.$ending, s, this.liveEnd === match && !calm && !reduced, this.muted, this.tier !== 'standard');
     }).catch(() => { /* Keep the interactive round chart. */ });

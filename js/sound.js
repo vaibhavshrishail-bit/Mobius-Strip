@@ -1,7 +1,7 @@
 // Every sound in the game is made here from oscillators and filtered noise: no audio files to load.
 // Each realm has a short sting of its own that plays when a token lands there, and the dice, cards,
 // coins and stamps have theirs. The same patches can be rendered offline, which is how they are tested.
-import { STOPS } from './data.js?v=ad22fcb4';
+import { STOPS } from './data.js?v=2e245735';
 
 const NOTE = (n) => 440 * 2 ** ((n - 69) / 12); // MIDI note number to hertz
 
@@ -40,6 +40,61 @@ export class Sound {
   jingle(id, delay = 0) { const fn = JINGLE[id] || PATCH.turn; fn(this, this.ctx.currentTime + 0.02 + delay); return !!JINGLE[id]; }
   // The sting for the stop a token has just reached.
   land(stopId, delay = 0) { return this.play(stingOf(stopId), delay); }
+}
+
+// Low-key background music for the big screen, made here from a few oscillators: no recording, nothing to download.
+// It is deliberately slight. Four soft chords turn over every eight seconds, a low note sits under each, and now and
+// then a quiet plucked note from the same five-note scale falls on top, so nothing in it can clash with itself.
+// It sits well under the dice and the jingles, and dips further while a jingle plays.
+const midiHz = (n) => 440 * Math.pow(2, (n - 69) / 12); // MIDI note number to Hz
+const MUSIC_CHORDS = [ // root (bass), then the pad
+  [36, [55, 60, 64, 71]],  // C major 7
+  [45, [57, 60, 64, 67]],  // A minor 7
+  [41, [57, 60, 65, 69]],  // F major 7
+  [43, [55, 62, 67, 71]],  // G
+  [45, [55, 60, 64, 69]],  // A minor
+  [41, [53, 60, 65, 69]],  // F
+  [36, [55, 60, 64, 67]],  // C
+  [43, [55, 59, 62, 67]],  // G
+];
+const MUSIC_NOTES = [72, 74, 76, 79, 81, 84]; // C D E G A C, an octave up
+export class Music {
+  constructor(ctx) {
+    this.ctx = ctx; this.on = false; this.level = 0.55; this.step = 0; this.nextChord = 0; this.nextNote = 0; this.seed = 4242;
+    this.bus = ctx.createGain(); this.bus.gain.value = 0.0001;
+    const soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 1700; soft.Q.value = 0.4;
+    // A little echo gives the plucked notes somewhere to go.
+    const echo = ctx.createDelay(1); echo.delayTime.value = 0.42; const back = ctx.createGain(); back.gain.value = 0.28;
+    this.bus.connect(soft); soft.connect(ctx.destination); soft.connect(echo); echo.connect(back); back.connect(soft);
+  }
+  rand() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
+  voice(t, f, { type = 'sine', a = 2.5, hold = 4, r = 3.5, g = 0.02, detune = 0 }) {
+    const o = this.ctx.createOscillator(), v = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); o.detune.value = detune;
+    v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(g, t + a); v.gain.setValueAtTime(g, t + a + hold); v.gain.linearRampToValueAtTime(0.0001, t + a + hold + r);
+    o.connect(v); v.connect(this.bus); o.start(t); o.stop(t + a + hold + r + 0.05);
+  }
+  chord(t) {
+    const [root, pad] = MUSIC_CHORDS[this.step % MUSIC_CHORDS.length]; this.step++;
+    this.voice(t, midiHz(root), { g: 0.05, a: 1.5, hold: 5, r: 3 });
+    pad.forEach((n, i) => { this.voice(t + i * 0.12, midiHz(n), { type: i % 2 ? 'triangle' : 'sine', g: 0.017, detune: i % 2 ? 4 : -4 }); });
+  }
+  pluck(t) {
+    const n = MUSIC_NOTES[Math.floor(this.rand() * MUSIC_NOTES.length)];
+    this.voice(t, midiHz(n), { type: 'triangle', a: 0.01, hold: 0.05, r: 1.6, g: 0.02 });
+  }
+  // Called twice a second: writes the next second and a half of music onto the audio clock.
+  tick() {
+    const c = this.ctx; if (!this.on || c.state !== 'running') return;
+    const now = c.currentTime; if (this.nextChord < now) this.nextChord = now + 0.1; if (this.nextNote < now) this.nextNote = now + 3;
+    while (this.nextChord < now + 1.5) { this.chord(this.nextChord); this.nextChord += 8; }
+    while (this.nextNote < now + 1.5) { if (this.rand() < 0.6) this.pluck(this.nextNote); this.nextNote += 2 + Math.floor(this.rand() * 3); }
+  }
+  fade(to, secs) { const g = this.bus.gain, t = this.ctx.currentTime; try { g.cancelScheduledValues(t); g.setValueAtTime(Math.max(0.0001, g.value), t); g.linearRampToValueAtTime(Math.max(0.0001, to), t + secs); } catch (e) { g.value = to; } }
+  start() { if (this.on) return; this.on = true; this.fade(this.level, 3); clearInterval(this.timer); this.timer = setInterval(() => this.tick(), 500); if (this.timer && this.timer.unref) this.timer.unref(); this.tick(); }
+  stop() { if (!this.on) return; this.on = false; clearInterval(this.timer); this.fade(0, 1.2); }
+  // Step back for a moment while a jingle or a fanfare plays.
+  duck(secs = 2.5) { if (!this.on) return; this.fade(this.level * 0.35, 0.25); clearTimeout(this.duckT); this.duckT = setTimeout(() => { if (this.on) this.fade(this.level, 1.2); }, secs * 1000); }
 }
 
 export function stingOf(stopId) {

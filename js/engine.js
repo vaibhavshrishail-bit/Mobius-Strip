@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, GOALS, OMENS, goalNeed, roundsFor, twinOf, sideOf, cardText, diceFor, speedX, passWords, goalBase } from './data.js?v=ad22fcb4';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, GOALS, OMENS, goalNeed, roundsFor, twinOf, sideOf, cardText, diceFor, speedX, passWords, goalBase } from './data.js?v=2e245735';
 export { roundsFor };
 
 let NOW = 0;
@@ -25,7 +25,7 @@ function shuffle(state, arr) {
 export function createGame(code, seed) {
   if (seed === undefined) seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) | 0;
   return {
-    v: 1, code, phase: 'lobby', length: 'standard', pace: 'steady', jingles: 'every', order: 'shuffled', goals: null, omen: null, pot: 0, maxRounds: 0, round: 0, captain: null, screen: { big: null, calm: null, mute: null, qr: 0 }, closed: 0,
+    v: 1, code, phase: 'lobby', length: 'standard', pace: 'steady', jingles: 'every', order: 'shuffled', goals: null, omen: null, pot: 0, maxRounds: 0, round: 0, captain: null, screen: { big: null, calm: null, mute: null, music: null, qr: 0 }, closed: 0,
     players: [], owned: {}, turn: null, auction: null, trades: [], debts: [],
     decks: { fate: [], favor: [] }, log: [], fx: [], seq: 0, tradeSeq: 0,
     acks: {}, seed, bank: 0, standings: null, endWhy: null, awards: null, due: 0, speed: 'normal', paused: false, pausedAt: 0, story: null,
@@ -1295,8 +1295,8 @@ function tableIntent(state, pid, it, now) {
   // larger text, Calm, sound, and showing the join code again. null means "as the screen would choose by itself".
   if (it.k === 'screen') {
     if (pid !== state.captain && pid !== '#host') return err('Only the host phone can change the big screen.');
-    const sc = state.screen || (state.screen = { big: null, calm: null, mute: null, qr: 0 });
-    if (it.what === 'big' || it.what === 'calm' || it.what === 'mute') { sc[it.what] = !!it.v; return ok(); }
+    const sc = state.screen || (state.screen = { big: null, calm: null, mute: null, music: null, qr: 0 });
+    if (it.what === 'big' || it.what === 'calm' || it.what === 'mute' || it.what === 'music') { sc[it.what] = !!it.v; return ok(); }
     if (it.what === 'qr') { sc.qr = it.v === false ? 0 : now; return ok(); }
     return err('Unknown screen setting.');
   }
