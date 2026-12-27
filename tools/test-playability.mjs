@@ -80,7 +80,7 @@ phone.io.me=()=>me;
 phone.state=purchase;
 const offer=phone.viewPlay(E.getP(purchase,me));
 assert.match(offer,/1400 cash left · Base toll 10/);
-assert.match(offer,/Light Touch/);
+assert.match(offer,/counts toward a goal: One stop each in/); // the goal in plain words, not by a nickname
 assert(offer.indexOf('data-act="buy"')<offer.indexOf('Tolls and property details'));
 const debt=E.publicState(structuredClone(s));
 E.getP(debt,me).cash=0;

@@ -3,10 +3,10 @@
 // At the right-hand end the strip makes its half twist: a token riding the top goes off the edge and
 // comes back in on the left along the underside, and the other way round.
 // An SVG holds the two skies and the strip, so it stays sharp at any size. Tiles and tokens are DOM.
-import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=2e245735';
-import { tollNow, tollFree } from './engine.js?v=2e245735';
-import { icon, lumen, esc } from './icons.js?v=2e245735';
-import { stopArt } from './art.js?v=2e245735';
+import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=8eb09a52';
+import { tollNow, tollFree } from './engine.js?v=8eb09a52';
+import { icon, lumen, esc } from './icons.js?v=8eb09a52';
+import { stopArt } from './art.js?v=8eb09a52';
 
 export const W = 1920, H = 1080;
 const X0 = 34, PITCH = 98, TILE_W = 92;       // eighteen columns, one per pair of twins
@@ -14,7 +14,7 @@ const TILE_H = 246, LANE = 64;                // a tile, and one face of the str
 export const ROAD_Y = 594;                    // the fold: the top face is above this line, the underside below it
 const TOP_Y = ROAD_Y - LANE - TILE_H, LOW_Y = ROAD_Y + LANE;
 export const TWIST_X = X0 + HALF_N * PITCH - 4;      // where the tiles end and the twist begins
-const DAY = '#bfe1e6', NIGHT = '#1c1f45', INK = '#1d2038', ROAD_DAY = '#f2cf63', ROAD_NIGHT = '#454c9c', BONE = '#fbf6e9';
+const DAY = '#bfe1e6', NIGHT = '#1c1f45', INK = '#1d2038', ROAD_DAY = '#e6d9a8', ROAD_NIGHT = '#3d4375', BONE = '#fbf6e9';
 
 // ---------- where each stop sits ----------
 export function cellOf(i) {
@@ -291,6 +291,16 @@ export class Board {
   centerOf(pid) { const el = this.tokenEls[pid]; return el ? { x: parseFloat(el.style.left), y: parseFloat(el.style.top) } : null; }
   pulse(stop, cls = 'pulse') { const el = this.stopEls[stop]; if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
   // The stop in play, and its twin when the pair matters: both can be held, so holding one halves the toll on the other.
+  // The side the house whose turn it is stands on. The other side steps back a little, but that house's own stops stay
+  // lit wherever they are.
+  side(state, pid) {
+    const p = pid ? state.players.find((x) => x.id === pid) : null;
+    const pos = p && !p.out ? (this.shown[pid] !== undefined ? this.shown[pid] : p.pos) : -1, on = pos < 0 ? '' : pos >= HALF_N ? 'below' : 'above';
+    const theirs = p ? STOPS.filter((s) => state.owned[s.id] && state.owned[s.id].o === pid).map((s) => s.id) : [], key = on + '|' + theirs.join(',');
+    if (key === this.sideKey) return; this.sideKey = key;
+    this.root.classList.toggle('on-above', on === 'above'); this.root.classList.toggle('on-below', on === 'below');
+    this.stopEls.forEach((el, i) => el.classList.toggle('theirs', theirs.indexOf(i) >= 0));
+  }
   focus(stop) { const pair = stop >= 0 && STOPS[stop].price && STOPS[(stop + HALF_N) % N].price; this.stopEls.forEach((el, i) => { el.classList.toggle('focus', i === stop); el.classList.toggle('twin', !!pair && i === (stop + HALF_N) % N); }); }
   lot(stop) { this.stopEls.forEach((el, i) => el.classList.toggle('lot', i === stop)); }
   // While a move is being played out, every stop but the one in play (and its twin, and a lot at auction) steps back.

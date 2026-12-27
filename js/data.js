@@ -345,20 +345,22 @@ export const LEVEL_NAMES = ['No buildings', '1 lodge', '2 lodges', '3 lodges', '
 // lengths a goal is left out of. `text` says what to do.
 const word = (n) => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'][n] || String(n);
 export const GOAL_GROUPS = { estate: 'Estate', road: 'Road', purse: 'Purse' };
+// `short` and `text` are how a goal is said everywhere during play, in plain words. `name` is only the title a house is
+// given for it at the ending, so it is an ordinary English title, not a nickname anyone has to decode mid-game.
 export const GOALS = {
   // Estate: the shape of what a house holds, not the size of it.
-  seeds:    { group: 'estate', name: 'Light Touch',    short: (n) => `One stop each in ${n} realms`, prize: 1500,  of: (len, n) => (len === 'sprint' || n >= 7 ? 4 : 5), text: (n) => `Hold one stop in each of ${word(n)} realms, and never two in one realm.` },
-  keystone: { group: 'estate', name: 'Keystone',       short: () => 'Block another house’s realm', prize: 1500,  of: 1, not: ['sprint'], text: () => 'Hold the third stop of a realm while another house holds the other two.' },
-  twins2:   { group: 'estate', name: 'Twin Keys',      short: (n) => (n === 1 ? 'Hold a pair of twins' : `Hold ${n} pairs of twins`), prize: 1500, of: (len) => (len === 'sprint' ? 1 : 2), text: (n) => (n === 1 ? 'Hold a stop and its twin: the stop directly above or below it.' : `Hold ${word(n)} pairs of twins: a stop and the stop directly above or below it.`) },
-  ward:     { group: 'estate', name: 'Shield Wall',    short: () => 'Hold twins of 2 built stops', prize: 1500, of: 2, not: ['sprint'], text: () => 'Hold the twins of two stops other houses have built on.' },
+  seeds:    { group: 'estate', name: 'The Wanderer', short: (n) => `One stop each in ${n} realms`, prize: 1500,  of: (len, n) => (len === 'sprint' || n >= 7 ? 4 : 5), text: (n) => `Hold one stop in each of ${word(n)} realms, and never two in one realm.` },
+  keystone: { group: 'estate', name: 'The Blocker', short: () => 'Block another house’s realm', prize: 1500,  of: 1, not: ['sprint'], text: () => 'Hold the third stop of a realm while another house holds the other two.' },
+  twins2:   { group: 'estate', name: 'The Twin Keeper', short: (n) => (n === 1 ? 'Hold a pair of twins' : `Hold ${n} pairs of twins`), prize: 1500, of: (len) => (len === 'sprint' ? 1 : 2), text: (n) => (n === 1 ? 'Hold a stop and its twin: the stop directly above or below it.' : `Hold ${word(n)} pairs of twins: a stop and the stop directly above or below it.`) },
+  ward:     { group: 'estate', name: 'The Guardian', short: () => 'Hold twins of 2 built stops', prize: 1500, of: 2, not: ['sprint'], text: () => 'Hold the twins of two stops other houses have built on.' },
   // Road: what a house lets go, and where it may pass.
-  walk:     { group: 'road', name: 'Walk On By',       short: (n) => `Send ${n} stops to auction`, prize: 1500,  of: (len) => (len === 'sprint' ? 2 : 3), text: (n) => `Send ${word(n)} stops to auction that you had enough coins to buy.` },
-  long:     { group: 'road', name: 'Long Way Round',   short: () => 'Auction a stop, win it for less', prize: 1500,  of: 1, text: () => 'Send a stop to auction, then win it there for less than its price.' },
+  walk:     { group: 'road', name: 'The Auctioneer', short: (n) => `Send ${n} stops to auction`, prize: 1500,  of: (len) => (len === 'sprint' ? 2 : 3), text: (n) => `Send ${word(n)} stops to auction that you had enough coins to buy.` },
+  long:     { group: 'road', name: 'The Bargain Hunter', short: () => 'Auction a stop, win it for less', prize: 1500,  of: 1, text: () => 'Send a stop to auction, then win it there for less than its price.' },
   // Purse: bids and deals.
-  lean:     { group: 'purse', name: 'Underdog’s Bid',  short: (n) => (n === 1 ? 'Win an auction while behind' : `Win ${n} auctions while behind`), prize: 1500, of: (len) => (len === 'sprint' ? 1 : 2), text: (n) => `Win ${n === 1 ? 'an auction' : `${word(n)} auctions`} while your house is in the bottom half by worth.` },
-  spoiler:  { group: 'purse', name: 'Spoiler',         short: () => 'Win a needed stop at auction', prize: 1500, of: 1, text: () => 'Win an auction for a stop that another house needed to complete a realm.' },
-  march:    { group: 'purse', name: 'Under Their Nose', short: () => 'Outbid the richest house', prize: 1500, of: 1, text: () => 'Win an auction in which the richest house also bid.' },
-  flip:     { group: 'road', name: 'Quick Hands',      short: () => 'Trade away an auction win', prize: 1500, of: 1, not: ['sprint'], text: () => 'Trade away a stop you won at auction.' },
+  lean:     { group: 'purse', name: 'The Underdog', short: (n) => (n === 1 ? 'Win an auction while behind' : `Win ${n} auctions while behind`), prize: 1500, of: (len) => (len === 'sprint' ? 1 : 2), text: (n) => `Win ${n === 1 ? 'an auction' : `${word(n)} auctions`} while your house is in the bottom half by worth.` },
+  spoiler:  { group: 'purse', name: 'The Spoiler', short: () => 'Win a needed stop at auction', prize: 1500, of: 1, text: () => 'Win an auction for a stop that another house needed to complete a realm.' },
+  march:    { group: 'purse', name: 'The Challenger', short: () => 'Outbid the richest house', prize: 1500, of: 1, text: () => 'Win an auction in which the richest house also bid.' },
+  flip:     { group: 'road', name: 'The Dealer', short: () => 'Trade away an auction win', prize: 1500, of: 1, not: ['sprint'], text: () => 'Trade away a stop you won at auction.' },
 };
 // Free passage, in words: "one free passage", "three free passages".
 export const passWords = (n) => (n === 1 ? 'one free passage' : `${word(n)} free passages`);
@@ -367,6 +369,14 @@ export const goalNeed = (id, length, houses) => { const g = GOALS[id]; return ty
 export const goalText = (g) => GOALS[g.id].text(g.of);
 // The same goal in a few plain words, for the places where there is room for no more: what to do, not what it is called.
 export const goalShort = (g) => (GOALS[g.id].short ? GOALS[g.id].short(g.of) : GOALS[g.id].name);
+
+// The game's own words, in plain ones. Shown beside the word the first time it comes up in a game.
+export const PLAIN = {
+  start: 'Firstlight is the start',
+  levy: 'A tithe is a tax',
+  gate: 'A Waygate is a shortcut you can own',
+  twist: 'The Twist crosses to the other side',
+};
 
 // ---------- the omen ----------
 // One rule that is different tonight, drawn from eight when the game starts and announced with the goals. Each one
@@ -441,7 +451,7 @@ export const HOWTO = [
   { pic: 'win',   head: 'Richest wins',   text: 'Count up at the last round. Nobody is knocked out.' },
 ];
 
-// The rules, once, in plain words. Phones show this on their Rules tab, the big screen shows it
+// The rules, once, in plain words. Phones show this under How to play on their Table tab, the big screen shows it
 // before a game on request, and the start page lists it. Numbers come from RULES so they stay true.
 const pct = (x) => Math.round(x * 100);
 const LEVIES = STOPS.filter(x => x.type === 'levy');

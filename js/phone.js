@@ -1,18 +1,18 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=2e245735';
-import * as E from './engine.js?v=2e245735';
-import { fxTime } from './host.js?v=2e245735';
-import { icon, money, esc, die, lumen } from './icons.js?v=2e245735';
-import { stopArt } from './art.js?v=2e245735';
-import { howStrip } from './howto.js?v=2e245735';
-import { eventCard, cardHtml, tradeList } from './cards.js?v=2e245735';
-import { storyHtml, wireStory } from './story.js?v=2e245735';
-import { resultFile } from './share.js?v=2e245735';
-import { Sound } from './sound.js?v=2e245735';
-import { confetti } from './alive.js?v=2e245735';
-import { goalBoard, goalsWhen } from './goals.js?v=2e245735';
-import { goalShort } from './data.js?v=2e245735';
+import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=8eb09a52';
+import * as E from './engine.js?v=8eb09a52';
+import { fxTime } from './host.js?v=8eb09a52';
+import { icon, money, esc, die, lumen } from './icons.js?v=8eb09a52';
+import { stopArt } from './art.js?v=8eb09a52';
+import { howStrip } from './howto.js?v=8eb09a52';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=8eb09a52';
+import { storyHtml, wireStory } from './story.js?v=8eb09a52';
+import { resultFile } from './share.js?v=8eb09a52';
+import { Sound } from './sound.js?v=8eb09a52';
+import { confetti } from './alive.js?v=8eb09a52';
+import { goalBoard, goalsWhen } from './goals.js?v=8eb09a52';
+import { goalShort, PLAIN } from './data.js?v=8eb09a52';
 
 const list = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '');
 // When a house's jingle plays, under each setting the table can choose.
@@ -30,9 +30,9 @@ const COACH = {
   build: 'You hold a whole realm, so its tolls are doubled. Build in Holdings to raise them again. A house with a building can’t win tonight’s goals.',
 };
 
-const TABS = [['play', 'Play', 'dice'], ['deeds', 'Holdings', 'deed'], ['trade', 'Trade', 'swap'], ['table', 'Table', 'table'], ['rules', 'Rules', 'book']];
+const TABS = [['play', 'Play', 'dice'], ['deeds', 'Holdings', 'deed'], ['trade', 'Trade', 'swap'], ['table', 'Table', 'table']];
 
-// The rulebook as markup, used on the Rules tab and in the lobby.
+// The rulebook as markup, used under How to play on the Table tab and in the lobby.
 export const rulesHtml = () => RULEBOOK.map(sec => `<section class="rule"><h4>${esc(sec.title)}</h4><ul>${sec.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul></section>`).join('');
 // The same rules for a phone: the eight pictures, then each section of the full text behind a tap.
 export const rulesFolded = () => howStrip('grid') + '<h3>The full rules in words</h3>' + RULEBOOK.map(sec => `<details class="ruletext"><summary>${esc(sec.title)}</summary><div class="rule"><ul>${sec.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div></details>`).join('');
@@ -138,8 +138,8 @@ export class Phone {
     const name = (id) => (E.getP(state, id) || { name: 'the bank' }).name;
     if (f.k === 'turn' && f.p !== me && !mine.bot && !mine.out && state.players.filter(p => !p.out).length > 2 && (E.upNext(state, f.p, 1)[0] || {}).id === me) this.later(`You are up next, after ${name(f.p)}.`, 'info', () => this.state && this.state.phase === 'playing' && this.state.turn && this.state.turn.p === f.p);
     if (f.k === 'goalsopen' && f.awards) {
-      const mine = f.awards.filter(a => a.p === me);
-      if (mine.length) this.later(`${mine.length} goal${mine.length === 1 ? '' : 's'} paid · +${mine.reduce((n, a) => n + a.amt, 0)}`, 'good');
+      const won = f.awards.filter(a => a.p === me);
+      if (won.length) this.later(`${won.length} goal${won.length === 1 ? '' : 's'} paid · +${won.reduce((n, a) => n + a.amt, 0)}`, 'good');
     }
     if (f.k === 'pay' && f.to === me) {
       const from = E.getP(state, f.from);
@@ -153,8 +153,9 @@ export class Phone {
     } else if (f.k === 'goal' && GOALS[f.g]) {
       const gg = (state.goals || []).find(x => x.id === f.g), what = gg ? goalShort(gg) : GOALS[f.g].name; // the goal in plain words, as everywhere else
       this.later(f.p === me ? `+${f.amt} · Goal reached: ${what}` : `${name(f.p)} reached a goal: ${what}`, f.p === me ? 'good' : 'info');
-    } else if (f.k === 'goalsopen' && !(f.awards || []).some(a => a.p === me)) {
-      this.later('The goals are open. First house takes the prize, later houses half.', 'good');
+    } else if (f.k === 'goalsopen') {
+      // The start card no longer lists the goals, so this is where a phone is told them: once, when they begin to pay.
+      if (!mine.bot && !mine.out) this.notices.push({ k: 'goals', f, me });
     } else if (f.k === 'cardfx') {
       if (f.kind === 'none') { if (f.p === me) this.later(f.why === 'self' ? 'You are the richest house right now, so the card does nothing for you.' : 'No single house is richest right now, so the card does nothing.', 'info'); }
       else if (f.kind === 'cap') this.later(f.to === me ? `Toll ceiling: you were richest when the card was turned. Your stops charge ${f.max} at most until the end of round ${f.until}.` : `Toll ceiling: ${name(f.to)} was richest when the card was turned. Its stops charge ${f.max} at most until the end of round ${f.until}.`, f.to === me ? 'bad' : 'info');
@@ -169,7 +170,7 @@ export class Phone {
     } else if (f.k === 'playon') {
       this.finalShown = false; this.later('The last round is called off. Play on.', 'info');
     } else if (f.k === 'open') {
-      this.finalShown = false; this.notices.push({ k: 'open', f, me });
+      this.finalShown = false; this.plainSeen = {}; this.notices.push({ k: 'open', f, me });
     }
   }
   // Things that show up as a change between two states and not as an event.
@@ -223,7 +224,7 @@ export class Phone {
     const n = s && !s.auction ? this.notices[0] : null;
     if (!n) { if (!el.hidden) { el.hidden = true; el.innerHTML = ''; } this.noticeSig = null; return; }
     const sig = String(n.f.n); if (sig === this.noticeSig) return; this.noticeSig = sig;
-    if (n.k === 'open' || n.k === 'final') { el.innerHTML = this.tableNotice(n); el.hidden = false; return; }
+    if (n.k === 'open' || n.k === 'final' || n.k === 'goals') { el.innerHTML = this.tableNotice(n); el.hidden = false; return; }
     const A = E.getP(s, n.f.a) || { name: 'A house', color: '#ccc', sigil: 'coin' }, B = E.getP(s, n.f.b) || { name: 'a house', color: '#ccc', sigil: 'coin' };
     const iAmA = n.me === n.f.a, meP = iAmA ? A : B, other = iAmA ? B : A;
     const tok = (p) => `<span class="tok" style="--pc:${p.color}">${icon(p.sigil, 20)}</span>`;
@@ -254,11 +255,15 @@ export class Phone {
   // The two popups that are about the whole table: how this house starts, and that the last round has begun.
   tableNotice(n) {
     const s = this.state, me = E.getP(s, n.me) || {}, wrap = (tone, label, title, body) => `<div class="notice-back"></div><div class="notice-card tone-${tone}" role="alertdialog" aria-modal="true" aria-labelledby="notice-title"><span class="notice-label">${label}</span><h2 id="notice-title">${esc(title)}</h2>${body}<div class="notice-actions"><button class="btn primary big" data-act="noticeOk">OK</button></div></div>`;
+    if (n.k === 'goals') {
+      const o = OMENS[s.omen];
+      return wrap('good', 'Goals', 'The goals are open', `<p>Three ways to earn extra coins. The first house to do one takes the prize; later houses take half.</p><div class="notice-night"><ul>${(s.goals || []).filter(g => GOALS[g.id]).map(g => `<li>${esc(goalShort(g))}</li>`).join('')}</ul>${o ? `<p><b>Tonight’s rule change:</b> ${esc(o.text)}</p>` : ''}</div><p class="muted">They stay on your Play screen, under Goals.</p>`);
+    }
     if (n.k === 'final') return wrap('bad', 'Final round', 'This is the last round', `<p>When every house has had its turn, the richest house wins. Stops and buildings count as well as coins.</p><p class="muted">You are worth ${money(E.netWorth(s, me.id))} now.</p>`);
     const dealt = (n.f.dealt && n.f.dealt[n.me]) || [], order = s.players.filter(p => !p.out), at = order.findIndex(p => p.id === n.me);
     const nth = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'][at] || 'later';
     const stops = dealt.length ? `<dl class="notice-list"><div><dt>Your ${dealt.length} stops to start with</dt><dd>${dealt.map(id => `<span class="nstop" style="${bandStyle(STOPS[id])}">${esc(STOPS[id].name)}</span>`).join('')}</dd></div></dl>` : '';
-    return wrap('good', s.length === 'sprint' ? 'Sprint game' : s.length === 'saga' ? 'Saga game' : 'Standard game', `You start with ${Number(n.f.cash).toLocaleString('en-US')} coins`, `${stops}<p>${diceFor(s.length) === 3 ? 'A Sprint: you roll three dice every turn. ' : ''}${at === 0 ? 'You roll first.' : `You roll ${nth}, after ${esc(order[at - 1].name)}.`} ${s.maxRounds ? `The richest house after ${s.maxRounds} rounds wins.` : 'The game ends when the first house is ruined, and the richest house wins.'}</p>${s.goals ? `<div class="notice-night"><b>Tonight’s goals<small>${E.goalsOpen(s) ? 'open now' : `open in round ${E.goalsOpenAt(s)}`} · on your Play screen</small></b><ul>${s.goals.filter(g => GOALS[g.id]).map(g => `<li>${esc(goalShort(g))}</li>`).join('')}</ul>${OMENS[s.omen] ? `<p><b>The ${OMEN_WORD}, ${esc(OMENS[s.omen].name)}:</b> ${esc(OMENS[s.omen].text)}</p>` : ''}</div>` : ''}`);
+    return wrap('good', s.length === 'sprint' ? 'Sprint game' : s.length === 'saga' ? 'Saga game' : 'Standard game', `You start with ${Number(n.f.cash).toLocaleString('en-US')} coins`, `${stops}<p>${diceFor(s.length) === 3 ? 'A Sprint: you roll three dice every turn. ' : ''}${at === 0 ? 'You roll first.' : `You roll ${nth}, after ${esc(order[at - 1].name)}.`} ${s.maxRounds ? `The richest house after ${s.maxRounds} rounds wins.` : 'The game ends when the first house is ruined, and the richest house wins.'}</p><p class="muted">Roll, buy stops and collect tolls.</p>`);
   }
 
   // ---------- tips for new players ----------
@@ -590,7 +595,7 @@ export class Phone {
     this.$tabs.innerHTML = TABS.map(([k, label, ic]) => `<button class="${this.tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${icon(ic, 22)}<span>${label}</span>${(k === 'trade' && offers) || (k === 'deeds' && owe) || (k === 'play' && need && !need.quiet) ? '<i class="dot"></i>' : ''}</button>`).join('');
     const needHtml = need ? `<button class="needbar tone-${need.tone}" data-act="tab" data-tab="play"><span>${esc(need.text)}</span><b>${esc(need.go)}</b></button>` : '';
     if (this.$need.innerHTML !== needHtml) this.$need.innerHTML = needHtml; this.$need.hidden = !need; this.root.querySelector('.pad').classList.toggle('has-need', !!need);
-    const body = this.tab === 'deeds' ? this.viewDeeds(me) : this.tab === 'trade' ? this.viewTrade(me) : this.tab === 'table' ? this.viewTable(me) : this.tab === 'rules' ? this.viewRules() : this.viewPlay(me);
+    const body = this.tab === 'deeds' ? this.viewDeeds(me) : this.tab === 'trade' ? this.viewTrade(me) : this.tab === 'table' || this.tab === 'rules' ? this.viewTable(me) : this.viewPlay(me);
     this.put(this.header(me) + body);
     this.renderSheet(); this.tick();
   }
@@ -744,8 +749,14 @@ export class Phone {
     const f = this.events && this.events[me.id]; if (!f || f.n < this.state.seq - 40) return '';
     const c = eventCard(this.state, f, { pos: (id) => (E.getP(this.state, id) || {}).pos }); if (!c) return '';
     if (f.k === 'toll' && f.to === me.id) { c.tone = 'good'; c.label = 'Toll collected'; c.amt = '+' + f.amt; }
-    return cardHtml(c, 'tall');
+    return cardHtml(this.plainTag(c, f.n), 'tall');
   }
+  // A made-up word gets its plain meaning beside it the first time it comes up in a game: on this phone's own cards, and
+  // on the first stop card of that kind it opens.
+  plainKey(st, label) { return label === 'The Twist' ? 'twist' : label === 'Tithe' || (st && st.type === 'levy') ? 'levy' : /Waygate/.test(label || '') || (st && st.type === 'gate') ? 'gate' : st && st.type === 'start' ? 'start' : null; }
+  plainFirst(key, mark) { if (!key || !PLAIN[key]) return false; const seen = this.plainSeen || (this.plainSeen = {}); if (seen[key] === undefined) seen[key] = mark; return seen[key] === mark; }
+  plainTag(c, n) { const st = c.stop !== undefined && c.stop !== null ? STOPS[c.stop] : null, key = this.plainKey(st, c.label); return this.plainFirst(key, 'e' + n) ? { ...c, tags: (c.tags || '') + `<span class="etag plain">${esc(PLAIN[key])}</span>` } : c; }
+  plainLine(st) { const key = this.plainKey(st, ''); return this.plainFirst(key, 's' + this.state.round + ':' + st.id) ? `<p class="plainword">${esc(PLAIN[key])}.</p>` : ''; }
   viewSpectator() {
     const s = this.state, seats = s.players.filter(p => !String(p.id).startsWith('bot-') && !p.out);
     return `<div class="brand"><small>Table ${esc(s.code)}</small><h1>Game under way</h1></div>
@@ -820,10 +831,10 @@ export class Phone {
     if (me.cash >= st.price && !E.barred(s,me.id)) for (const g of s.goals || []) {
       if (E.wonGoal(g,me.id)) continue;
       const now = E.goalAt(s,me.id,g), after = E.goalAt(projected,me.id,g);
-      if (after.n !== now.n) notes.push(`Claim · ${GOALS[g.id].name} ${now.n} → ${after.n}/${now.of}`);
-      if (g.id === 'walk' && now.n < now.of) notes.push(`Auction · ${GOALS[g.id].name} ${now.n+1}/${now.of}`);
+      if (after.n !== now.n) notes.push(`Claiming it counts toward a goal: ${goalShort(g)} (${after.n} of ${now.of}).`);
+      if (g.id === 'walk' && now.n < now.of) notes.push(`Sending it to auction counts toward a goal: ${goalShort(g)} (${now.n+1} of ${now.of}).`);
     }
-    return `<p class="buy-line">${me.cash >= st.price ? (me.cash-st.price) + ' cash left' : (st.price-me.cash) + ' short'} · Base toll ${low}${low === high ? '' : '–' + high}</p>${notes.length ? `<p class="hint">${esc(notes.join(' · '))}</p>` : ''}`;
+    return `<p class="buy-line">${me.cash >= st.price ? (me.cash-st.price) + ' cash left' : (st.price-me.cash) + ' short'} · Base toll ${low}${low === high ? '' : '–' + high}</p>${notes.map(n => `<p class="hint goalhint">${esc(n)}</p>`).join('')}`;
   }
 
   stopCard(id, extra = '') {
@@ -852,7 +863,7 @@ export class Phone {
       rows += `<p class="fine twin">${icon('swap', 15)}<span>Twin: <b>${esc(twin.name)}</b>, directly ${where}. An unmortgaged twin ${s.omen === 'twins' ? 'cancels' : 'halves'} the toll.</span></p>`;
     }
     return `<div class="stopcard" style="${bandStyle(st)}"><div class="banner ${sideOf(id)}">${stopArt(id, 'poster')}</div><div class="top"><span class="glyph">${icon(stopGlyph(st), 26)}</span><div><span class="chip">${esc(stopKind(st))}</span><span class="side ${sideOf(id)}">${icon(SIDES[sideOf(id)].glyph, 14)}${SIDES[sideOf(id)].name}</span><b>${esc(st.name)}</b></div>${st.price ? `<span class="price">${money(st.price)}</span>` : ''}</div>
-      ${extra}${extra ? '<details class="fold"><summary>Tolls and property details</summary>' : ''}<p class="note">${esc(st.note || '')}</p>${owner ? `<p class="owner"><span class="tok sm" style="--pc:${owner.color}">${icon(owner.sigil, 14)}</span>Held by ${esc(owner.name)}${o.m ? ', mortgaged' : ''}</p>` : ''}${rows}${extra ? '</details>' : ''}</div>`;
+      ${this.plainLine(st)}${extra}${extra ? '<details class="fold"><summary>Tolls and property details</summary>' : ''}<p class="note">${esc(st.note || '')}</p>${owner ? `<p class="owner"><span class="tok sm" style="--pc:${owner.color}">${icon(owner.sigil, 14)}</span>Held by ${esc(owner.name)}${o.m ? ', mortgaged' : ''}</p>` : ''}${rows}${extra ? '</details>' : ''}</div>`;
   }
 
   offerCard(tr, me) {
@@ -910,6 +921,7 @@ export class Phone {
 
 
     if (me.bot && !this.io.local && !s.paused) out.push(`<div class="card auto"><h2>A rival AI is playing for you</h2><p class="muted">It takes your turns, bids and answers offers until you take over again.</p><button class="btn primary big" data-act="auto" data-id="${esc(me.id)}" data-on="0">Take back control</button></div>`);
+    const before = out.length;
     if (s.paused) {
       // Nothing can be decided while the game is paused, so the phone offers only Resume.
     } else if (E.hasDebt(s, me.id)) {
@@ -956,6 +968,8 @@ export class Phone {
       const what = s.debts.length ? `${esc(s.debts.map(x => E.getP(s, x.from).name).join(', '))} must raise funds` : t.stage === 'buy' ? `Deciding on ${esc(STOPS[t.offer].name)}` : t.stage === 'card' ? 'Has a card to turn over' : t.stage === 'roll' ? 'About to roll' : 'Wrapping up';
       out.push(`<div class="card wait"><span class="tok lg" style="--pc:${cur.color}">${icon(cur.sigil, 30)}</span><div><small class="eyebrow">Now playing</small><h2>${esc(cur.name)}</h2><p class="muted">${what}</p>${nextUp ? '<p class="upnext"><b>You are up next</b></p>' : ''}</div></div>`);
     }
+    // Whatever this house has to press now goes to the bottom of the screen, under the thumb: the dice, a decision, a bid, a debt.
+    if (!s.paused && out.length > before && (mine || E.hasDebt(s, me.id) || (s.auction && !moving))) out[out.length - 1] = out[out.length - 1].replace(/class="/, 'class="mainact ');
     if (!s.auction && !moving && !s.paused) {
       if (!(mine && (t.stage === 'card' || t.stage === 'buy'))) {
         const last = this.myCard(me); if (last) out.push(last);
@@ -970,7 +984,7 @@ export class Phone {
       const overview = goal ? esc(goalShort(goal)) + ' · ' + (E.wonGoal(goal, me.id) ? 'Won' : E.barred(s,me.id) ? 'Blocked by buildings' : progress.n + '/' + progress.of)
         : 'Goals · ' + (E.goalsOpen(s) ? E.goalsWon(s,me.id) + ' of ' + s.goals.length + ' won' : 'pay from round ' + E.goalsOpenAt(s));
       out.push(`<details class="fold" data-fold="goals"><summary>${overview}</summary><div class="card goals">${goalBoard(s, me.id, this.goalShown || null)}</div>
-        <p class="hint">Pin one goal to follow on this phone.</p><div class="pins">${s.goals.map(g => `<button class="btn ghost sm" data-act="pinGoal" data-goal="${g.id}" aria-pressed="${g.id === pin}">${g.id === pin ? 'Unpin ' : ''}${esc(GOALS[g.id].name)}</button>`).join('')}</div></details>`);
+        <p class="hint">Pin one goal to follow on this phone.</p><div class="pins">${s.goals.map(g => `<button class="btn ghost sm" data-act="pinGoal" data-goal="${g.id}" aria-pressed="${g.id === pin}">${g.id === pin ? 'Unpin: ' : ''}${esc(goalShort(g))}</button>`).join('')}</div></details>`);
     }
     if (!moving) out.push(`<details class="fold" data-fold="history"><summary>Recent moves</summary><ul class="log">${s.log.slice(-5).reverse().map(l => `<li class="k-${l.kind}">${esc(l.text)}</li>`).join('')}</ul></details>`);
     return out.join('');
@@ -983,8 +997,8 @@ export class Phone {
     for (const [key, realm] of Object.entries(REALMS)) { const ids = REALM_STOPS[key].filter(id => mine.includes(id)); if (ids.length) groups.push({ title: realm.name, ids, whole: E.ownsRealm(s, me.id, key), size: REALM_STOPS[key].length }); }
     const other = mine.filter(id => STOPS[id].type !== 'hold'); if (other.length) groups.push({ title: 'Waygates and Works', color: '#e9c46a', ids: other });
     // The first building closes tonight's goals to this house, so say so before it is built, not after.
-    const stillOpen = (s.goals || []).filter(g => !E.wonGoal(g, me.id)).map(g => (GOALS[g.id] || {}).name).filter(Boolean);
-    const warn = stillOpen.length && !E.barred(s, me.id) && groups.some(g => g.whole) ? `<p class="hint goalwarn">A house with a building can’t win tonight’s goals. Still open to you: ${esc(stillOpen.join(', '))}.</p>` : '';
+    const stillOpen = (s.goals || []).filter(g => !E.wonGoal(g, me.id) && GOALS[g.id]).map(g => goalShort(g));
+    const warn = stillOpen.length && !E.barred(s, me.id) && groups.some(g => g.whole) ? `<p class="hint goalwarn">A house with a building can’t win tonight’s goals. Still open to you: ${esc(stillOpen.join('; '))}.</p>` : '';
     const btn = (act, id, label, why, ok) => `<button class="btn sm ${act === 'build' || act === 'unmortgage' ? 'primary' : 'ghost'}" data-act="${act}" data-stop="${id}" ${why || !ok ? 'disabled' : ''} title="${esc(why || '')}">${label}</button>`;
     return `<p class="worth">Net worth ${money(E.netWorth(s, me.id))} <small>${build ? 'You can build now.' : liq ? 'You can sell and mortgage now.' : 'Build on your own turn.'}</small></p>` + (groups.some(g => g.size && !g.whole) ? '<p class="whynot realmhint">Hold every stop of a realm to double its tolls and build there.</p>' : '') + warn + groups.map(g => `<section class="realm" style="${g.size ? bandStyle(STOPS[g.ids[0]]) : `--c:${g.color}`}"><h3>${esc(g.title)}${g.size ? `<small>${g.whole ? 'whole realm' : `${g.ids.length} of ${g.size}`}</small>` : ''}</h3>
       ${g.ids.map(id => {
@@ -1043,7 +1057,9 @@ export class Phone {
     const final = !!s.maxRounds && s.round >= s.maxRounds, armed = this.sureLast && Date.now() - this.sureLast < 8000;
     const last = !this.isCaptain() || s.phase !== 'playing' ? '' : s.called ? `<div class="lastctl"><button class="btn" data-act="lastRound" data-on="0">Call off the last round</button><p class="hint">You called this round the last. Calling it off puts the game back to ${s.called.was ? 'round ' + s.called.was : 'no round limit'}.</p></div>`
       : final ? '' : `<div class="lastctl"><button class="btn ${armed ? 'danger' : 'ghost'}" data-act="lastRound" data-on="1">${armed ? 'Tap again: the game ends after this round' : 'Call the last round'}</button><p class="hint">Need to stop early? Every house finishes this round, then the richest house wins, with the usual chart and awards.</p></div>`;
-    return `${ctl}${last}<h3>Houses</h3><ul class="seatlist wide">${houses}</ul>${this.io.local ? '' : this.textCtl()}${this.screenCtl()}${this.hostTakeCtl()}
+    // How to play, and this phone's own settings, used to be a fifth tab. They are a fold here now.
+    const rules = `<details class="fold" data-fold="rules"${this.tab === 'rules' ? ' open' : ''}><summary>How to play</summary>${this.viewRules()}</details>`;
+    return `${ctl}${last}<h3>Houses</h3><ul class="seatlist wide">${houses}</ul>${rules}${this.io.local ? '' : this.textCtl()}${this.screenCtl()}${this.hostTakeCtl()}
       <div class="row end"><button class="btn link" data-act="auto" data-id="${esc(me.id)}" data-on="${me.bot ? '0' : '1'}">${me.bot ? 'Take back control' : 'Let a rival AI play for me'}</button><button class="btn link" data-act="leave">Leave the table</button></div>`;
   }
 

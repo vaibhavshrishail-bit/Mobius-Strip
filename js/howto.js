@@ -1,9 +1,9 @@
 // How to play, in pictures. Small flat drawings, one per step, in the same inks as the board.
 // Each is 200 x 120. The words that go with them live in data.js (HOWTO).
-import { HOWTO } from './data.js?v=2e245735';
-import { esc } from './icons.js?v=2e245735';
+import { HOWTO } from './data.js?v=8eb09a52';
+import { esc } from './icons.js?v=8eb09a52';
 
-const INK = '#1d2038', BONE = '#fbf6e9', DAY = '#bfe1e6', NIGHT = '#1c1f45', ROAD = '#f2cf63', ROAD_N = '#454c9c', GOLD = '#f2b632', RED = '#e2553a', BLUE = '#4a90d9', GREEN = '#3fae79';
+const INK = '#1d2038', BONE = '#fbf6e9', DAY = '#bfe1e6', NIGHT = '#1c1f45', ROAD = '#e6d9a8', ROAD_N = '#3d4375', GOLD = '#f2b632', RED = '#e2553a', BLUE = '#4a90d9', GREEN = '#3fae79';
 const o = `stroke="${INK}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"`;
 const pips = { 1: [[0, 0]], 2: [[-6, -6], [6, 6]], 3: [[-7, -7], [0, 0], [7, 7]], 4: [[-6, -6], [6, -6], [-6, 6], [6, 6]], 5: [[-7, -7], [7, -7], [0, 0], [-7, 7], [7, 7]], 6: [[-6, -8], [6, -8], [-6, 0], [6, 0], [-6, 8], [6, 8]] };
 const die = (x, y, rot, n, s = 1) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})"><rect x="-17" y="-17" width="34" height="34" rx="7" fill="#fff" ${o}/>${pips[n].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="3.3" fill="${INK}"/>`).join('')}</g>`;

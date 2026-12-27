@@ -1,9 +1,9 @@
 // Tonight's three public goals and the omen, as markup. The big screen shows the board at the opening and between
 // rounds; every phone shows it with that house's own progress.
-import { GOALS, OMENS, OMEN_WORD, RULES, goalText, goalShort, goalBase } from './data.js?v=2e245735';
-import { goalAt, getP, wonGoal, goalsOpen, goalsOpenAt, barred } from './engine.js?v=2e245735';
-import { icon, esc, lumen } from './icons.js?v=2e245735';
-import { goalAhead, wonList } from './engine.js?v=2e245735';
+import { GOALS, OMENS, OMEN_WORD, RULES, goalText, goalShort, goalBase } from './data.js?v=8eb09a52';
+import { goalAt, getP, wonGoal, goalsOpen, goalsOpenAt, barred } from './engine.js?v=8eb09a52';
+import { icon, esc, lumen } from './icons.js?v=8eb09a52';
+import { goalAhead, wonList } from './engine.js?v=8eb09a52';
 
 const GROUP_ICON = { estate: 'tower', road: 'compass', purse: 'coin' };
 const num = (n) => Number(n || 0).toLocaleString('en-US');
@@ -46,7 +46,7 @@ export function goalBoard(state, me = null, shown = null) {
       : ahead.length ? `<span class="gb-won ahead"><em>Met first: ${esc(ahead[0].name)}</em>${toks(ahead.slice(1))}</span>` : '';
     // On a phone a tap opens the exact rule. On the big screen, between rounds, the plain words and who is first are enough.
     const more = shown === g.id, tap = me !== null;
-    return `<li class="gb-goal ${mine ? 'won mine' : 'open'}${won.length ? ' taken' : ''}${more ? ' more' : ''}" data-goal="${g.id}"${tap ? ` data-act="goalMore" role="button" aria-expanded="${more}"` : ''}><span class="gb-ic">${icon(GROUP_ICON[d.group] || 'star', 22)}</span><div class="gb-text"><b>${esc(goalShort(g))}</b>${more ? `<p>${esc(goalText(g))}</p><small class="gb-name">${esc(d.name)}</small>` : ''}${who}${line}</div>${tap ? `<span class="gb-more" aria-hidden="true">${more ? '−' : '+'}</span>` : ''}</li>`;
+    return `<li class="gb-goal ${mine ? 'won mine' : 'open'}${won.length ? ' taken' : ''}${more ? ' more' : ''}" data-goal="${g.id}"${tap ? ` data-act="goalMore" role="button" aria-expanded="${more}"` : ''}><span class="gb-ic">${icon(GROUP_ICON[d.group] || 'star', 22)}</span><div class="gb-text"><b>${esc(goalShort(g))}</b>${more ? `<p>${esc(goalText(g))}</p>` : ''}${who}${line}</div>${tap ? `<span class="gb-more" aria-hidden="true">${more ? '−' : '+'}</span>` : ''}</li>`;
   }).join('');
   return `<section class="goalboard${open ? ' is-open' : ''}"><h3><i>Tonight’s goals</i><span><b>${esc(whenShort(state))}.</b> ${esc(goalTerms(state))}</span></h3><ol>${rows}</ol>${omenBlock(state)}</section>`;
 }
@@ -54,7 +54,7 @@ export function goalBoard(state, me = null, shown = null) {
 // from the couch. The exact rule for each is on every phone.
 export function goalOpening(state) {
   if (!state || !state.goals) return '';
-  const rows = state.goals.map((g) => { const d = GOALS[g.id]; return d ? `<li class="go-goal" data-goal="${g.id}"><span class="gb-ic">${icon(GROUP_ICON[d.group] || 'star', 30)}</span><div><b>${esc(goalShort(g))}</b><small>${esc(d.name)}</small></div></li>` : ''; }).join('');
+  const rows = state.goals.map((g) => { const d = GOALS[g.id]; return d ? `<li class="go-goal" data-goal="${g.id}"><span class="gb-ic">${icon(GROUP_ICON[d.group] || 'star', 30)}</span><div><b>${esc(goalShort(g))}</b></div></li>` : ''; }).join('');
   return `<section class="goalboard opening-goals"><h3><i>Tonight’s goals</i><span><b>${esc(whenShort(state))}.</b> ${esc(goalTerms(state))}</span></h3><ol>${rows}</ol>${omenBlock(state)}</section>`;
 }
 
@@ -69,7 +69,7 @@ export function goalStrip(state) {
     const won = wonList(g).map(id => getP(state, id)).filter(Boolean), ahead = open ? [] : goalAhead(state, g).map(id => getP(state, id)).filter(Boolean);
     const says = won.length ? `${won[0].name} was first. The next house takes ${num(prizeTonight(state, g.id, true))}.` : open ? `Open. ${num(prizeTonight(state, g.id))} to the first house.` : ahead.length ? `${ahead[0].name} is first in line. It opens in round ${goalsOpenAt(state)}.` : `Opens in round ${goalsOpenAt(state)}.`;
     const first = won[0] || ahead[0];
-    return `<span class="gchip${won.length ? ' taken' : open ? ' open' : ahead.length ? ' wait ahead' : ' wait'}" data-goal="${g.id}" title="${esc(d.name + ': ' + goalText(g) + ' ' + says)}"><span class="gb-ic">${icon(GROUP_ICON[d.group] || 'star', 18)}</span><b>${esc(goalShort(g))}</b>${first ? `<span class="gchip-by">${tk(first)}<em>${won.length ? 'first' : 'in line'}</em></span>` : ''}</span>`;
+    return `<span class="gchip${won.length ? ' taken' : open ? ' open' : ahead.length ? ' wait ahead' : ' wait'}" data-goal="${g.id}" title="${esc(goalText(g) + ' ' + says)}"><span class="gb-ic">${icon(GROUP_ICON[d.group] || 'star', 18)}</span><b>${esc(goalShort(g))}</b>${first ? `<span class="gchip-by">${tk(first)}<em>${won.length ? 'first' : 'in line'}</em></span>` : ''}</span>`;
   }).join('');
   return `<div class="ecard-goals" aria-label="Tonight’s goals">${chips}</div>`;
 }

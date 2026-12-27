@@ -1,18 +1,18 @@
-import { LobbyFilm } from './lobby-film.js?v=2e245735';
+import { LobbyFilm } from './lobby-film.js?v=8eb09a52';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { goalShort, STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=2e245735';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn, goalsOpen } from './engine.js?v=2e245735';
-import { Board, W, H } from './board.js?v=2e245735';
-import { fxTime, ROUND_BEAT } from './host.js?v=2e245735';
-import { confetti, standingsBars, podium } from './alive.js?v=2e245735';
-import { eventCard, cardHtml } from './cards.js?v=2e245735';
-import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=2e245735';
-import { howStrip } from './howto.js?v=2e245735';
-import { Sound, Music, stingOf } from './sound.js?v=2e245735';
-import { storyHtml, wireStory } from './story.js?v=2e245735';
-import { icon, money, esc, die, lumen } from './icons.js?v=2e245735';
+import { goalShort, PLAIN, STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=8eb09a52';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn, goalsOpen } from './engine.js?v=8eb09a52';
+import { Board, W, H } from './board.js?v=8eb09a52';
+import { fxTime, ROUND_BEAT } from './host.js?v=8eb09a52';
+import { confetti, standingsBars, podium } from './alive.js?v=8eb09a52';
+import { eventCard, cardHtml } from './cards.js?v=8eb09a52';
+import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=8eb09a52';
+import { howStrip } from './howto.js?v=8eb09a52';
+import { Sound, Music, stingOf } from './sound.js?v=8eb09a52';
+import { storyHtml, wireStory } from './story.js?v=8eb09a52';
+import { icon, money, esc, die, lumen } from './icons.js?v=8eb09a52';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // The boot script's record of what this browser can do, its quality tier and its errors. Absent in tests that load the modules alone.
@@ -352,7 +352,14 @@ export class TV {
   // A pause in the show that a click can cut short.
   hold(ms) { return new Promise((res) => { const t = setTimeout(done, ms); const self = this; function done() { clearTimeout(t); if (self.skip === done) self.skip = null; res(); } this.skip = done; }); }
   ctx() { return { pos: (pid) => (this.board.shown[pid] !== undefined ? this.board.shown[pid] : (getP(this.state, pid) || {}).pos) }; }
-  show(card) { if (!card) return; this.card = card; this.renderSpot(true); }
+  show(card) { if (!card) return; this.card = this.gloss(card); this.renderSpot(true); }
+  // A made-up word gets its plain meaning beside it the first time it comes up in a game.
+  gloss(card) {
+    const st = card.stop !== undefined && card.stop !== null ? STOPS[card.stop] : null, label = card.label || '';
+    const key = label === 'The Twist' ? 'twist' : label === 'Tithe' || (st && st.type === 'levy') ? 'levy' : /Waygate/.test(label) || (st && st.type === 'gate') ? 'gate' : st && st.type === 'start' ? 'start' : null;
+    const seen = this.glossed || (this.glossed = new Set()); if (!key || seen.has(key) || !PLAIN[key]) return card; seen.add(key);
+    return { ...card, tags: (card.tags || '') + `<span class="etag plain">${esc(PLAIN[key])}</span>` };
+  }
 
   // Each event plays in order: its card goes up in the spotlight, the board acts it out, and the show
   // waits long enough for the table to take it in. The wait scales with the table's speed.
@@ -362,7 +369,7 @@ export class TV {
     // A house's first homecoming gets its card. After that the coins and the rain say it, and the spotlight stays on the move.
     if (f.k !== 'move' && f.k !== 'auction' && !(f.k === 'cash' && f.again)) this.show(eventCard(s, f, this.ctx()));
     switch (f.k) {
-      case 'open': this.render(); this.showOpening(f); await this.hold(t); this.$opening.hidden = true; return;
+      case 'open': this.glossed = new Set(); this.render(); this.showOpening(f, t); await this.hold(t); clearTimeout(this.openT); this.$opening.hidden = true; return;
       case 'turn': {
         this.dice = null; this.board.focus(-1); this.board.spot(false);
         if (!this.roundWorth) this.roundWorth = Object.fromEntries(s.players.map(p => [p.id, netWorth(s, p.id)]));
@@ -563,17 +570,21 @@ export class TV {
 
   // The opening, shown once: what every house starts with, how the game is won, and tonight's goals and omen, since
   // those decide how a house will want to play. Nothing else: the rest is on the board and in the rules.
-  showOpening(f) {
+  showOpening(f, ms) {
     const s = this.state, dealt = f.dealt || {}, any = Object.keys(dealt).length > 0;
     const win = s.maxRounds ? `The richest house after ${s.maxRounds} rounds wins.` : 'The first house to be ruined ends the game, and the richest house wins.';
-    this.$opening.innerHTML = `<div class="open-card"><span class="ecard-label">The opening</span>
-      <h1><span>Every house starts with</span>${lumen(44)}<span>${f.cash.toLocaleString('en-US')}${any ? ' and three stops' : ''}</span></h1>
-      <p>${diceFor(s.length) === 3 ? '<b>A Sprint: three dice every turn.</b> ' : ''}${win} <b>${esc(s.players[0].name)} rolls first.</b></p>
+    const step = (ic, word) => `<li><span>${icon(ic, 54)}</span><b>${word}</b></li>`;
+    // First, the whole game in one line. Then, on its own card, what is different tonight.
+    const how = `<div class="open-card howwin"><span class="ecard-label">How to win</span>
+      <ol class="howsteps">${step('dice', 'Roll')}${step('deed', 'Buy stops')}${step('coin', 'Collect tolls')}${step('crown', 'Be the richest')}</ol>
+      <p>${diceFor(s.length) === 3 ? '<b>A Sprint: three dice every turn.</b> ' : ''}${win} Every house starts with <b>${f.cash.toLocaleString('en-US')} coins</b>${any ? ' and three stops' : ''}. <b>${esc(s.players[0].name)} rolls first.</b></p>
       ${any ? `<div class="open-grid ${s.players.length > 4 ? 'many' : ''}">${s.players.map(p => `<div class="open-house"><span class="tok lg" style="--pc:${p.color}">${icon(p.sigil, 30)}</span><b>${esc(p.name)}</b><span class="cash">${money(f.cash)}</span>
-        <ul>${(dealt[p.id] || []).slice().sort((a, b) => a - b).map(id => `<li style="--c:${stopColor(STOPS[id])}"><i></i>${esc(STOPS[id].name)}<em>${STOPS[id].price}</em></li>`).join('')}</ul></div>`).join('')}</div>` : ''}
-      ${goalOpening(s)}</div>`;
+        <ul>${(dealt[p.id] || []).slice().sort((a, b) => a - b).map(id => `<li style="--c:${stopColor(STOPS[id])}"><i></i>${esc(STOPS[id].name)}<em>${STOPS[id].price}</em></li>`).join('')}</ul></div>`).join('')}</div>` : ''}</div>`;
+    const tonight = s.goals ? `<div class="open-card"><span class="ecard-label">Tonight</span>${goalOpening(s)}</div>` : '';
+    this.$opening.innerHTML = how; clearTimeout(this.openT);
+    if (tonight) this.openT = setTimeout(() => { if (!this.$opening.hidden && this.state === s) { this.$opening.innerHTML = tonight; this.beep('omen'); } }, Math.max(2500, (ms || 11000) * 0.4));
     this.$opening.classList.toggle('with-goals', !!s.goals);
-    this.$opening.hidden = false; if (s.goals) this.beep('omen', 0.5);
+    this.$opening.hidden = false;
   }
 
   // ---------- render ----------
@@ -648,6 +659,7 @@ export class TV {
   renderNow() {
     const s = this.state; if (!s || s.phase !== 'playing') return;
     const t = s.turn, pid = this.shownTurn(), p = pid ? getP(s, pid) : null, shake = this.rattleFaces && this.shaker === pid ? this.rattleFaces : null, d = shake || this.dice;
+    if (this.board.side) this.board.side(s, pid);
     let status = '';
     if (p) {
       if (shake) status = 'shaking the dice';
@@ -927,7 +939,7 @@ export class TV {
     let calm = false;
     try { calm = localStorage.getItem('gc-calm') === 'on'; } catch (e) { /* storage unavailable */ }
     const reduced = this.quiet() && (this.still || this.tier === 'standard');
-    import('./citadels.js?v=2e245735').then(({ mount }) => {
+    import('./citadels.js?v=8eb09a52').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
       this.recap = mount(this.$ending, s, this.liveEnd === match && !calm && !reduced, this.muted, this.tier !== 'standard');
     }).catch(() => { /* Keep the interactive round chart. */ });

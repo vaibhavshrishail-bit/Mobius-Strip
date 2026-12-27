@@ -59,6 +59,16 @@ try {
   await openFolds(a); await a.locator('[data-act="speed"][data-v="fast"]').first().click().catch(() => {});
   await a.locator('[data-act="start"]').first().click();
   ok('the host phone starts the game', await tv.waitForFunction(() => window.GC.session.host.state.phase === 'playing', null, { timeout: 15000 }).then(() => true, () => false));
+  // simpler at first sight: the opening says how to win before anything else, and the start card on a phone is short
+  const howFirst = await tv.waitForFunction(() => { const o = document.querySelector('.opening'); return o && !o.hidden && /How to win/.test(o.innerText) && /Roll/.test(o.innerText) && !/Tonight’s goals/.test(o.innerText); }, null, { timeout: 8000 }).then(() => true, () => false);
+  const startCard = await a.waitForFunction(() => { const n = document.querySelector('.notice'); return n && !n.hidden && /You start with/.test(n.innerText); }, null, { timeout: 8000 }).then(() => a.evaluate(() => document.querySelector('.notice').innerText), () => '');
+  ok('the opening says how to win first, and a phone’s start card leaves the goals for later', howFirst && /richest house/.test(startCard) && !/goals/i.test(startCard), startCard.replace(/\s+/g, ' ').slice(0, 160));
+  ok('the phones have four tabs, and how to play is inside Table', await a.evaluate(() => [...document.querySelectorAll('.tabs button')].map((x) => x.textContent.trim()).join(',')) === 'Play,Holdings,Trade,Table');
+  const words = await T(() => { const tv = window.GC.session.tv; tv.glossed = new Set(); const c = { tone: 'bad', label: 'Tithe', title: 'x', line: '' }; return [tv.gloss(c).tags || '', tv.gloss(c).tags || '']; });
+  ok('a made-up word gets its plain meaning beside it the first time it comes up, and only then', /tithe is a tax/i.test(words[0]) && words[1] === '', words.join(' / '));
+  const lit = await T(() => { const tv = window.GC.session.tv, st = window.GC.session.host.state, b = tv.board, pid = st.players[0].id, was = b.shown[pid]; const fake = Object.assign({}, st, { owned: Object.assign({}, st.owned, { 20: { o: pid, m: false, lv: 0 }, 21: { o: 'someone-else', m: false, lv: 0 } }) }); b.shown[pid] = 3; b.sideKey = null; b.side(fake, pid); const out = { above: b.root.classList.contains('on-above'), mine: b.stopEls[20].classList.contains('theirs'), other: b.stopEls[21].classList.contains('theirs') }; b.shown[pid] = was; b.sideKey = null; b.side(st, tv.shownTurn()); return out; });
+  ok('the side nobody is on steps back, and the stops of the house whose turn it is stay lit', lit.above && lit.mine && !lit.other, JSON.stringify(lit));
+
   // the card that opens the game on a phone sits over its tabs until OK is pressed, and can arrive a moment late
   for (let i = 0, on = false; i < 30 && !on; i++) {
     const d = a.locator('.notice button').filter({ hasText: /^(OK|Got it)$/ }).first();

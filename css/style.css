@@ -17,7 +17,7 @@
 :root {
   --ink: #1d2038; --paper: #f1ebdb; --card: #fbf6e9; --text: #1d2038; --muted: #5d6079; --soft: #e5dcc5;
   --gold: #f2b632; --gold-2: #f6cf63; --red: #d9482b; --green: #1f8f5f; --blue: #2f6fb5;
-  --day: #bfe1e6; --night: #1c1f45; --night-card: #2c3168; --road-day: #f2cf63; --road-night: #454c9c; --bone: #fbf6e9;
+  --day: #bfe1e6; --night: #1c1f45; --night-card: #2c3168; --road-day: #e6d9a8; --road-night: #3d4375; --bone: #fbf6e9;
   --display: 'Rokkitt', Rockwell, 'Roboto Slab', Georgia, serif;
   --ui: 'Sofia Sans Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif;
   --edge: 2.5px solid var(--ink);
@@ -353,6 +353,10 @@ button:disabled { cursor: not-allowed; }
 @keyframes arrivedown { 0% { transform: translateY(0); } 35% { transform: translateY(-7px); } 100% { transform: translateY(0); } }
 .stop.twin { outline: 4px dashed #1d2038; outline-offset: 1px; }
 .stop.below.focus, .stop.below.twin { outline-color: #fbf6e9; }
+/* The side nobody is playing on steps back a little. The stops of the house whose turn it is stay lit wherever they are. */
+.board.on-above:not(.dimmed) .stop.below:not(.theirs):not(.focus):not(.twin):not(.lot), .board.on-below:not(.dimmed) .stop.above:not(.theirs):not(.focus):not(.twin):not(.lot) { opacity: .8; }
+.board.on-above:not(.dimmed) .ribbon.below, .board.on-below:not(.dimmed) .ribbon.above { opacity: .8; }
+.ribbon { transition: opacity .35s; }
 /* While a move is played out, every stop but the one in play, its twin and a lot at auction steps back. */
 .board.dimmed .stop:not(.focus):not(.twin):not(.lot) { opacity: .58; }
 /* The Twist as a showpiece: its plate pops, the sun and moon pulse, and a light runs along the lane a house arrives on. */
@@ -1353,4 +1357,22 @@ header.me .purse .cash.up .num { color: #1f8a57; } header.me .purse .cash.down .
 .bigtext .purses .nexttag { font-size: 19px; }
 [data-phase="playing"] .stage.display .tv-tools:not(.open) { visibility: hidden; opacity: 0; }
 [data-phase="playing"] .stage.display.awake .tv-tools:not(.open) { visibility: visible; opacity: 1; }
+
+/* ---------- Simpler at first sight ---------- */
+/* The opening's first card: the whole game in four words. */
+.open-card.howwin { gap: 26px; }
+.howsteps { list-style: none; margin: 0; padding: 0; display: flex; align-items: stretch; }
+.howsteps li { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 22px 10px 18px; background: #fff; border: 3px solid #1d2038; border-radius: 14px; box-shadow: 0 5px 0 #1d2038; }
+.howsteps li + li { margin-left: 46px; position: relative; }
+.howsteps li + li::before { content: ''; position: absolute; left: -33px; top: 50%; width: 16px; height: 16px; margin-top: -10px; border-top: 5px solid #1d2038; border-right: 5px solid #1d2038; transform: rotate(45deg); }
+.howsteps li span { display: block; color: #1d2038; line-height: 0; margin-bottom: 14px; }
+.howsteps li b { font: 800 44px/1 var(--display); color: #1d2038; }
+.howsteps li:last-child { background: var(--gold); }
+.open-card.howwin > p { font-size: 32px; max-width: none; color: #1d2038; } .open-card.howwin > p b { font-weight: 700; }
+/* A made-up word's plain meaning, beside it the first time it comes up. */
+.etag.plain { background: #fff; color: #1d2038; border: 2px dashed #1d2038; font-weight: 700; }
+.plainword { margin: 2px 0 0; padding: 7px 10px; border: 2px dashed var(--ink); border-radius: 8px; background: #fff; font: 700 16px/1.2 var(--ui); color: var(--ink); }
+.hint.goalhint { margin: 4px 0 0; }
+/* On your turn the thing to press sits at the bottom of the Play screen, under the thumb. */
+.pad-body > .mainact { order: 20; margin-top: auto; }
 

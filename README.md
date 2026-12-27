@@ -43,7 +43,7 @@ roll, claim, bid, build, mortgage and trade.
 - The board moves without getting in the way: buildings rise, a Citadel flies a pennant in its house colour, fog drifts over the Mist and thickens while a house is lost there, the Twist flashes as a house comes round it, and coins rain on Firstlight
 - Three public goals every game, drawn from ten (one each from Estate, Road and Purse). They open at half-time. Each is a race: the first house to reach one takes 1,500 coins, and a house that reaches it later takes half, once (1,000 and 500 in a Sprint). The big screen keeps the three goals in view all game: when they open, who is first to each, and what the next house would take. A goal met before half-time pays when they open, in the order houses met it. A house with a building cannot win one, so building and chasing the goals are two ways to play. None of them pays for buying everything, finishing a realm or building on it: they pay for single stops in many realms, blocking, twins, letting a stop go, winning one back cheaply and bold bids
 - One omen every game, drawn from eight: a single rule that is different tonight, such as Twin Tide, Open Gates, One Bid or The Tithe Pot. Over an evening of rematches no goal or omen comes up twice until all of its kind have
-- Goals are said in plain words wherever they appear ("Send 3 stops to auction", not just "Walk On By"): on the opening, on the big screen's turn card beside tonight's omen, and on every phone, where a tap opens the exact rule
+- Goals are said in plain words wherever they appear ("Send 3 stops to auction"), never by a nickname: on the opening, on the big screen's turn card beside tonight's omen, and on every phone, where a tap opens the exact rule
 - Truces: a trade can grant free passage, one, three or five landings on the giver's stops with no toll. Granted both ways it is a truce
 - Four Favor and Fate cards act only on the richest house, the one worth most counting coins, stops and buildings: two grant free passage on its stops, two hold its tolls to 300 for two rounds
 - The richest house, which four cards act on, is the one worth most as the card is turned over (coins, stops at their price or half if mortgaged, buildings at cost, less debt). The card names it and its worth, and the effect stays with that house
@@ -135,6 +135,14 @@ What makes that work:
   and the join code are on the host phone; the Menu button appears when a pointer moves or a key is pressed. Goals are
   shown at the opening and between rounds until they open, then on the turn card every turn. A one-screen game keeps
   the full desk.
+- **Simpler at first sight.** The opening is two cards: how to win in four words (Roll, Buy stops, Collect tolls, Be
+  the richest), then tonight's goals and omen. A phone's start card says only the coins, the turn order and how to win;
+  the goals get their own card on every phone when they open. Goals are always said in plain words, and a goal's `name`
+  is only the title a house is given for it at the ending. The road's two faces are muted so the tokens are the
+  brightest things on the board, and the side nobody is playing on steps back a little (the stops of the house whose
+  turn it is stay lit). A made-up word (Firstlight, tithe, Waygate, the Twist) gets its plain meaning beside it the
+  first time it comes up in a game. On a phone the thing to press sits at the bottom of the Play screen, and there are
+  four tabs: how to play is a fold on the Table tab.
 - **Sound and music.** The screen asks for its sound when the table opens (older television browsers simply start;
   newer ones want one press first). Low-key background music is made in the browser from a few oscillators, sits well
   under the dice and jingles, and has a switch on the host phone.
