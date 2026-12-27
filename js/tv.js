@@ -1,18 +1,18 @@
-import { LobbyFilm } from './lobby-film.js?v=8dfd17d5';
+import { LobbyFilm } from './lobby-film.js?v=b4c0fa53';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=8dfd17d5';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=8dfd17d5';
-import { Board, W, H } from './board.js?v=8dfd17d5';
-import { fxTime, ROUND_BEAT } from './host.js?v=8dfd17d5';
-import { confetti, standingsBars, podium } from './alive.js?v=8dfd17d5';
-import { eventCard, cardHtml } from './cards.js?v=8dfd17d5';
-import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=8dfd17d5';
-import { howStrip } from './howto.js?v=8dfd17d5';
-import { Sound, stingOf } from './sound.js?v=8dfd17d5';
-import { storyHtml, wireStory } from './story.js?v=8dfd17d5';
-import { icon, money, esc, die, lumen } from './icons.js?v=8dfd17d5';
+import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=b4c0fa53';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=b4c0fa53';
+import { Board, W, H } from './board.js?v=b4c0fa53';
+import { fxTime, ROUND_BEAT } from './host.js?v=b4c0fa53';
+import { confetti, standingsBars, podium } from './alive.js?v=b4c0fa53';
+import { eventCard, cardHtml } from './cards.js?v=b4c0fa53';
+import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=b4c0fa53';
+import { howStrip } from './howto.js?v=b4c0fa53';
+import { Sound, stingOf } from './sound.js?v=b4c0fa53';
+import { storyHtml, wireStory } from './story.js?v=b4c0fa53';
+import { icon, money, esc, die, lumen } from './icons.js?v=b4c0fa53';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // The boot script's record of what this browser can do, its quality tier and its errors. Absent in tests that load the modules alone.
@@ -63,7 +63,10 @@ export class TV {
       <div class="qrsheet" hidden></div>
     </div>`;
     this.stage = root.querySelector('.stage');
-    try { if (localStorage.getItem('gc-bigtext') === 'on') this.stage.classList.add('bigtext'); } catch (e) { /* no storage */ }
+    // The board is read from across a room, so it starts with its larger text. The Aa button turns that off, and the
+    // choice is kept.
+    let bigText = true; try { bigText = localStorage.getItem('gc-bigtext') !== 'off'; } catch (e) { /* no storage */ }
+    if (bigText) this.stage.classList.add('bigtext');
     root.querySelector('[data-tool="text"]').classList.toggle('on', this.stage.classList.contains('bigtext'));
     // Calm is remembered on this screen: the fog stands still, the last round's edge stops glowing, and no confetti, coin rain or flying dice.
     try { if (localStorage.getItem('gc-calm') === 'on') this.setCalm(true, false); } catch (e) { /* no storage */ }
@@ -111,8 +114,9 @@ export class TV {
     this.raf = () => { this.tickClock(); this.rafId = requestAnimationFrame(this.raf); }; this.rafId = requestAnimationFrame(this.raf);
   }
 
-  // What the quality tier means on this screen. Compatibility and Basic start in Calm (the table can still switch it off),
-  // and the lobby shows the film's still picture instead of loading the film.
+  // What the quality tier means on this screen. Compatibility and Basic start in Calm (the table can still switch it off).
+  // The lobby film plays on every tier but Basic: it looks after itself, dropping to a lighter stream or to its still
+  // picture if the screen cannot play it.
   tierNow() {
     const tier = (BOOT && BOOT.tier) || 'standard'; this.tier = tier;
     let chose = null; try { chose = localStorage.getItem('gc-calm'); } catch (e) { /* no storage */ }
@@ -133,7 +137,10 @@ export class TV {
     if (e.target.closest('.qrsheet')) { this.root.querySelector('.qrsheet').hidden = true; return; }
     const b = e.target.closest('[data-act],[data-tool]'); if (!b) return;
     if (b.dataset.tool === 'film') { this.filmSettings = !this.filmSettings; this.render(); return; }
-    if (b.dataset.tool === 'full') { const el = document.documentElement; try { (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen()).catch(() => {}); } catch (err) { /* not allowed here */ } return; }
+    if (b.dataset.tool === 'full') {
+      if (BOOT && BOOT.fs) { BOOT.fs.toggle(); return; }
+      const el = document.documentElement; try { (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen()).catch(() => {}); } catch (err) { /* not allowed here */ } return;
+    }
     if (b.dataset.tool === 'menu') return this.toolsOpen(!this.root.querySelector('.tv-tools').classList.contains('open'));
     if (b.dataset.tool === 'qr') return this.showQr();
     if (b.dataset.tool === 'last') return this.callLast();
@@ -496,7 +503,7 @@ export class TV {
     const s = this.state, dealt = f.dealt || {}, any = Object.keys(dealt).length > 0;
     const win = s.maxRounds ? `The richest house after ${s.maxRounds} rounds wins.` : 'The first house to be ruined ends the game, and the richest house wins.';
     this.$opening.innerHTML = `<div class="open-card"><span class="ecard-label">The opening</span>
-      <h1>Every house starts with ${lumen(44)}${f.cash.toLocaleString('en-US')}${any ? ' and three stops' : ''}</h1>
+      <h1><span>Every house starts with</span>${lumen(44)}<span>${f.cash.toLocaleString('en-US')}${any ? ' and three stops' : ''}</span></h1>
       <p>${diceFor(s.length) === 3 ? '<b>A Sprint: three dice every turn.</b> ' : ''}${win} <b>${esc(s.players[0].name)} rolls first.</b></p>
       ${any ? `<div class="open-grid ${s.players.length > 4 ? 'many' : ''}">${s.players.map(p => `<div class="open-house"><span class="tok lg" style="--pc:${p.color}">${icon(p.sigil, 30)}</span><b>${esc(p.name)}</b><span class="cash">${money(f.cash)}</span>
         <ul>${(dealt[p.id] || []).slice().sort((a, b) => a - b).map(id => `<li style="--c:${stopColor(STOPS[id])}"><i></i>${esc(STOPS[id].name)}<em>${STOPS[id].price}</em></li>`).join('')}</ul></div>`).join('')}</div>` : ''}
@@ -709,7 +716,7 @@ export class TV {
     if (!this.filmSettings && !this.filmBroken) {
       if (this.pressing) { this.held = true; return; }
       try {
-        if (!this.film) { this.film = new LobbyFilm(this.stage, { tier: this.tier }); if (BOOT) BOOT.note('film', this.tier === 'standard' ? 'loading' : `still picture (${this.tier} quality)`); }
+        if (!this.film) { this.film = new LobbyFilm(this.stage, { tier: this.tier }); if (BOOT) BOOT.note('film', this.tier === 'basic' ? 'still picture (Basic quality)' : 'loading'); }
         this.film.root.hidden = false;
         const count = s.players.length, missing = RULES.minPlayers - count;
         const fix = `<div class="tour-fix"><button data-tool="relink">Try again</button><button data-tool="golocal">Play on one screen</button></div>`;
@@ -838,7 +845,7 @@ export class TV {
     // The result is already on screen. The film is optional, even on a slow link.
     // On a browser that cannot read the film's code, or on Basic quality, it is not asked for at all.
     if (this.tier === 'basic' || (BOOT && BOOT.caps.optionalChaining === false)) { if (BOOT) BOOT.note('closing film', 'not loaded on this browser: the result and its chart are shown'); }
-    else import('./citadels.js?v=8dfd17d5').then(({ mount }) => {
+    else import('./citadels.js?v=b4c0fa53').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
       this.recap = mount(this.$ending, s, this.liveEnd === match && !this.quiet(), this.muted);
     }).catch(() => { /* Keep the interactive round chart. */ });

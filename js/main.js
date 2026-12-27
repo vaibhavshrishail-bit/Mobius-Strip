@@ -1,12 +1,12 @@
 // Entry point: the start screen, and the three ways to sit at a table.
-import { Host, savedTable } from './host.js?v=8dfd17d5';
-import { TV } from './tv.js?v=8dfd17d5';
-import { Phone, rulesHtml } from './phone.js?v=8dfd17d5';
-import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=8dfd17d5';
-import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=8dfd17d5';
-import { waitingOn, getP } from './engine.js?v=8dfd17d5';
-import { howStrip } from './howto.js?v=8dfd17d5';
-import { icon, esc } from './icons.js?v=8dfd17d5';
+import { Host, savedTable } from './host.js?v=b4c0fa53';
+import { TV } from './tv.js?v=b4c0fa53';
+import { Phone, rulesHtml } from './phone.js?v=b4c0fa53';
+import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=b4c0fa53';
+import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=b4c0fa53';
+import { waitingOn, getP } from './engine.js?v=b4c0fa53';
+import { howStrip } from './howto.js?v=b4c0fa53';
+import { icon, esc } from './icons.js?v=b4c0fa53';
 
 const app = document.getElementById('app');
 // The boot script's record of this browser: what it can do, its quality tier, the step the page has reached and any
@@ -52,6 +52,7 @@ window.addEventListener('resize', () => { if (!app.classList.contains('at-home')
 // Back on a remote closes whatever sheet is open on the menu.
 const closeSheet = () => { const sh = app.querySelector('.homesheet'); if (!sh || sh.hidden) return false; sh.hidden = true; sh.innerHTML = ''; const b = app.querySelector('[data-autofocus]'); if (b && document.documentElement.classList.contains('dpad')) b.focus(); return true; };
 BOOT.backs.push(() => app.classList.contains('at-home') && closeSheet());
+if (BOOT.fs) BOOT.fs.onChange = (on) => { const b = app.querySelector('[data-go="full"]'); if (b) b.textContent = on ? 'Leave full screen' : 'Full screen'; };
 // Many screens give a page no Back key at all: on a television's own browser, on Fire TV and Android-based sets and on
 // every phone, Back means "leave this page". While a table is open on this screen one history entry is kept in front of
 // the page, so that Back arrives here as a step back in history and is treated like a remote's Back: it closes what is
@@ -85,7 +86,7 @@ function home(note) {
           <button class="mbtn" data-go="local"><b>Play on one screen</b><small>Pass one device around, or play against rival houses.</small></button>
           ${resume}
         </nav>
-        <nav class="menu-more" aria-label="More"><button data-go="join">Join with a code</button><button data-go="how">How to play</button><button data-go="settings">Settings</button></nav>
+        <nav class="menu-more" aria-label="More"><button data-go="join">Join with a code</button><button data-go="how">How to play</button><button data-go="settings">Settings</button>${BOOT.fs && BOOT.fs.can ? `<button data-go="full">${BOOT.fs.on() ? 'Leave full screen' : 'Full screen'}</button>` : ''}</nav>
         ${note ? `<p class="menu-note">${esc(note)}</p>` : ''}
         <p class="menu-foot">${esc(TABLE_SIZE)} · the board on this screen, the controls on every phone</p>
         <div class="homesheet" hidden></div>
@@ -151,6 +152,7 @@ function home(note) {
     }
     else if (go === 'words') { const el = app.querySelector('.menu-rules'); if (el) { el.classList.toggle('text'); b.textContent = el.classList.contains('text') ? 'Back to the pictures' : 'The full rules in words'; } }
     else if (go === 'settings') settings();
+    else if (go === 'full') { if (BOOT.fs) BOOT.fs.toggle(); }
   };
   // A remote control starts on Host game. The ring only shows once an arrow key has been pressed.
   if (big) { const b = app.querySelector('[data-autofocus]'); if (b) { try { b.focus({ preventScroll: true }); } catch (e) { /* ignore */ } } }

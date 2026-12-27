@@ -1,7 +1,7 @@
 // Only the host constructs a player. The QR and actions are kept outside the film.
-import { REALMS, REALM_STOPS, STOPS, GAME_NAME, TAGLINE } from './data.js?v=8dfd17d5';
-import { streamFilm } from './film-stream.js?v=8dfd17d5';
-import { esc } from './icons.js?v=8dfd17d5';
+import { REALMS, REALM_STOPS, STOPS, GAME_NAME, TAGLINE } from './data.js?v=b4c0fa53';
+import { streamFilm } from './film-stream.js?v=b4c0fa53';
+import { esc } from './icons.js?v=b4c0fa53';
 
 const chapters = Object.entries(REALM_STOPS).map(([key, ids]) => ({
   ...REALMS[key], stops: ids.map(id => STOPS[id].name).join('   ·   ')
@@ -55,11 +55,12 @@ export class LobbyFilm {
       }
     };
     this.caption(0);
-    // The film is an extra. On a screen given the Compatibility or Basic quality it is not loaded at all: the still
-    // picture stands in for it, and Play film starts it by hand (Basic has no film).
+    // The film plays by itself on every screen but one given the Basic quality, which has no film. It needs no help
+    // from the quality tier: it moves to the lighter stream if frames are dropped, and to the still picture if the
+    // browser cannot play it at all.
     const tier = opts.tier || 'standard';
     if (tier === 'basic') this.button.hidden = true;
-    if (tier === 'standard' && (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    if (tier !== 'basic' && (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
       this.load(!!(navigator.connection && navigator.connection.saveData));
     }
   }

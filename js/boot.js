@@ -108,7 +108,7 @@
   C.broadcastChannel = typeof W.BroadcastChannel !== 'undefined';
   C.mediaSource = typeof W.MediaSource !== 'undefined';
   C.storage = (function () { try { W.localStorage.setItem('gc-probe', '1'); W.localStorage.removeItem('gc-probe'); return true; } catch (e) { return false; } })();
-  C.fullscreen = !!(D.documentElement.requestFullscreen || D.documentElement.webkitRequestFullscreen);
+  C.fullscreen = !!(D.documentElement.requestFullscreen || D.documentElement.webkitRequestFullscreen || D.documentElement.webkitRequestFullScreen);
   C.optionalChaining = (function () { try { new Function('var a = null; return a?.b'); return true; } catch (e) { return false; } })();
   C.video = (function () { try { var v = D.createElement('video'); return { h264: v.canPlayType('video/mp4; codecs="avc1.640028"') || '', hls: v.canPlayType('application/vnd.apple.mpegurl') || '' }; } catch (e) { return { h264: '', hls: '' }; } })();
   C.touch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in W;
@@ -133,10 +133,12 @@
     if (q.tier === 'auto') { store.set('gc-tier', 'auto'); forced = ''; }
     B.tierForced = forced;
     if (forced) return forced;
+    // Page features an older browser lacks are filled in or stepped around elsewhere; they say nothing about how well
+    // a television draws or plays video. So every screen starts with the full experience, and steps down only if it
+    // shows, by the frames it actually draws, that it cannot keep up.
     if (!C.webAnimations || !C.grid) return 'basic';
-    if (!C.flexGap && C.flexGap !== null) return 'compat';
-    if (!C.aspectRatio || !C.inset || !C.cssMin || !C.animationFinished || !C.optionalChaining) return 'compat';
-    if (B.fps && B.fps < 24) return 'compat';
+    if (B.slow === 2) return 'basic';
+    if (B.slow === 1 || (B.fps && B.fps < 24)) return 'compat';
     return 'standard';
   };
   B.setTier = function (t) { store.set('gc-tier', TIERS.indexOf(t) >= 0 ? t : 'auto'); B.applyTier(); };
@@ -164,11 +166,76 @@
     }
     W.requestAnimationFrame(tick);
   }
+  // After that first look, frames go on being counted in two-second stretches for as long as the page is in front. Eight
+  // seconds of a screen drawing fewer than 20 frames a second moves it down to Compatibility (calmer effects), and a
+  // screen still below 10 after that moves to Basic. It never moves back up by itself, so it cannot flicker between
+  // the two, and it never overrides a quality somebody chose by hand.
+  function watchFrames() {
+    if (!W.requestAnimationFrame) return; var n = 0, t0 = 0, low = 0;
+    function inFront() { return D.visibilityState !== 'hidden' && (!D.hasFocus || D.hasFocus()); }
+    function tick(t) {
+      W.requestAnimationFrame(tick);
+      if (!inFront()) { t0 = 0; return; }
+      if (!t0) { t0 = t; n = 0; return; }
+      n++; if (t - t0 < 2000) return;
+      var fps = Math.round(n / ((t - t0) / 1000)); t0 = t; n = 0; B.fpsNow = fps;
+      if (B.tierForced || !W.GC_STARTED) { low = 0; return; }
+      var floor = B.tier === 'standard' ? 20 : B.tier === 'compat' ? 10 : 0;
+      if (fps < floor) low++; else low = Math.max(0, low - 1);
+      if (low >= 4) {
+        low = 0; B.slow = B.tier === 'standard' ? 1 : 2;
+        B.note('Quality', 'moved down to ' + (B.slow === 1 ? 'Compatibility' : 'Basic') + ': this screen was drawing ' + fps + ' frames a second');
+        B.applyTier();
+      }
+    }
+    W.requestAnimationFrame(tick);
+  }
 
   // ---------- rows that lack "gap" ----------
   // Browsers before 2020 lay out a row or column of flex items with no space between them, because they do not know
   // "gap" there. The style sheets are read once and, for every rule that sets a gap, a rule that gives the same space
   // with margins is added. In a grid the old name of the property is used instead. Newer browsers skip all of this.
+  // Space between the items of a row or a column, written as margins. An item counts only if something visible comes
+  // before it, so a hidden first item does not push the next one in.
+  function marginRule(sel, column, wraps, row, col) {
+    if (wraps) return sel + ' > * { margin-right: ' + col + '; margin-bottom: ' + row + '; }';
+    var later = sel + ' > :not([hidden]) ~ :not([hidden])';
+    return column ? later + ' { margin-top: ' + row + '; }' : later + ' { margin-left: ' + col + '; }';
+  }
+  // Rules whose box is a row or a column only because another rule says so. Each is settled the first time such a box
+  // is on the page and showing, by asking the browser what the box really is.
+  var pending = [], lateStyle = null, lateTimer = 0, lateSeen = 0, lateAt = 0;
+  function settleGaps() {
+    lateTimer = 0; lateAt = Date.now(); if (!pending.length) return;
+    // one question first: is any such box on the page at all? (most are not: a television never draws the phone's screens)
+    var now = Date.now(), ask = [];
+    for (var a = 0; a < pending.length; a++) if (!pending[a].wait || now > pending[a].wait) ask.push(pending[a].sel);
+    if (!ask.length) return;
+    try { if (!D.querySelector(ask.join(','))) return; } catch (e) { /* one of them is not a selector this browser knows: found below */ }
+    var keep = [], add = [];
+    for (var i = 0; i < pending.length; i++) {
+      var p = pending[i], cs = null, kind = '', met = false;
+      if (p.wait && now <= p.wait) { keep.push(p); continue; }
+      try {
+        var found = D.querySelectorAll(p.sel); met = found.length > 0;
+        for (var j = 0; j < found.length && j < 6 && !kind; j++) { cs = W.getComputedStyle(found[j]); if (cs.display === 'flex' || cs.display === 'inline-flex') kind = 'flex'; else if (cs.display === 'grid' || cs.display === 'inline-grid') kind = 'grid'; }
+      } catch (e) { kind = 'bad'; }
+      if (!kind) { if (met) p.wait = now + 5000; keep.push(p); continue; } // there, but hidden or not laid out as a row yet: look again in a while
+      if (kind !== 'flex') continue;
+      var rule = marginRule(p.sel, /column/.test(cs.flexDirection), cs.flexWrap && cs.flexWrap !== 'nowrap', p.row, p.col);
+      add.push(p.media.map(function (w) { return w + ' { '; }).join('') + rule + p.media.map(function () { return ' }'; }).join(''));
+    }
+    pending = keep;
+    if (add.length) {
+      // before the rules that state "margin: auto" again, so those still win
+      if (!lateStyle) { lateStyle = D.createElement('style'); lateStyle.setAttribute('data-gapfill-late', ''); var first = D.querySelector('style[data-gapfill-auto]'); if (first) D.head.insertBefore(lateStyle, first); else D.head.appendChild(lateStyle); }
+      lateStyle.appendChild(D.createTextNode(add.join('\n') + '\n')); lateSeen += add.length;
+      B.note('gapfill', B.gapTotal + ' rules given margins in place of gap, ' + lateSeen + ' more settled on the page');
+    }
+    if (!pending.length && B.gapWatch) { try { B.gapWatch.disconnect(); } catch (e) { /* ignore */ } B.gapWatch = null; }
+  }
+  // at most one look every 300 ms, however often the page changes
+  B.settleGaps = function () { if (pending.length && !lateTimer) lateTimer = setTimeout(settleGaps, Math.max(30, 300 - (Date.now() - lateAt))); };
   function gapFill() {
     if ((C.flexGap !== false && C.gapProp) || B.gapFilled) return; B.gapFilled = true;
     var links = D.querySelectorAll('link[rel="stylesheet"]'), left = links.length, out = [], autos = [], total = 0;
@@ -176,8 +243,14 @@
       if (--left > 0) return;
       // Placed after the game's own style sheets, so a plain "margin: 0" on a child does not cancel the space. A margin
       // the game sets to "auto" on purpose (to push a button to the far side) is then stated again, so it still wins.
-      var st = D.createElement('style'); st.setAttribute('data-gapfill', ''); st.textContent = out.join('\n') + '\n' + autos.join('\n'); D.head.appendChild(st);
-      B.note('gapfill', total + ' rules given margins in place of gap');
+      var st = D.createElement('style'); st.setAttribute('data-gapfill', ''); st.textContent = out.join('\n'); D.head.appendChild(st);
+      var au = D.createElement('style'); au.setAttribute('data-gapfill-auto', ''); au.textContent = autos.join('\n'); D.head.appendChild(au);
+      B.gapTotal = total; B.gapPending = function () { return pending.map(function (p) { return p.sel; }); };
+      B.note('gapfill', total + ' rules given margins in place of gap' + (pending.length ? ', ' + pending.length + ' to settle on the page' : ''));
+      if (pending.length) {
+        settleGaps();
+        if (W.MutationObserver && pending.length) { B.gapWatch = new W.MutationObserver(B.settleGaps); B.gapWatch.observe(D.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); }
+      }
     }
     function read(text) {
       text = text.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -212,13 +285,17 @@
           // the same selector with its states taken off, to find the rule that made it a flex box
           var base = sel.replace(/:(hover|focus|active|disabled|first-child|last-child|not\([^)]*\))/g, '');
           var isGrid = /display\s*:\s*(inline-)?grid|grid-template/.test(b2), isFlex = !isGrid && (flexSel[sel] || flexSel[base] || /display\s*:\s*(inline-)?flex/.test(b2));
-          if (!isFlex) { if (!C.gapProp) rules.push(sel + ' { grid-gap: ' + row + ' ' + col + '; }'); continue; } // a grid, or unknown: the old name of the same property
+          if (!isFlex) {
+            // a grid, or a box whose kind another rule decides: the old name of the same property covers a grid, and the
+            // box itself is asked later, once it is on the page, whether it is a row or a column
+            if (!C.gapProp) rules.push(sel + ' { grid-gap: ' + row + ' ' + col + '; }');
+            if (!isGrid && C.flexGap === false) pending.push({ sel: sel, row: row, col: col, media: all[k][0] });
+            continue;
+          }
           if (C.flexGap !== false) continue;
           var column = /flex-direction\s*:\s*column|flex-flow\s*:[^;]*column/.test(b2) || colSel[sel] === 1 || (colSel[sel] === undefined && colSel[base] === 1);
           var wraps = wrapSel[sel] || wrapSel[base] || /flex-wrap\s*:\s*wrap/.test(b2);
-          if (wraps) rules.push(sel + ' > * { margin-right: ' + col + '; margin-bottom: ' + row + '; }');
-          else if (column) rules.push(sel + ' > * + * { margin-top: ' + row + '; }');
-          else rules.push(sel + ' > * + * { margin-left: ' + col + '; }');
+          rules.push(marginRule(sel, column, wraps, row, col));
         }
         if (!rules.length) continue;
         total += rules.length;
@@ -330,6 +407,24 @@
     if (best) { try { best.el.focus(); if (best.el.scrollIntoView && (best.r.top < 0 || best.r.bottom > W.innerHeight)) best.el.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ } }
     return !!best;
   }
+  // Full screen, under whichever name this browser gives it (televisions before 2021 only know the prefixed ones).
+  B.fs = (function () {
+    var el = D.documentElement;
+    var ask = el.requestFullscreen || el.webkitRequestFullscreen || el.webkitRequestFullScreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+    var leave = D.exitFullscreen || D.webkitExitFullscreen || D.webkitCancelFullScreen || D.mozCancelFullScreen || D.msExitFullscreen;
+    function on() { return !!(D.fullscreenElement || D.webkitFullscreenElement || D.webkitCurrentFullScreenElement || D.mozFullScreenElement || D.msFullscreenElement); }
+    function changed() { el.classList.toggle('is-full', on()); if (B.fs.onChange) { try { B.fs.onChange(on()); } catch (e) { B.err('fullscreen', e.message); } } }
+    var names = ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'];
+    for (var i = 0; i < names.length; i++) D.addEventListener(names[i], changed);
+    return {
+      can: !!ask, on: on, onChange: null,
+      toggle: function () {
+        if (!ask) return false;
+        try { var r = on() ? (leave && leave.call(D)) : ask.call(el); if (r && r.then) r.then(null, function (e) { B.note('Full screen', 'refused: ' + (e && e.message)); }); return true; }
+        catch (e) { B.note('Full screen', 'failed: ' + e.message); return false; }
+      }
+    };
+  })();
   B.backs = []; // what Back should do, innermost last: each entry is a function that returns true if it handled it
   // Back, however it arrives: a remote's own Back key, Escape, or (on screens whose Back means "leave this page") a step
   // back in history that main.js catches while a table is open.
@@ -358,7 +453,7 @@
   // ---------- start ----------
   function ready() {
     var m = D.querySelector('script[src*="js/main.js"]'), v = m && /[?&]v=([0-9a-zA-Z]+)/.exec(m.getAttribute('src') || ''); if (v) B.build = v[1];
-    measureFlexGap(); B.applyTier(); gapFill(); probeFps(); B.at('page ready'); B.paint();
+    measureFlexGap(); B.applyTier(); gapFill(); probeFps(); watchFrames(); B.at('page ready'); B.paint();
     if (!C.modules) B.fail('This browser cannot run the game.');
   }
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', ready); else ready();

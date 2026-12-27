@@ -1,9 +1,9 @@
 // Tonight's three public goals and the omen, as markup. The big screen shows the board at the opening and between
 // rounds; every phone shows it with that house's own progress.
-import { GOALS, OMENS, OMEN_WORD, RULES, goalText, goalShort, goalBase } from './data.js?v=8dfd17d5';
-import { goalAt, getP, wonGoal, goalsOpen, goalsOpenAt, barred } from './engine.js?v=8dfd17d5';
-import { icon, esc, lumen } from './icons.js?v=8dfd17d5';
-import { goalAhead, wonList } from './engine.js?v=8dfd17d5';
+import { GOALS, OMENS, OMEN_WORD, RULES, goalText, goalShort, goalBase } from './data.js?v=b4c0fa53';
+import { goalAt, getP, wonGoal, goalsOpen, goalsOpenAt, barred } from './engine.js?v=b4c0fa53';
+import { icon, esc, lumen } from './icons.js?v=b4c0fa53';
+import { goalAhead, wonList } from './engine.js?v=b4c0fa53';
 
 const GROUP_ICON = { estate: 'tower', road: 'compass', purse: 'coin' };
 const num = (n) => Number(n || 0).toLocaleString('en-US');
@@ -48,14 +48,14 @@ export function goalBoard(state, me = null, shown = null) {
     const more = shown === g.id, tap = me !== null;
     return `<li class="gb-goal ${mine ? 'won mine' : 'open'}${won.length ? ' taken' : ''}${more ? ' more' : ''}" data-goal="${g.id}"${tap ? ` data-act="goalMore" role="button" aria-expanded="${more}"` : ''}><span class="gb-ic">${icon(GROUP_ICON[d.group] || 'star', 22)}</span><div class="gb-text"><b>${esc(goalShort(g))}</b>${more ? `<p>${esc(goalText(g))}</p><small class="gb-name">${esc(d.name)}</small>` : ''}${who}${line}</div>${tap ? `<span class="gb-more" aria-hidden="true">${more ? '−' : '+'}</span>` : ''}</li>`;
   }).join('');
-  return `<section class="goalboard${open ? ' is-open' : ''}"><h3>Tonight’s goals<span><b>${esc(whenShort(state))}.</b> ${esc(goalTerms(state))}</span></h3><ol>${rows}</ol>${omenBlock(state)}</section>`;
+  return `<section class="goalboard${open ? ' is-open' : ''}"><h3><i>Tonight’s goals</i><span><b>${esc(whenShort(state))}.</b> ${esc(goalTerms(state))}</span></h3><ol>${rows}</ol>${omenBlock(state)}</section>`;
 }
 // The goals and the omen as the game opens on the big screen: each goal in a few plain words, large enough to read
 // from the couch. The exact rule for each is on every phone.
 export function goalOpening(state) {
   if (!state || !state.goals) return '';
   const rows = state.goals.map((g) => { const d = GOALS[g.id]; return d ? `<li class="go-goal" data-goal="${g.id}"><span class="gb-ic">${icon(GROUP_ICON[d.group] || 'star', 30)}</span><div><b>${esc(goalShort(g))}</b><small>${esc(d.name)}</small></div></li>` : ''; }).join('');
-  return `<section class="goalboard opening-goals"><h3>Tonight’s goals<span><b>${esc(whenShort(state))}.</b> ${esc(goalTerms(state))}</span></h3><ol>${rows}</ol>${omenBlock(state)}</section>`;
+  return `<section class="goalboard opening-goals"><h3><i>Tonight’s goals</i><span><b>${esc(whenShort(state))}.</b> ${esc(goalTerms(state))}</span></h3><ol>${rows}</ol>${omenBlock(state)}</section>`;
 }
 
 // The three goals in one row, for the big screen's turn card: there every turn while the table waits for a roll, so

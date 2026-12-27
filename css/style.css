@@ -542,7 +542,7 @@ button:disabled { cursor: not-allowed; }
 .stage .stop .toll small { display: none; } .stage .stop .toll.long { font-size: 22px; } .stage .stop .toll.words { font: 700 21px 'Sofia Sans Extra Condensed', var(--ui); } .stage .stop.owned .foot { padding: 0 4px 0 3px; gap: 2px; } .stage .stop .foot em { font: 700 19px 'Sofia Sans Extra Condensed', var(--ui); }
 .stage .ribbon b { font-size: 19px; }
 .stage .side-plate b { font-size: 36px; } .stage .twist-plate b { font-size: 19px; }
-.bigtext .ecard.wide { grid-template-columns: 250px minmax(0, 1fr) auto; }
+.bigtext .ecard.wide { grid-template-columns: 250px minmax(0, 1fr) auto; } .bigtext .ecard.wide.empty { grid-template-columns: 1fr; }
 .bigtext .ecard.wide .ecard-text { gap: 7px; padding: 10px 18px; }
 .bigtext .ecard-label { font-size: 22px; } .bigtext .ecard.wide h2 { font-size: 54px; } .bigtext .ecard.wide.long h2 { font-size: 37px; line-height: 1.04; }
 .bigtext .ecard-voice { font-size: 27px; line-height: 1.08; } .bigtext .ecard-line { font-size: 31px; } .bigtext .ecard-detail { font-size: 26px; } .bigtext .ecard-amt { font-size: 70px; }
@@ -563,6 +563,7 @@ button:disabled { cursor: not-allowed; }
 .stage .ecard-label { font-size: 21px; }
 /* Larger text now reaches the board and the plates too. */
 .bigtext .stop .foot { font-size: 30px; } .bigtext .stop .foot .plain { font-size: 22px; }
+.stage.bigtext .stop .name { font-size: 26px; line-height: .96; } .bigtext .stop .foot { font-size: 31px; } .bigtext .stop .foot .plain { font-size: 23px; }
 .bigtext .ribbon b { font-size: 24px; height: 28px; top: -2px; }
 .bigtext .purses .who small { font-size: 27px; } .bigtext .purses.n7 .who small, .bigtext .purses.n8 .who small { font-size: 23px; }
 .bigtext .purses .who b { font-size: 31px; } .bigtext .purses.n7 .who b, .bigtext .purses.n8 .who b { font-size: 26px; }
@@ -609,7 +610,7 @@ button:disabled { cursor: not-allowed; }
    rounds they are a column beside the standings. On a phone they are one card on the Play screen. */
 .goalboard { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .goalboard h3 { font: 800 30px/1 var(--display); display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
-.goalboard h3 span { font: 600 22px/1.15 var(--ui); color: var(--muted); }
+.goalboard h3 span { font: 600 22px/1.15 var(--ui); color: var(--muted); } .goalboard h3 i { font-style: normal; }
 .goalboard ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .gb-goal { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 12px; align-items: center; border: var(--edge); border-radius: 10px; background: #fff; color: #1d2038; padding: 12px 14px; }
 .gb-ic { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; background: var(--gold); border: 2px solid #1d2038; color: #1d2038; }
@@ -1253,3 +1254,12 @@ header.me .purse .cash.up .num { color: #1f8a57; } header.me .purse .cash.down .
 .menu-stage .rulesheet.menu-rules header { padding-right: 0; }
 .menu-stage .rulesheet.menu-rules header p { max-width: 900px; line-height: 1.2; }
 .menu-stage .rulesheet.menu-rules header .btn { font-size: 30px; min-height: 68px; padding-left: 30px; padding-right: 30px; flex: none; }
+
+/* Browsers without gap in rows (televisions before 2022, phones before 2021): boot.js spaces items with margins, but a
+   margin cannot be put on bare text. Where an icon is followed directly by text, the icon carries the space instead. */
+.no-flexgap .num > svg { margin-right: .16em; }
+.no-flexgap .stop .foot .price > svg { margin-right: 4px; }
+.no-flexgap .ribbon b > svg { margin-right: 5px; }
+.no-flexgap .round .left > svg { margin-right: 4px; }
+.no-flexgap .etag > svg { margin-right: 6px; }
+.no-flexgap .story-legend li > .tok { margin-right: 7px; }
