@@ -122,8 +122,22 @@ What makes that work:
   and a screen that draws fewer than 20 a second for eight seconds moves down to Compatibility by itself (and to Basic
   if it is then still under 10). It never moves back up by itself and never overrides a choice made by hand, under
   Settings on the menu, in the Menu during a game, or with `?tier=standard|compat|basic|auto`.
-- **The lobby film** starts on every tier unless the viewer prefers reduced motion. It switches to the lighter
-  stream if frames are dropped and to its still picture if the browser cannot play it.
+- **The lobby film** starts by itself on every tier unless the viewer prefers reduced motion, and nobody has to press
+  Play. It has three ways of playing the same film and moves to the next when a way shows no picture in 10 seconds:
+  the fragments through MediaSource, one plain MP4 (`cinema/media/v3/film-30.mp4`, the 30-frame stream remuxed, not
+  re-encoded), and the playlist itself. A television's browser can claim it plays the playlist and then show nothing,
+  so the playlist goes first only on Apple's own media stack. The way that worked is remembered on that screen. It
+  switches to the lighter stream if frames are dropped, and to its still picture only if no way plays. If a browser
+  holds every film until a press, the first press of anything starts it. `?debug=1` shows what the film is doing, and
+  `?film=file` (or `mse`, `hls`) forces one way.
+- **The big screen during play.** When a host phone runs the table the screen keeps only what the room needs: the turn
+  card (with the round, the time left and the table code), the spotlight card, the board and the purses. Speed, pause
+  and the join code are on the host phone; the Menu button appears when a pointer moves or a key is pressed. Goals are
+  shown at the opening and between rounds until they open, then on the turn card every turn. A one-screen game keeps
+  the full desk.
+- **Sound and music.** The screen asks for its sound when the table opens (older television browsers simply start;
+  newer ones want one press first). Low-key background music is made in the browser from a few oscillators, sits well
+  under the dice and jingles, and has a switch on the host phone.
 - **Full screen.** The menu and the lobby have a Full screen button, which uses whichever name the browser gives the
   call (browsers before 2021 only know a prefixed one). A television's own browser can also hide its bars: on Samsung,
   browser menu, Settings, General, Hide Tabs and Toolbar automatically.
