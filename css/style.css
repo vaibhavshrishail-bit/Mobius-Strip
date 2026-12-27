@@ -1355,8 +1355,10 @@ header.me .purse .cash.up .num { color: #1f8a57; } header.me .purse .cash.down .
 .purses .purse { position: relative; }
 .purses .nexttag { position: absolute; top: -13px; right: 12px; z-index: 2; font: 800 17px/1 var(--ui); font-style: normal; color: #1d2038; background: var(--gold); border: 2.5px solid #1d2038; border-radius: 7px; padding: 4px 9px 2px; box-shadow: 0 2px 0 #1d2038; }
 .bigtext .purses .nexttag { font-size: 19px; }
-[data-phase="playing"] .stage.display .tv-tools:not(.open) { visibility: hidden; opacity: 0; }
-[data-phase="playing"] .stage.display.awake .tv-tools:not(.open) { visibility: visible; opacity: 1; }
+/* A table that phones join is a display from the moment it opens: in the lobby, in play and at the ending, this screen's
+   own row of buttons and the pointer stay out of sight until someone moves the pointer or presses a key. */
+.stage.hosted:not(.awake) .tv-tools:not(.open) { visibility: hidden; opacity: 0; }
+.stage.hosted:not(.awake), .stage.hosted:not(.awake) * { cursor: none !important; }
 
 /* ---------- Simpler at first sight ---------- */
 /* The opening's first card: the whole game in four words. */

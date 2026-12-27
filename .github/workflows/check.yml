@@ -63,6 +63,7 @@ jobs:
           - tv-new linkdown
           - screens hostphone
           - spacing
+          - films
     defaults:
       run:
         working-directory: tools/tests

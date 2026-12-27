@@ -1,7 +1,7 @@
 // Only the host constructs a player. The QR and actions are kept outside the film.
-import { REALMS, REALM_STOPS, STOPS, GAME_NAME, TAGLINE } from './data.js?v=8eb09a52';
-import { streamFilm, filmWays } from './film-stream.js?v=8eb09a52';
-import { esc } from './icons.js?v=8eb09a52';
+import { REALMS, REALM_STOPS, STOPS, GAME_NAME, TAGLINE } from './data.js?v=acbf30ec';
+import { streamFilm, filmWays, FILM_SECONDS } from './film-stream.js?v=acbf30ec';
+import { esc } from './icons.js?v=acbf30ec';
 
 const chapters = Object.entries(REALM_STOPS).map(([key, ids]) => ({
   ...REALMS[key], stops: ids.map(id => STOPS[id].name).join('   ·   ')
@@ -39,7 +39,7 @@ export class LobbyFilm {
     v.onpause = () => { this.button.textContent = 'Play film'; };
     v.ontimeupdate = () => {
       if (v.readyState < 2) return;
-      this.caption(v.currentTime);
+      this.caption(this.filmTime());
       if (this.light || !v.getVideoPlaybackQuality || v.paused || document.hidden) return;
       const q = v.getVideoPlaybackQuality();
       if (!this.sample) this.sample = q;
@@ -125,15 +125,18 @@ export class LobbyFilm {
     box.querySelectorAll('i').forEach((el, i) => el.classList.toggle('current', i === idx));
   }
 
+  // Where the film is, whatever the video's own clock says: an endless strip keeps counting past the film's length.
+  filmTime() { const st = this.stopStream, t = this.video.currentTime + ((st && st.offset) || 0); return ((t % FILM_SECONDS) + FILM_SECONDS) % FILM_SECONDS; }
+
   load(light) {
-    const v = this.video, at = v.currentTime;
+    const v = this.video, at = this.filmTime();
     this.light = light || this.way() === 'file'; // the plain file is the lighter stream already
     this.sample = null;
     v.style.visibility = '';
-    v.onloadedmetadata = () => { if (at > 0 && at < v.duration) v.currentTime = at; };
+    v.onloadedmetadata = () => { if (this.stopStream && this.stopStream.endless) return; if (at > 0 && at < v.duration) v.currentTime = at; }; // an endless strip already begins at the right piece
     if (this.stopStream) this.stopStream();
     // A browser that cannot stream the film at all must not take the lobby down with it.
-    try { this.stopStream = streamFilm(v, light, this.failed, this.way()); }
+    try { this.stopStream = streamFilm(v, light, this.failed, this.way(), { endless: true, from: at }); }
     catch (e) { this.stopStream = null; this.light = true; this.failed(); return; }
     note('loading (' + this.way() + ')');
     if (v.src) this.play();

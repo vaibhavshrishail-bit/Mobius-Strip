@@ -14,7 +14,13 @@ export function filmWays(video) {
   return (mse ? ['mse'] : []).concat(['file'], hls ? ['hls'] : []);
 }
 
-export function streamFilm(video, light, failed, way) {
+// opts.endless (MediaSource only): after the last piece comes the first again, on the same clock, so the picture never
+// seeks back to the start. A television freezes for about a second when a film loops by seeking; this way it does not
+// loop at all. Only a few seconds are kept buffered ahead and behind. opts.from is the film time to begin at, and the
+// function that is returned carries `offset`: add it to video.currentTime and take the remainder by FILM_SECONDS to get
+// the film time.
+export const FILM_SECONDS = 40;
+export function streamFilm(video, light, failed, way, opts) {
   const base = 'cinema/media/v3/' + (light ? '30/' : '60/');
   way = way || filmWays(video)[0];
   if (way === 'hls') {
@@ -26,6 +32,7 @@ export function streamFilm(video, light, failed, way) {
     return () => {};
   }
 
+  const endless = !!(opts && opts.endless) && way === 'mse' && !!window.MediaSource;
   const controller = new AbortController();
   const { signal } = controller;
   let url;
@@ -40,6 +47,9 @@ export function streamFilm(video, light, failed, way) {
     const list = await read('index.m3u8');
     const segments = new TextDecoder().decode(list).split(/\r?\n/).filter(s => /^\d+\.m4s$/.test(s));
     if (!segments.length) throw Error('No film segments');
+    // An endless strip may begin part-way through the film: at the piece that holds opts.from.
+    const first = endless ? Math.floor((((opts.from || 0) % FILM_SECONDS) + FILM_SECONDS) % FILM_SECONDS / (FILM_SECONDS / segments.length)) : 0;
+    stop.offset = first * (FILM_SECONDS / segments.length);
     const init = await read('init.mp4');
     if (signal.aborted) return;
     if (!source) {
@@ -65,6 +75,21 @@ export function streamFilm(video, light, failed, way) {
       buffer.appendBuffer(data);
     });
     await append(init);
+    if (endless) {
+      const AHEAD = 12, BEHIND = 8, sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+      const edge = () => { try { const b = buffer.buffered; return b.length ? [b.start(0), b.end(b.length - 1)] : [0, 0]; } catch (e) { return [0, 0]; } };
+      for (let i = first; !signal.aborted; ) {
+        const [from, to] = edge();
+        if (to - video.currentTime >= AHEAD) { await sleep(500); continue; }
+        const data = await read(segments[i % segments.length]);
+        if (signal.aborted) return;
+        await append(data); i++;
+        // What has been watched is let go, so the strip can run all evening without filling the television's memory.
+        const cut = video.currentTime - BEHIND;
+        if (cut - from > 6) { const gone = new Promise(resolve => buffer.addEventListener('updateend', resolve, {once:true})); buffer.remove(from, cut); await gone; }
+      }
+      return;
+    }
     for (const file of segments) {
       if (signal.aborted) return;
       const data = await read(file);
@@ -74,6 +99,11 @@ export function streamFilm(video, light, failed, way) {
     if (!signal.aborted && source.readyState === 'open') source.endOfStream();
   }
 
+  const stop = () => {
+    controller.abort();
+    if (url) URL.revokeObjectURL(url);
+  };
+  stop.offset = 0; stop.endless = endless;
   if (window.MediaSource) {
     const source = new MediaSource();
     source.addEventListener('sourceopen', () => open(source).catch(fail), {once:true});
@@ -82,8 +112,5 @@ export function streamFilm(video, light, failed, way) {
   } else {
     open(null).catch(fail);
   }
-  return () => {
-    controller.abort();
-    if (url) URL.revokeObjectURL(url);
-  };
+  return stop;
 }

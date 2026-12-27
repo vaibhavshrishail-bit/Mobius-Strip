@@ -400,7 +400,7 @@ export const OMENS = {
 export const AWARDS = {
   steps:  { name: 'The Traveler', line: (n) => `walked ${n.toLocaleString('en-US')} stops` },
   paid:   { name: 'Paying the Troll', line: (n) => `paid ${n.toLocaleString('en-US')} in tolls` },
-  mists:  { name: 'Lost in the Mist', line: (n) => `lost in the Mist ${n === 1 ? 'once' : n + ' times'}` },
+  mists:  { name: 'Lost in the Mist', line: (n) => `wandered in ${n === 1 ? 'once' : n + ' times'}` },
   cards:  { name: 'Card Collector', line: (n) => `turned over ${n} ${n === 1 ? 'card' : 'cards'}` },
   again:  { name: 'Lucky Dice', line: (n) => `rolled again ${n === 1 ? 'once' : n + ' times'}` },
   tithes: { name: 'The Taxman’s Friend', line: (n) => `paid ${n.toLocaleString('en-US')} in tithes` },

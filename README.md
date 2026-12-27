@@ -130,6 +130,11 @@ What makes that work:
   switches to the lighter stream if frames are dropped, and to its still picture only if no way plays. If a browser
   holds every film until a press, the first press of anything starts it. `?debug=1` shows what the film is doing, and
   `?film=file` (or `mse`, `hls`) forces one way.
+  Through MediaSource the film is fed as one endless strip (the same pieces again and again, with only a few seconds
+  kept in memory), so it never seeks back to its start and nothing freezes where it loops. The ending film follows the
+  same rule about playlists, so a television gets the Four Citadels film and not the older ending.
+- **A table on the big screen** hides the screen's own buttons and the pointer until someone moves the pointer or
+  presses a key, in the lobby and at the ending as well as during play.
 - **The big screen during play.** When a host phone runs the table the screen keeps only what the room needs: the turn
   card (with the round, the time left and the table code), the spotlight card, the board and the purses. Speed, pause
   and the join code are on the host phone; the Menu button appears when a pointer moves or a key is pressed. Goals are

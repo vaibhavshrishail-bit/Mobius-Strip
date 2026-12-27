@@ -1,13 +1,18 @@
 // The host owns the film. Names and match data never leave this device for rendering.
-import { honours, painter } from './honours.js?v=8eb09a52';
-import { mount as classic } from './finale.js?v=8eb09a52';
+import { honours, painter } from './honours.js?v=acbf30ec';
+import { mount as classic } from './finale.js?v=acbf30ec';
 
 const rootURL = 'cinema/citadels/';
 const mime = light => 'video/mp4; codecs="avc1.'+(light?'640028':'640033')+', mp4a.40.2"';
 
 async function attach(video, light, signal, ownURL, ready) {
   const base = rootURL + (light?'hd/':'uhd/');
-  if (video.canPlayType('application/vnd.apple.mpegurl')) {
+  // A television's browser can say it plays this playlist and then show nothing, with no error: the film never started
+  // there, and after twenty seconds the older ending took its place. The lobby film had the same trouble. So the playlist
+  // is handed to the browser only on Apple's own media stack (told by its AirPlay event, not by the browser's name), or
+  // where MediaSource cannot take this film at all. Everywhere else the fragments go through MediaSource, as below.
+  const MS = window.MediaSource, viaSource = !!(MS && MS.isTypeSupported && (MS.isTypeSupported(mime(true)) || MS.isTypeSupported(mime(false))));
+  if (video.canPlayType('application/vnd.apple.mpegurl') && (!viaSource || 'WebKitPlaybackTargetAvailabilityEvent' in window)) {
     video.src = base + 'index.m3u8';
     ready();
     return;

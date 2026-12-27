@@ -1,7 +1,7 @@
 // Every sound in the game is made here from oscillators and filtered noise: no audio files to load.
 // Each realm has a short sting of its own that plays when a token lands there, and the dice, cards,
 // coins and stamps have theirs. The same patches can be rendered offline, which is how they are tested.
-import { STOPS } from './data.js?v=8eb09a52';
+import { STOPS } from './data.js?v=acbf30ec';
 
 const NOTE = (n) => 440 * 2 ** ((n - 69) / 12); // MIDI note number to hertz
 
@@ -76,7 +76,9 @@ export class Music {
   }
   chord(t) {
     const [root, pad] = MUSIC_CHORDS[this.step % MUSIC_CHORDS.length]; this.step++;
-    this.voice(t, midiHz(root), { g: 0.05, a: 1.5, hold: 5, r: 3 });
+    // The low note sits an octave up from where it began and no louder than the pad: on a soundbar the deeper, louder one
+    // boomed, and the level swung from chord to chord.
+    this.voice(t, midiHz(root + 12), { type: 'triangle', g: 0.02, a: 2, hold: 4.5, r: 3.5 });
     pad.forEach((n, i) => { this.voice(t + i * 0.12, midiHz(n), { type: i % 2 ? 'triangle' : 'sine', g: 0.017, detune: i % 2 ? 4 : -4 }); });
   }
   pluck(t) {

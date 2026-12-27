@@ -9,6 +9,7 @@ These run the game in real browsers, old and new, and on the published site. Git
 | `link.mjs` | An old engine hosting, with three phones in separate browsers over a real WebSocket relay (`relay.mjs`) |
 | `linkdown.mjs` | What the lobby says when the phone link cannot be opened |
 | `hostphone.mjs` | The big screen as a display only: the front page opens a table by itself and the host phone runs everything, including the screen's switches, a reload of the screen, closing the table, and a game that comes back with none of its people there |
+| `films.mjs` | A browser that claims to play playlists and never does (the Samsung set): the lobby film still starts by itself and runs past its own length without seeking back, and the ending plays its own film. Skipped on a browser without H.264 |
 | `screens.mjs` | The screens different televisions report, pointer remotes, and Back where Back means "leave this page" |
 | `spacing.mjs` | On a browser without `gap` in rows: is the space between items really there? |
 | `live.mjs` | The published site over the real phone link |
