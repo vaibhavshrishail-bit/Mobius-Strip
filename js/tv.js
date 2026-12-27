@@ -1,18 +1,18 @@
-import { LobbyFilm } from './lobby-film.js?v=b2f434d6';
+import { LobbyFilm } from './lobby-film.js?v=5339575a';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { goalShort, STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=b2f434d6';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=b2f434d6';
-import { Board, W, H } from './board.js?v=b2f434d6';
-import { fxTime, ROUND_BEAT } from './host.js?v=b2f434d6';
-import { confetti, standingsBars, podium } from './alive.js?v=b2f434d6';
-import { eventCard, cardHtml } from './cards.js?v=b2f434d6';
-import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=b2f434d6';
-import { howStrip } from './howto.js?v=b2f434d6';
-import { Sound, stingOf } from './sound.js?v=b2f434d6';
-import { storyHtml, wireStory } from './story.js?v=b2f434d6';
-import { icon, money, esc, die, lumen } from './icons.js?v=b2f434d6';
+import { goalShort, STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=5339575a';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=5339575a';
+import { Board, W, H } from './board.js?v=5339575a';
+import { fxTime, ROUND_BEAT } from './host.js?v=5339575a';
+import { confetti, standingsBars, podium } from './alive.js?v=5339575a';
+import { eventCard, cardHtml } from './cards.js?v=5339575a';
+import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=5339575a';
+import { howStrip } from './howto.js?v=5339575a';
+import { Sound, stingOf } from './sound.js?v=5339575a';
+import { storyHtml, wireStory } from './story.js?v=5339575a';
+import { icon, money, esc, die, lumen } from './icons.js?v=5339575a';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // The boot script's record of what this browser can do, its quality tier and its errors. Absent in tests that load the modules alone.
@@ -899,7 +899,7 @@ export class TV {
     let calm = false;
     try { calm = localStorage.getItem('gc-calm') === 'on'; } catch (e) { /* storage unavailable */ }
     const reduced = this.quiet() && (this.still || this.tier === 'standard');
-    import('./citadels.js?v=b2f434d6').then(({ mount }) => {
+    import('./citadels.js?v=5339575a').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
       this.recap = mount(this.$ending, s, this.liveEnd === match && !calm && !reduced, this.muted, this.tier !== 'standard');
     }).catch(() => { /* Keep the interactive round chart. */ });

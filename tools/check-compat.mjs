@@ -23,6 +23,12 @@ for (const f of fs.readdirSync(path.join(ROOT, 'css')).filter(x => x.endsWith('.
       if (/(^|[^a-z-])(min|max|clamp)\(/.test(val) && !/minmax\(/.test(val.replace(/(^|[^a-z-])(min|max|clamp)\(/, '')) && !earlier && !/^(grid-template|--)/.test(prop)) say(f, `${prop} uses min(), max() or clamp() with no plain value before it`, sel);
       if (/color-mix\(/.test(val) && !earlier) say(f, `${prop} uses color-mix() with no plain colour before it`, sel);
       if (/\b(dvh|svh|lvh)\b/.test(val) && !earlier) say(f, `${prop} uses dvh/svh/lvh with no plain value before it`, sel);
+      // "red 0 5px" (one colour, two positions) is unknown before 2019, and with a var() in it the whole background goes
+      // transparent: that is how a house lost in the Mist became a see-through token on a television.
+      for (const g of val.matchAll(/gradient\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/g)) {
+        const parts = []; let depth = 0, cur = ''; for (const ch of g[1]) { if (ch === '(') depth++; if (ch === ')') depth--; if (ch === ',' && !depth) { parts.push(cur); cur = ''; } else cur += ch; } parts.push(cur);
+        if (parts.some((part) => !/\bat\b|^\s*(to|from|in)\b|circle|ellipse|closest|farthest/.test(part) && /\s-?[\d.]+(px|%|em|rem|vw|vh)?\s+-?[\d.]+(px|%|em|rem|vw|vh)\s*$/.test(part.replace(/\([^()]*\)/g, '()')))) say(f, `${prop} has a gradient colour stop with two positions, unknown before 2019: write the colour twice`, sel);
+      }
     });
     if (/:(is|where|has)\(/.test(sel)) say(f, ':is(), :where() and :has() make an old browser drop the whole rule', sel);
   }

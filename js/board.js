@@ -3,10 +3,10 @@
 // At the right-hand end the strip makes its half twist: a token riding the top goes off the edge and
 // comes back in on the left along the underside, and the other way round.
 // An SVG holds the two skies and the strip, so it stays sharp at any size. Tiles and tokens are DOM.
-import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=b2f434d6';
-import { tollNow, tollFree } from './engine.js?v=b2f434d6';
-import { icon, lumen, esc } from './icons.js?v=b2f434d6';
-import { stopArt } from './art.js?v=b2f434d6';
+import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=5339575a';
+import { tollNow, tollFree } from './engine.js?v=5339575a';
+import { icon, lumen, esc } from './icons.js?v=5339575a';
+import { stopArt } from './art.js?v=5339575a';
 
 export const W = 1920, H = 1080;
 const X0 = 34, PITCH = 98, TILE_W = 92;       // eighteen columns, one per pair of twins
@@ -240,10 +240,34 @@ export class Board {
     this.shown[pid] = b; el.classList.add('travel'); el.classList.remove('s2', 's3', 's5', 's7'); el.classList.add('s1'); el.style.zIndex = 40;
     el.style.left = end.x + 'px'; el.style.top = end.y + 'px';
     if (!el.animate || !total) return wait(ms);
-    const anim = el.animate(pts.map((p, i) => ({ left: p.x + 'px', top: p.y + 'px', offset: d[i] / total })), { duration: ms, easing: 'linear' });
+    // The whole move is one animation of transform and nothing else. Moving left and top made the browser lay the board out
+    // again on every frame, which a television cannot keep up with; a transform is carried by the graphics layer alone.
+    // The token already stands at the end of the step, so the animation runs from "back where it was" to "here".
+    const at = (u) => { // the point a distance u along the road
+      for (let i = 1; i < pts.length; i++) if (!pts[i].jump && u <= d[i]) { const k = (u - d[i - 1]) / ((d[i] - d[i - 1]) || 1); return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * k }; }
+      return end;
+    };
+    const ease = (t) => t * t * (3 - 2 * t), mix = (from, to, k) => from + (to - from) * k, flip = el.classList.contains('flip');
+    // Each stop is a hop: the token lifts off the road, comes down and gives a little as it lands. Through the Twist it turns over instead.
+    const shape = (t) => {
+      if (flip) { const k = t < 0.5 ? ease(t * 2) : ease((1 - t) * 2); return [0, 1, mix(1, 0.12, k)]; }
+      if (!hop) return [0, 1, 1];
+      const e = ease(t);
+      if (e < 0.42) { const k = e / 0.42; return [mix(0, -15, k), mix(1, 1.06, k), mix(1, 1.06, k)]; }
+      if (e < 0.86) { const k = (e - 0.42) / 0.44; return [mix(-15, 0, k), mix(1.06, 1.07, k), mix(1.06, 0.9, k)]; }
+      const k = (e - 0.86) / 0.14; return [0, mix(1.07, 1, k), mix(0.9, 1, k)];
+    };
+    const frames = [], put = (t, q) => { const h = shape(t); frames.push({ offset: Math.min(1, Math.max(0, t)), transform: `translate3d(${(q.x - end.x).toFixed(2)}px, ${(q.y - end.y + h[0]).toFixed(2)}px, 0) scale(${h[1].toFixed(3)}, ${h[2].toFixed(3)})` }); };
+    const cuts = []; for (let i = 1; i < pts.length; i++) if (pts[i].jump) cuts.push({ t: d[i] / total, from: pts[i - 1], to: pts[i] });
+    const STEPS = 16; let c = 0;
+    for (let k = 0; k <= STEPS; k++) {
+      const t = k / STEPS;
+      // where the road breaks (the token leaves by one edge and comes back in by the other) the position jumps in one frame
+      while (c < cuts.length && cuts[c].t <= t) { put(cuts[c].t, cuts[c].from); put(cuts[c].t, cuts[c].to); c++; }
+      put(t, k === STEPS ? end : at(t * total));
+    }
+    const anim = el.animate(frames, { duration: ms, easing: 'linear' });
     anim.id = 'travel';
-    // Each stop is a hop: the token lifts off the road, comes down and gives a little as it lands.
-    if (hop) el.animate([{ transform: 'translateY(0) scale(1, 1)' }, { transform: 'translateY(-15px) scale(1.06, 1.06)', offset: 0.42 }, { transform: 'translateY(0) scale(1.07, .9)', offset: 0.86 }, { transform: 'translateY(0) scale(1, 1)' }], { duration: ms, easing: 'ease-in-out' });
     return anim.finished ? Promise.race([anim.finished.catch(() => {}), wait(ms + 120)]) : wait(ms);
   }
   // A ring on the road where a token has just come to rest.

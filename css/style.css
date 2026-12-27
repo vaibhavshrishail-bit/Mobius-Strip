@@ -145,7 +145,7 @@ button:disabled { cursor: not-allowed; }
 .ecard.wide.empty { grid-template-columns: 1fr; }
 .ecard.wide.fresh { animation: deal .32s cubic-bezier(.2, .9, .3, 1.15) both; }
 /* A card lying face down: its picture is covered by the card's back until its house turns it over. */
-.ecard.facedown .ecard-pic::before { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 2; background: #2c3168 repeating-linear-gradient(45deg, rgba(255, 255, 255, .07) 0 12px, transparent 12px 24px); border: 6px solid #f2b632; outline: 3px solid #1d2038; outline-offset: -9px; }
+.ecard.facedown .ecard-pic::before { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 2; background: #2c3168 repeating-linear-gradient(45deg, rgba(255, 255, 255, .07) 0, rgba(255, 255, 255, .07) 12px, transparent 12px, transparent 24px); border: 6px solid #f2b632; outline: 3px solid #1d2038; outline-offset: -9px; }
 .ecard.facedown .ecard-pic::after { content: '?'; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 3; display: grid; place-items: center; font: 800 130px/1 var(--display); color: #f2b632; }
 .ecard.tall.facedown .ecard-pic::after { font-size: 84px; }
 .ecard.turned { animation: turnover .5s cubic-bezier(.2, .9, .3, 1.1) both; }
@@ -338,8 +338,10 @@ button:disabled { cursor: not-allowed; }
 .stop .toll { display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap; } .stop .toll small { font-size: 14px; color: inherit; opacity: .7; }
 .stop .toll.long { font-size: 18px; } .stop .toll.long small { display: none; } .stop .toll.words { font-size: 17px; }
 .stop .foot em { font: 600 15px var(--ui); font-style: normal; }
-.stop.mortgaged .foot { background: repeating-linear-gradient(135deg, var(--oc) 0 6px, #fbf6e9 6px 12px); }
+.stop.mortgaged .foot { background: repeating-linear-gradient(135deg, var(--oc) 0, var(--oc) 6px, #fbf6e9 6px, #fbf6e9 12px); }
 .stop .built { display: flex; }
+/* With no buildings the empty holder still took a gap beside the icon, which pushed the icon left of centre. */
+.stop .built:empty, .stage .stop .built:empty { display: none; }
 .pips { display: flex; gap: 3px; align-items: center; }
 .pips i { width: 12px; height: 13px; background: #fbf6e9; border: 0; clip-path: polygon(0 100%, 0 45%, 50% 0, 100% 45%, 100% 100%); outline: 0; filter: drop-shadow(0 0 0 #1d2038); }
 .band .pips i { background: var(--band-ink, #1d2038); }
@@ -412,9 +414,9 @@ button:disabled { cursor: not-allowed; }
 .token { --pc: #ccc; --size: 46px; position: absolute; width: var(--size); height: var(--size); margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2); border-radius: 50%; background: var(--pc); color: #1d2038; border: 3px solid #1d2038; box-shadow: 0 4px 0 rgba(13, 15, 36, .55); display: grid; place-items: center; transition: left .3s, top .3s, width .2s, height .2s, margin .2s; }
 .token .ic { width: 58%; height: 58%; }
 .token.s2 { --size: 40px; } .token.s3 { --size: 34px; } .token.s5 { --size: 30px; border-width: 2.5px; } .token.s7 { --size: 27px; border-width: 2.5px; }
-.token.travel { transition: none; --size: 50px; }
+.token.travel { transition: none; --size: 50px; will-change: transform; }
 .token.active { box-shadow: 0 0 0 4px #fbf6e9, 0 0 0 6.5px #1d2038, 0 6px 0 4px rgba(13, 15, 36, .45); z-index: 30 !important; }
-.token.lost { background: repeating-linear-gradient(135deg, var(--pc) 0 5px, #dfe4ee 5px 10px); }
+.token.lost { background: repeating-linear-gradient(135deg, var(--pc) 0, var(--pc) 5px, #dfe4ee 5px, #dfe4ee 10px); }
 .token.out { display: none; }
 .token.warp { transform: scale(.1); opacity: 0; transition: transform .35s, opacity .35s; }
 .token.flip { animation: flip var(--flip, 900ms) ease-in-out; }
@@ -580,8 +582,9 @@ button:disabled { cursor: not-allowed; }
 .crownmark { position: absolute; left: 50%; top: -15px; transform: translateX(-50%) rotate(-7deg); color: #f2b632; line-height: 0; filter: drop-shadow(1.5px 0 0 #1d2038) drop-shadow(-1.5px 0 0 #1d2038) drop-shadow(0 1.5px 0 #1d2038) drop-shadow(0 -1.5px 0 #1d2038); font-style: normal; }
 .purse.crowned .crownmark { animation: crownin 1s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes crownin { 0% { transform: translateX(-50%) translateY(-46px) rotate(-30deg) scale(1.9); opacity: 0; } 60% { opacity: 1; } }
-.token.lead::after { content: ''; position: absolute; left: 50%; top: -14px; width: 22px; height: 14px; transform: translateX(-50%); background: #f2b632; clip-path: polygon(0 100%, 0 18%, 26% 62%, 50% 0, 74% 62%, 100% 18%, 100% 100%); }
-.token.lead::before { content: ''; position: absolute; left: 50%; top: -17px; width: 28px; height: 19px; transform: translateX(-50%); background: #1d2038; clip-path: polygon(0 100%, 0 8%, 25% 52%, 50% 0, 75% 52%, 100% 8%, 100% 100%); }
+/* On the board the crown sits on a dark badge with a pale ring: gold on the yellow road of the Above was lost from across a room. */
+.token.lead::before { content: ''; position: absolute; left: 50%; top: calc(var(--size) * -.5); width: calc(var(--size) * .66); height: calc(var(--size) * .66); transform: translateX(-50%); border-radius: 50%; background: #1d2038; box-shadow: 0 0 0 2.5px #fffbef, 0 2px 0 2.5px rgba(13, 15, 36, .45); }
+.token.lead::after { content: ''; position: absolute; left: 50%; top: calc(var(--size) * -.33); width: calc(var(--size) * .44); height: calc(var(--size) * .29); transform: translateX(-50%); background: #ffd23f; clip-path: polygon(0 100%, 0 18%, 26% 62%, 50% 0, 74% 62%, 100% 18%, 100% 100%); }
 .purses .who b { font: 700 24px/1.05 var(--ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .purses .cash { font: 800 38px/1 var(--display); color: var(--gold-2); }
 .purses .cash .lumen { width: 22px; height: 22px; }
@@ -712,7 +715,7 @@ button:disabled { cursor: not-allowed; }
 
 /* Lobby, ending and the rules: paper sheets over the whole stage. */
 .lobby, .ending, .rulesheet { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: var(--paper); color: #1d2038; z-index: 50; }
-.lobby { padding: 30px 50px 28px; display: flex; flex-direction: column; gap: 20px; background: linear-gradient(var(--day) 0 196px, var(--paper) 196px); }
+.lobby { padding: 30px 50px 28px; display: flex; flex-direction: column; gap: 20px; background: linear-gradient(var(--day) 0, var(--day) 196px, var(--paper) 196px); }
 .lobby header { display: flex; align-items: center; justify-content: space-between; gap: 40px; height: 148px; padding-right: 392px; }
 .lobby header h1 { font-size: 104px; letter-spacing: -.02em; }
 .lobby header p { font: 600 30px/1.1 var(--ui); margin-top: 4px; }
@@ -768,7 +771,7 @@ button:disabled { cursor: not-allowed; }
 .howrow h3 { font-size: 30px; display: flex; align-items: center; gap: 16px; }
 .howrow .howpics { gap: 14px; }
 .howrow .howpics b { font-size: 24px; } .howrow .howpics span { font-size: 19px; }
-.ending { display: grid; grid-template-columns: 1130px minmax(0, 1fr); gap: 36px; padding: 34px 56px 30px; align-items: start; background: linear-gradient(var(--day) 0 176px, var(--paper) 176px); }
+.ending { display: grid; grid-template-columns: 1130px minmax(0, 1fr); gap: 36px; padding: 34px 56px 30px; align-items: start; background: linear-gradient(var(--day) 0, var(--day) 176px, var(--paper) 176px); }
 .crown { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .champ { display: flex; align-items: center; gap: 22px; height: 124px; }
 .champ small { font: 700 26px var(--ui); color: #1d2038; }
@@ -915,7 +918,7 @@ button:disabled { cursor: not-allowed; }
 @keyframes holdshake { 0% { transform: rotate(-1.6deg) translateY(1px); } 50% { transform: rotate(1.6deg) translateY(-1px); } 100% { transform: rotate(-1.6deg) translateY(1px); } }
 /* A card waiting face down for its house. */
 .card.flipcard { display: grid; gap: 12px; justify-items: stretch; }
-.cardback { justify-self: center; width: 150px; height: 200px; display: grid; place-items: center; align-content: center; gap: 8px; background: #2c3168 repeating-linear-gradient(45deg, rgba(255, 255, 255, .07) 0 10px, transparent 10px 20px); color: #f2b632; border: 5px solid #f2b632; outline: 3px solid #1d2038; border-radius: 14px; box-shadow: 0 6px 0 #1d2038; animation: cardwait 1.8s ease-in-out infinite; }
+.cardback { justify-self: center; width: 150px; height: 200px; display: grid; place-items: center; align-content: center; gap: 8px; background: #2c3168 repeating-linear-gradient(45deg, rgba(255, 255, 255, .07) 0, rgba(255, 255, 255, .07) 10px, transparent 10px, transparent 20px); color: #f2b632; border: 5px solid #f2b632; outline: 3px solid #1d2038; border-radius: 14px; box-shadow: 0 6px 0 #1d2038; animation: cardwait 1.8s ease-in-out infinite; }
 .cardback b { font: 800 30px/1 var(--display); } .cardback i { line-height: 0; font-style: normal; }
 @keyframes cardwait { 50% { transform: translateY(-5px) rotate(-1.5deg); } }
 /* Choosing a jingle: step through the ones nobody has taken, and tap the name to hear it. */
