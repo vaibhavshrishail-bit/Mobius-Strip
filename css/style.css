@@ -563,7 +563,7 @@ button:disabled { cursor: not-allowed; }
 .stage .ecard-label { font-size: 21px; }
 /* Larger text now reaches the board and the plates too. */
 .bigtext .stop .foot { font-size: 30px; } .bigtext .stop .foot .plain { font-size: 22px; }
-.stage.bigtext .stop .name { font-size: 26px; line-height: .96; } .bigtext .stop .foot { font-size: 31px; } .bigtext .stop .foot .plain { font-size: 23px; }
+.stage.bigtext .stop .name { font-size: 26px; line-height: .96; }
 .bigtext .ribbon b { font-size: 24px; height: 28px; top: -2px; }
 .bigtext .purses .who small { font-size: 27px; } .bigtext .purses.n7 .who small, .bigtext .purses.n8 .who small { font-size: 23px; }
 .bigtext .purses .who b { font-size: 31px; } .bigtext .purses.n7 .who b, .bigtext .purses.n8 .who b { font-size: 26px; }

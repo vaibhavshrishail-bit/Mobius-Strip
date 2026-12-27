@@ -30,7 +30,7 @@ roll, claim, bid, build, mortgage and trade.
 - At the start of your turn your phone shows what reached you since your last one: money in, money out, and anything big
 - Share the result: the ending screen on each phone makes a picture of the standings and the story of the game for the group chat
 - Large text on any phone that wants it, and a turn order that can follow the order houses sat down
-- Set for reading across a room: nothing on the board is smaller than 18px, and the Aa switch enlarges the cards and panels as well
+- Set for reading across a room: nothing on the board is smaller than 18px, and the board starts with its larger text (stop names at 26px); the Aa switch turns that off
 - Hold the roll button to shake the dice on the big screen, and let go to throw them
 - Fate and Favor cards land face down. The house that drew one turns it over from its phone, and a card left alone turns itself over
 - Auctions have theatre: a paddle goes up in the bidder's colour for every bid, and the last seconds are called going once, going twice
@@ -111,10 +111,22 @@ What makes that work:
   the page loads at start.
 - Phones reach a table through one of two clients for the same relay: the full Supabase client, or a small one in
   `js/net.js` for browsers that cannot read the full one (anything before 2022). `?link=lite` forces the small one.
-- **Quality tiers.** Standard has the film and every effect. Compatibility is the same game with fewer moving
-  effects and the film's still picture. Basic has no animation at all. The tier is chosen from what the browser
-  shows it can do and how fast it draws, never from its name, and can be set by hand under Settings on the menu, in
-  the Menu during a game, or with `?tier=standard|compat|basic|auto`.
+- **Quality tiers.** Standard has every effect. Compatibility is the same game with fewer moving effects (it starts
+  in Calm). Basic has no animation at all and no film. Every screen starts on Standard: what an older browser lacks in
+  page features says nothing about how well a television draws or plays video. Frames are counted while the game runs,
+  and a screen that draws fewer than 20 a second for eight seconds moves down to Compatibility by itself (and to Basic
+  if it is then still under 10). It never moves back up by itself and never overrides a choice made by hand, under
+  Settings on the menu, in the Menu during a game, or with `?tier=standard|compat|basic|auto`.
+- **The lobby film** plays by itself on every tier but Basic. It needs no help from the tier: it moves to its lighter
+  stream if frames are dropped and to its still picture if the browser cannot play it.
+- **Full screen.** The menu and the lobby have a Full screen button, which uses whichever name the browser gives the
+  call (browsers before 2021 only know a prefixed one). A television's own browser can also hide its bars: on Samsung,
+  browser menu, Settings, General, Hide Tabs and Toolbar automatically.
+- **Spacing without `gap`.** Browsers before 2022 ignore `gap` in rows and columns. `boot.js` reads the style sheets and
+  writes the same space as margins; where a rule does not say whether its box is a row or a column, it asks the
+  browser about the real box the first time one is on the page. A margin cannot be put on bare text, so inside a row
+  with `gap` text goes in an element, or the icon before it carries the space (the `.no-flexgap` rules at the end of
+  the style sheet).
 - **Diagnostics.** Add `?debug=1` to the address (or turn it on under Settings) and the screen shows the build, the
   browser, the screen size, each step of starting up, what the browser can do, the state of the link, and any errors
   or failed files, in type large enough to photograph. No key is shown. `?debug=0` turns it off again.

@@ -1,9 +1,9 @@
 // The host screen owns the game. It applies intents from phones, runs rival houses and
 // auction clocks, and sends the latest state back out.
-import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=b4c0fa53';
-import { botIntent, stewardIntent } from './bot.js?v=b4c0fa53';
-import { store, claudeDb } from './net.js?v=b4c0fa53';
-import { moveMs, RULES, speedX } from './data.js?v=b4c0fa53';
+import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=cebb5dbf';
+import { botIntent, stewardIntent } from './bot.js?v=cebb5dbf';
+import { store, claudeDb } from './net.js?v=cebb5dbf';
+import { moveMs, RULES, speedX } from './data.js?v=cebb5dbf';
 
 // The pause between rounds, when the big screen shows how every house stands.
 export const ROUND_BEAT = 2800;

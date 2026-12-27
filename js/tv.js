@@ -1,18 +1,18 @@
-import { LobbyFilm } from './lobby-film.js?v=b4c0fa53';
+import { LobbyFilm } from './lobby-film.js?v=cebb5dbf';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=b4c0fa53';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=b4c0fa53';
-import { Board, W, H } from './board.js?v=b4c0fa53';
-import { fxTime, ROUND_BEAT } from './host.js?v=b4c0fa53';
-import { confetti, standingsBars, podium } from './alive.js?v=b4c0fa53';
-import { eventCard, cardHtml } from './cards.js?v=b4c0fa53';
-import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=b4c0fa53';
-import { howStrip } from './howto.js?v=b4c0fa53';
-import { Sound, stingOf } from './sound.js?v=b4c0fa53';
-import { storyHtml, wireStory } from './story.js?v=b4c0fa53';
-import { icon, money, esc, die, lumen } from './icons.js?v=b4c0fa53';
+import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=cebb5dbf';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=cebb5dbf';
+import { Board, W, H } from './board.js?v=cebb5dbf';
+import { fxTime, ROUND_BEAT } from './host.js?v=cebb5dbf';
+import { confetti, standingsBars, podium } from './alive.js?v=cebb5dbf';
+import { eventCard, cardHtml } from './cards.js?v=cebb5dbf';
+import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=cebb5dbf';
+import { howStrip } from './howto.js?v=cebb5dbf';
+import { Sound, stingOf } from './sound.js?v=cebb5dbf';
+import { storyHtml, wireStory } from './story.js?v=cebb5dbf';
+import { icon, money, esc, die, lumen } from './icons.js?v=cebb5dbf';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // The boot script's record of what this browser can do, its quality tier and its errors. Absent in tests that load the modules alone.
@@ -845,7 +845,7 @@ export class TV {
     // The result is already on screen. The film is optional, even on a slow link.
     // On a browser that cannot read the film's code, or on Basic quality, it is not asked for at all.
     if (this.tier === 'basic' || (BOOT && BOOT.caps.optionalChaining === false)) { if (BOOT) BOOT.note('closing film', 'not loaded on this browser: the result and its chart are shown'); }
-    else import('./citadels.js?v=b4c0fa53').then(({ mount }) => {
+    else import('./citadels.js?v=cebb5dbf').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
       this.recap = mount(this.$ending, s, this.liveEnd === match && !this.quiet(), this.muted);
     }).catch(() => { /* Keep the interactive round chart. */ });
