@@ -1263,3 +1263,12 @@ header.me .purse .cash.up .num { color: #1f8a57; } header.me .purse .cash.down .
 .no-flexgap .round .left > svg { margin-right: 4px; }
 .no-flexgap .etag > svg { margin-right: 6px; }
 .no-flexgap .story-legend li > .tok { margin-right: 7px; }
+
+/* The award reveal fits three goals and all eight houses at once. */
+.prize-table {display:flex;text-align:left;margin:26px 0}
+.prize-table section {flex:1;min-width:0;padding:12px 20px;margin:0 7px;border:2px solid currentColor;border-radius:16px}
+.prize-table h2 {font-size:26px;min-height:2.5em;margin:0}
+.prize-table ul {list-style:none;margin:0;padding:0}
+.prize-table li {display:flex;justify-content:space-between;font-size:23px;line-height:1.35;margin:8px 0}
+.prize-table span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding-left:9px}
+.auction-time {font-variant-numeric:tabular-nums}

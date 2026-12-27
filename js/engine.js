@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, GOALS, OMENS, goalNeed, roundsFor, twinOf, sideOf, cardText, diceFor, speedX, passWords, goalBase } from './data.js?v=cebb5dbf';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, GOALS, OMENS, goalNeed, roundsFor, twinOf, sideOf, cardText, diceFor, speedX, passWords, goalBase } from './data.js?v=fc19fdb7';
 export { roundsFor };
 
 let NOW = 0;
@@ -28,7 +28,7 @@ export function createGame(code, seed) {
     v: 1, code, phase: 'lobby', length: 'standard', pace: 'steady', jingles: 'every', order: 'shuffled', goals: null, omen: null, pot: 0, maxRounds: 0, round: 0, captain: null,
     players: [], owned: {}, turn: null, auction: null, trades: [], debts: [],
     decks: { fate: [], favor: [] }, log: [], fx: [], seq: 0, tradeSeq: 0,
-    acks: {}, seed, bank: 0, standings: null, endWhy: null, awards: null, due: 0, speed: 'slow', paused: false, pausedAt: 0, story: null,
+    acks: {}, seed, bank: 0, standings: null, endWhy: null, awards: null, due: 0, speed: 'normal', paused: false, pausedAt: 0, story: null,
   };
 }
 
@@ -120,7 +120,21 @@ export function shielded(state, pid, id) { const o = state.owned[twinOf(id)]; re
 // A Toll Ceiling card caps what the stops of one house may charge, to the end of a set round.
 export const capOn = (state, owner) => (state.cap && state.cap.p === owner && state.round <= state.cap.until ? state.cap.max : 0);
 export function tollNow(state, id, roll) { const full = rentFor(state, id, roll), o = state.owned[id], lid = o ? capOn(state, o.o) : 0; return lid ? Math.min(full, lid) : full; }
-export function tollFor(state, pid, id, roll) { let full = rentFor(state, id, roll); const o = state.owned[id], lid = o ? capOn(state, o.o) : 0; if (lid) full = Math.min(full, lid); return !shielded(state, pid, id) ? full : omenIs(state, 'twins') ? 0 : Math.ceil(full * RULES.shield); }
+export function tollFor(state, pid, id, roll) {
+  const full = tollNow(state, id, roll);
+  if (!shielded(state, pid, id)) return full;
+  return omenIs(state, 'twins') ? 0 : Math.ceil(full * RULES.shield);
+}
+// Quote without consuming a pass. The order matters when more than one exemption applies.
+export function landingQuote(state, pid, id, roll) {
+  const o = state.owned[id];
+  if (!o || o.o === pid || tollFree(state, id)) return { amount: 0, reason: 'free' };
+  if (omenIs(state, 'fog') && getP(state, o.o).inMists) return { amount: 0, reason: 'fog' };
+  const toll = tollFor(state, pid, id, roll);
+  if (toll === 0) return { amount: 0, reason: 'twinfree' };
+  if (passesOn(state, pid, o.o) > 0) return { amount: 0, reason: 'passage', saved: toll };
+  return { amount: toll, reason: shielded(state, pid, id) ? 'half' : 'toll' };
+}
 // In a few words, why a stop's toll is what it is. Shown wherever a toll is charged or quoted.
 export function tollWhy(state, id, roll) {
   const o = state.owned[id]; if (!o) return '';
@@ -191,12 +205,21 @@ export function whyNotUnmortgage(state, pid, id) {
 }
 
 // Who is the table waiting for right now?
+// One rule for the controller, host, rival houses and the hammer.
+export function bidStatus(state, pid) {
+  const a = state.auction, p = getP(state, pid);
+  if (!a || !p || p.out) return 'closed';
+  if (a.high === pid) return 'leading';
+  if (a.passed.includes(pid)) return 'passed';
+  if (hasDebt(state, pid)) return 'debt';
+  if (omenIs(state, 'onebid') && (a.bidders || []).includes(pid)) return 'spent';
+  return p.cash < minimumBid(a) ? 'short' : 'ready';
+}
+export function minimumBid(a) { return a.high ? a.bid + RULES.bidStep : RULES.minBid; }
+
 export function waitingOn(state) {
   if (state.phase !== 'playing' || !state.turn) return [];
-  if (state.auction) {
-    const a = state.auction;
-    return alive(state).filter(p => p.id !== a.high && !a.passed.includes(p.id) && !hasDebt(state, p.id)).map(p => p.id);
-  }
+  if (state.auction) return alive(state).filter(p => bidStatus(state, p.id) === 'ready').map(p => p.id);
   if (state.debts.length) return [...new Set(state.debts.map(d => d.from))];
   return [state.turn.p];
 }
@@ -315,7 +338,8 @@ function checkGoals(state, actor) {
   if (!state.goals || !state.turn) return;
   if (!state.goalsOpened) markGoals(state);
   if (!goalsOpen(state)) return;
-  if (!state.goalsOpened) { state.goalsOpened = state.round; say(state, 'The goals are open. The first house to reach one takes the prize, later houses half.', 'warn'); fx(state, { k: 'goalsopen' }); }
+  const opening = state.goalsOpened ? null : [];
+  if (opening) { state.goalsOpened = state.round; say(state, 'The goals are open. The first house to reach one takes the prize, later houses half.', 'warn'); }
   const ps = state.players, at = Math.max(0, ps.findIndex(p => p.id === state.turn.p));
   const turnOrder = [getP(state, actor), ps[at], ...ps.slice(at + 1), ...ps.slice(0, at)].filter((p, i, a) => p && !p.out && a.indexOf(p) === i);
   for (const g of state.goals) {
@@ -331,12 +355,16 @@ function checkGoals(state, actor) {
       const pot = omenIs(state, 'pot') && state.pot > 0 ? state.pot : 0; if (pot) state.pot = 0;
       say(state, `${w.name} ${first ? 'is the first to reach' : 'also reaches'} the goal ${d.name} and takes ${prize} from the bank${pot ? `, and ${OMENS.pot.name} with it: ${pot} more` : ''}.`, 'good', w.id);
       // The coins set off first, so they are in the air while the big screen shows the card.
-      gain(state, w, prize + pot, 'goal');
-      fx(state, { k: 'goal', p: w.id, g: g.id, amt: prize + pot, nth: g.won.length, ...(pot ? { pot } : {}) });
+      gain(state, w, prize + pot, 'goal', null, !!opening);
+      const award = { k: 'goal', p: w.id, g: g.id, amt: prize + pot, nth: g.won.length, ...(pot ? { pot } : {}) };
+      if (opening) opening.push(award);
+      else fx(state, award);
       for (const q of state.players) if (q.id !== w.id) memo(state, q, `${w.name} reached the goal ${d.name}`);
       if (state.debts.length) settle(state);
     }
   }
+  // Keep all winners in a single event, including when 8 houses qualify for 3 goals.
+  if (opening) fx(state, { k: 'goalsopen', awards: opening });
 }
 // The draw has its own dice, started from the game's seed, so adding it changed nothing about how any game plays out.
 function sideDice(seed) { let a = (seed ^ 0x5bd1e995) | 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -379,11 +407,11 @@ function crown(state, pid, ids) {
 }
 
 // ---------- money ----------
-function gain(state, p, amt, why, more) {
+function gain(state, p, amt, why, more, grouped = false) {
   if (amt <= 0) return;
   p.cash += amt; state.bank -= amt;
   tally(state, p, 'in', amt);
-  fx(state, { k: 'cash', p: p.id, amt, why, ...more });
+  if (!grouped) fx(state, { k: 'cash', p: p.id, amt, why, ...more });
 }
 function transfer(state, p, to, amt, why) {
   p.cash -= amt;
@@ -580,22 +608,23 @@ function land(state, p, depth = 0) {
         break;
       }
       if (tollFree(state, s.id)) { say(state, `${s.name} is mortgaged. ${p.name} passes free.`, 'info', p.id); fx(state, { k: 'land', p: p.id, stop: s.id, kind: 'mortgaged', to: o.o }); break; }
-      const owner = getP(state, o.o), half = shielded(state, p.id, s.id), uncapped = rentFor(state, s.id, diceSum(t)), full = tollNow(state, s.id, diceSum(t)), rent = tollFor(state, p.id, s.id, diceSum(t));
+      const owner = getP(state, o.o), half = shielded(state, p.id, s.id), uncapped = rentFor(state, s.id, diceSum(t)), full = tollNow(state, s.id, diceSum(t)), quote = landingQuote(state, p.id, s.id, diceSum(t));
+      const rent = quote.amount;
       const lid = full < uncapped ? `, held to ${full} by the toll ceiling` : '';
-      if (omenIs(state, 'fog') && owner.inMists) {
+      if (quote.reason === 'fog') {
         say(state, `${OMENS.fog.name}: ${owner.name} is lost in the Mist and collects nothing. ${p.name} passes ${s.name} free.`, 'info', p.id);
         fx(state, { k: 'land', p: p.id, stop: s.id, kind: 'fog', to: o.o }); break;
       }
       if (half) bump(p, 'shielded');
-      if (half && rent === 0) {
+      if (quote.reason === 'twinfree') {
         say(state, `${OMENS.twins.name}: ${p.name} holds ${STOPS[twinOf(s.id)].name}, the twin of ${s.name}, and pays ${owner.name} nothing.`, 'info', p.id);
         fx(state, { k: 'land', p: p.id, stop: s.id, kind: 'twinfree', to: o.o }); break;
       }
-      if (rent > 0 && passesOn(state, p.id, owner.id) > 0) {
+      if (quote.reason === 'passage') {
         p.pass[owner.id]--; bump(p, 'passes');
         const left = p.pass[owner.id];
         say(state, `Free passage: ${p.name} lands on ${s.name} and pays ${owner.name} nothing${left ? `, with ${passWords(left)} left` : '. That was the last one'}.`, 'info', p.id);
-        fx(state, { k: 'land', p: p.id, stop: s.id, kind: 'passage', to: o.o, left, saved: rent }); break;
+        fx(state, { k: 'land', p: p.id, stop: s.id, kind: 'passage', to: o.o, left, saved: quote.saved }); break;
       }
       say(state, `${p.name} lands on ${s.name} (${tollWhy(state, s.id, diceSum(t))}${lid}): toll ${full}${half ? `, halved to ${rent} for holding its twin, ${STOPS[twinOf(s.id)].name}` : ''}, paid to ${owner.name}.`, 'toll', p.id);
       if (p.st) p.st.paid += rent; if (owner.st) owner.st.tolls += rent; if (s.type === 'gate') bump(owner, 'gateTolls');
@@ -750,18 +779,12 @@ function doRoll(state, p) {
 
 // ---------- auctions ----------
 function startAuction(state, stop, from) {
-  state.auction = { stop, high: null, bid: 0, passed: [], bidders: [], ends: NOW + RULES.auctionOpenMs, from, by: state.turn.p };
+  state.auction = { stop, high: null, bid: 0, passed: [], bidders: [], lot: state.seq + 1, ends: NOW + RULES.auctionOpenMs, from, by: state.turn.p };
   state.turn.stage = 'auction'; state.turn.offer = null;
   say(state, `${STOPS[stop].name} goes to auction.`, 'auction');
   fx(state, { k: 'auction', stop, from });
 }
-function auctionSettled(state) {
-  const a = state.auction;
-  // Under One Bid a house that has made its bid has nothing more to say.
-  const spent = omenIs(state, 'onebid') ? a.bidders || [] : [];
-  const open = alive(state).filter(p => !a.passed.includes(p.id) && !hasDebt(state, p.id) && (p.id === a.high || !spent.includes(p.id))).map(p => p.id);
-  return a.high ? open.every(id => id === a.high) : open.length === 0;
-}
+function auctionSettled(state) { return waitingOn(state).length === 0; }
 function finishAuction(state) {
   const a = state.auction, s = STOPS[a.stop];
   state.auction = null;
@@ -1072,11 +1095,11 @@ function playIntent(state, pid, it) {
       startAuction(state, t.offer, 'decline'); return ok();
     case 'bid': {
       const a = state.auction; if (!a) return err('No auction is running.');
-      if (a.passed.includes(pid)) return err('You have passed on this lot.');
-      if (hasDebt(state, pid)) return err('Settle what you owe first.');
-      if (a.high === pid) return err('You already hold the high bid.');
-      if (omenIs(state, 'onebid') && (a.bidders || []).includes(pid)) return err(`${OMENS.onebid.name}: you have made your bid on this lot.`);
-      const amt = Math.floor(Number(it.amt)), min = a.high ? a.bid + RULES.bidStep : RULES.minBid;
+      if (it.lot != null && it.lot !== a.lot) return err('That auction has ended.');
+      const status = bidStatus(state, pid);
+      if (status === 'spent') return err('One Bid: you have made your bid on this lot.');
+      if (status !== 'ready') return err(status === 'short' ? 'You cannot cover the next bid.' : 'You cannot bid on this lot.');
+      const amt = Math.floor(Number(it.amt)), min = minimumBid(a);
       if (!(amt >= min)) return err(`Bid at least ${min}.`);
       if (amt > p.cash) return err('You cannot cover that bid.');
       a.high = pid; a.bid = amt; a.ends = NOW + RULES.auctionBidMs; (a.bidders = a.bidders || []).includes(pid) || a.bidders.push(pid);
@@ -1086,6 +1109,7 @@ function playIntent(state, pid, it) {
     }
     case 'pass': {
       const a = state.auction; if (!a) return err('No auction is running.');
+      if (it.lot != null && it.lot !== a.lot) return err('That auction has ended.');
       if (a.high === pid) return err('You hold the high bid.');
       if (!a.passed.includes(pid)) a.passed.push(pid);
       if (auctionSettled(state)) finishAuction(state);

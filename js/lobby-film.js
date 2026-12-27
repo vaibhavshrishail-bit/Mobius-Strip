@@ -1,7 +1,7 @@
 // Only the host constructs a player. The QR and actions are kept outside the film.
-import { REALMS, REALM_STOPS, STOPS, GAME_NAME, TAGLINE } from './data.js?v=cebb5dbf';
-import { streamFilm } from './film-stream.js?v=cebb5dbf';
-import { esc } from './icons.js?v=cebb5dbf';
+import { REALMS, REALM_STOPS, STOPS, GAME_NAME, TAGLINE } from './data.js?v=fc19fdb7';
+import { streamFilm } from './film-stream.js?v=fc19fdb7';
+import { esc } from './icons.js?v=fc19fdb7';
 
 const chapters = Object.entries(REALM_STOPS).map(([key, ids]) => ({
   ...REALMS[key], stops: ids.map(id => STOPS[id].name).join('   ·   ')
@@ -27,7 +27,7 @@ export class LobbyFilm {
     this.button = root.querySelector('.tour-toggle');
     this.button.onclick = () => {
       if (!v.paused) v.pause();
-      else if (!this.stopStream || v.error) this.load(false);
+      else if (!this.stopStream || v.error) this.load(this.preferLight);
       else this.play();
     };
     v.onplaying = () => { this.button.textContent = 'Pause film'; this.sample = null; };
@@ -55,14 +55,9 @@ export class LobbyFilm {
       }
     };
     this.caption(0);
-    // The film plays by itself on every screen but one given the Basic quality, which has no film. It needs no help
-    // from the quality tier: it moves to the lighter stream if frames are dropped, and to the still picture if the
-    // browser cannot play it at all.
-    const tier = opts.tier || 'standard';
-    if (tier === 'basic') this.button.hidden = true;
-    if (tier !== 'basic' && (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-      this.load(!!(navigator.connection && navigator.connection.saveData));
-    }
+    // Give less powerful screens the lighter stream first. Always leave manual playback available.
+    this.preferLight = (opts.tier || 'standard') !== 'standard' || !!(navigator.connection && navigator.connection.saveData);
+    if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) this.load(this.preferLight);
   }
 
   caption(t) {

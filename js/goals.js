@@ -1,9 +1,9 @@
 // Tonight's three public goals and the omen, as markup. The big screen shows the board at the opening and between
 // rounds; every phone shows it with that house's own progress.
-import { GOALS, OMENS, OMEN_WORD, RULES, goalText, goalShort, goalBase } from './data.js?v=cebb5dbf';
-import { goalAt, getP, wonGoal, goalsOpen, goalsOpenAt, barred } from './engine.js?v=cebb5dbf';
-import { icon, esc, lumen } from './icons.js?v=cebb5dbf';
-import { goalAhead, wonList } from './engine.js?v=cebb5dbf';
+import { GOALS, OMENS, OMEN_WORD, RULES, goalText, goalShort, goalBase } from './data.js?v=fc19fdb7';
+import { goalAt, getP, wonGoal, goalsOpen, goalsOpenAt, barred } from './engine.js?v=fc19fdb7';
+import { icon, esc, lumen } from './icons.js?v=fc19fdb7';
+import { goalAhead, wonList } from './engine.js?v=fc19fdb7';
 
 const GROUP_ICON = { estate: 'tower', road: 'compass', purse: 'coin' };
 const num = (n) => Number(n || 0).toLocaleString('en-US');
@@ -38,7 +38,7 @@ export function goalBoard(state, me = null, shown = null) {
     const ahead = open ? [] : goalAhead(state, g).map(id => getP(state, id)).filter(Boolean);
     if (mine) line = '<small class="gb-at done">You have won this</small>';
     else if (shut) line = '<small class="gb-at shut">Closed to you while you have buildings</small>';
-    else if (me) { const a = goalAt(state, me, g), met = a.of > 0 && a.n >= a.of, lead = ahead[0]; line = `<small class="gb-at${met ? ' met' : ''}">${esc(met ? (open ? 'You meet this' : lead && lead.id !== me ? `You meet this, after ${lead.name}. It pays when the goals open` : 'You met this first. It pays when the goals open') : goalProgress(g, a))}</small>`; }
+    else if (me) { const a = goalAt(state, me, g), met = a.of > 0 && a.n >= a.of, lead = ahead[0]; line = `<small class="gb-at${met ? ' met' : ''}">${esc(met ? (open ? 'You meet this' : lead && lead.id !== me ? `Behind ${lead.name}. Stay qualified until round ${goalsOpenAt(state)}` : `First in line. Stay qualified until round ${goalsOpenAt(state)}`) : goalProgress(g, a))}</small>`; }
     // The first house to reach it is named. After that the goal still pays half to each house that follows.
     const toks = (list) => list.slice(0, 7).map(p => `<span class="tok xs" style="--pc:${p.color}" title="${esc(p.name)}">${icon(p.sigil, 13)}</span>`).join('');
     const who = won.length ? `<span class="gb-won"><em>First: ${esc(me && won[0].id === me ? 'You' : won[0].name)}</em>${toks(won.slice(1))}</span>`

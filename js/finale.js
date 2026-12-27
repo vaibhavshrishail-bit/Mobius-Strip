@@ -1,7 +1,7 @@
 // The last orbit. The host draws the same 25-second story on any replay.
 // No requests for a render, no player names sent off the host, no writes to game state.
-import { STOPS, HALF_N, REALM_STOPS, REALMS } from './data.js?v=cebb5dbf';
-import { icon } from './icons.js?v=cebb5dbf';
+import { STOPS, HALF_N, REALM_STOPS, REALMS } from './data.js?v=fc19fdb7';
+import { icon } from './icons.js?v=fc19fdb7';
 
 export const seconds = 25;
 const {PI, sin, cos, abs, min, max, floor} = Math, TAU = 2*PI;
@@ -15,10 +15,10 @@ const rng = n => (n=sin(n*137.51+231.9)*41823.81,n-floor(n));
 export function score(s) {
   const first=s.standings[0], winner=s.players.find(p=>p.id===first.id);
   const people=s.players.map(p=>({id:p.id,name:p.name,sigil:p.sigil,color:p.color,
-    steps:p.st?.steps||0}));
+    steps:(p.st || {}).steps||0}));
   const win=people.find(p=>p.id===winner.id), idx=people.indexOf(win);
   const distance=max(...people.map(p=>p.steps)), leaders=people.filter(p=>p.steps===distance);
-  const hist=(s.story?.hist||[]).filter(h=>h.w?.length===people.length).map(h=>({r:h.r,w:[...h.w]}));
+  const hist=((s.story || {}).hist||[]).filter(h=>h.w && h.w.length===people.length).map(h=>({r:h.r,w:[...h.w]}));
   // A comeback is a deficit against a rival that was overcome by the end.
   let deficit=0, low=0, gain=0, jump=0, riser=0;
   hist.forEach(({w},i)=>{
@@ -35,13 +35,13 @@ export function score(s) {
     :gain?{p:riser,i:jump,title:'Biggest gain',detail:people[riser].name+' gained '+fmt(gain)+' coins in round '+hist[jump].r}
     :{p:idx,i:max(0,hist.length-1),title:'Final worth',detail:win.name+' finished with '+fmt(first.worth)+' coins'};
   const tiles=STOPS.map((stop,i)=>{
-    const deed=s.owned?.[i], p=deed && people.find(q=>q.id===deed.o);
-    return {i,name:stop.name,price:stop.price||0,realm:stop.realm,p,level:deed?.lv||0,mortgaged:!!deed?.m};
+    const deed=(s.owned || {})[i], p=deed && people.find(q=>q.id===deed.o);
+    return {i,name:stop.name,price:stop.price||0,realm:stop.realm,p,level:deed && deed.lv||0,mortgaged:!!(deed && deed.m)};
   });
   const held=tiles.filter(d=>d.p===win).sort((a,b)=>b.level-a.level||b.price-a.price);
   const realms=Object.keys(REALM_STOPS).filter(k=>REALM_STOPS[k].every(i=>tiles[i].p===win));
   return {win,people,round:s.round,worth:first.worth,tiles,held,realms,leaders,distance,hist,beat,
-    margin:s.standings[1]?.out?null:first.worth-s.standings[1]?.worth,
+    margin:!s.standings[1] || s.standings[1].out?null:first.worth-s.standings[1].worth,
     total:tiles.filter(d=>d.p).length};
 }
 
@@ -232,7 +232,7 @@ export function painter(c, m, makeCanvas) {
     label(beat.title,960,224,113,cream,1570,true);
     label(beat.detail,960,321,56,tint(star.color,.56),1660);
     if(hist.length<2) {sun(960,671,133);return;}
-    const all=hist.flatMap(h=>h.w), lo=min(...all), hi=max(...all);
+    const all=[].concat(...hist.map(h=>h.w)), lo=min(...all), hi=max(...all);
     const x=i=>175+1540*(hist[i].r-first.r)/max(1,last.r-first.r),y=v=>870-424*(v-lo)/max(1,hi-lo);
     for(let i=0;i<5;i++)line([[175,446+106*i],[1715,446+106*i]],'#f2dcbb38',2);
     const progress=ramp(.05,3.4,t),end=mix(175,1715,progress);

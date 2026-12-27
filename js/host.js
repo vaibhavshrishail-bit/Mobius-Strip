@@ -1,9 +1,9 @@
 // The host screen owns the game. It applies intents from phones, runs rival houses and
 // auction clocks, and sends the latest state back out.
-import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=cebb5dbf';
-import { botIntent, stewardIntent } from './bot.js?v=cebb5dbf';
-import { store, claudeDb } from './net.js?v=cebb5dbf';
-import { moveMs, RULES, speedX } from './data.js?v=cebb5dbf';
+import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=fc19fdb7';
+import { botIntent, stewardIntent } from './bot.js?v=fc19fdb7';
+import { store, claudeDb } from './net.js?v=fc19fdb7';
+import { moveMs, RULES, speedX } from './data.js?v=fc19fdb7';
 
 // The pause between rounds, when the big screen shows how every house stands.
 export const ROUND_BEAT = 2800;
@@ -17,9 +17,9 @@ export function fxBase(f) {
     case 'move': return f.jump ? 1200 : moveMs(f.from, f.steps) + 350;
     case 'land': return f.kind === 'free' ? 1700 : f.kind === 'pass' || f.kind === 'home' ? 1300 : f.kind === 'passage' ? 2400 : 1600;
     case 'card': return 5200;
-    case 'toll': case 'levy': return 2800;
-    case 'buy': return 2400;
-    case 'sold': return 2600;
+    case 'toll': case 'levy': return f.amt <= 50 ? 950 : 2400;
+    case 'buy': return 1450;
+    case 'sold': return 1900;
     case 'nosale': return 1800;
     case 'auction': return 900;
     case 'build': return 1500;
@@ -27,7 +27,7 @@ export function fxBase(f) {
     case 'stuck': case 'free': case 'gate': return 1600;
     case 'cash': return f.why === 'stipend' ? (f.again ? 1300 : 2200) : f.why === 'exchange' ? 1600 : f.why === 'omen' ? 2200 : 0;
     case 'goal': return 3000;
-    case 'goalsopen': return 3000;
+    case 'goalsopen': return f.awards && f.awards.length ? 9000 : 3000;
     case 'cardfx': return 3000;
     case 'debt': return 2000;
     case 'trade': return 3400;
@@ -40,7 +40,10 @@ export function fxBase(f) {
     default: return 0;
   }
 }
-export const fxTime = (f, x = 1) => Math.round(fxBase(f) * x);
+export const fxTime = (f, x = 1) => {
+  const time = Math.round(fxBase(f) * x);
+  return f.k === 'goalsopen' && f.awards && f.awards.length ? Math.min(12000, Math.max(8000, time)) : time;
+};
 
 export class Host {
   constructor({ code, link, state, onChange }) {
@@ -112,7 +115,7 @@ export class Host {
   }
   // Is anyone who could still bid a person? When only rival houses are left in an auction it is hurried along.
   peopleBidding() { const s = this.state; return !!s.auction && waitingOn(s).some(id => { const p = getP(s, id); return p && !p.bot; }); }
-  broadcast() { this.link.send('down', { t: 'state', s: publicState(this.state) }); }
+  broadcast() { this.link.send('down', { t: 'state', s: { ...publicState(this.state), hostTime: Date.now(), readyAt: this.busyUntil } }); }
   beat() { this.link.send('down', { t: 'beat', v: this.state.v }); this.persist(true); }
 
   clock() {

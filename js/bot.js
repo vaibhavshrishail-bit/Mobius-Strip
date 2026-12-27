@@ -1,6 +1,6 @@
 // Rival houses: a simple, readable AI that plays by the same intents as people.
-import { STOPS, RULES, REALMS, OWNABLE, GATES, WORKS, REALM_STOPS, GOALS, twinOf } from './data.js?v=cebb5dbf';
-import { getP, hasDebt, totalDebt, liquidationValue, stopsOf, whyNotBuild, whyNotUnmortgage, unmortgageCost, buildCost, tradeProblem, goalAt, goalPrize, wonGoal, passesOn, gateChoices, neededBy, tollFor, tollFree, underdogBonus, goalAhead, wonList } from './engine.js?v=cebb5dbf';
+import { STOPS, RULES, REALMS, OWNABLE, GATES, WORKS, REALM_STOPS, GOALS, twinOf } from './data.js?v=fc19fdb7';
+import { bidStatus, minimumBid, getP, hasDebt, totalDebt, liquidationValue, stopsOf, whyNotBuild, whyNotUnmortgage, unmortgageCost, buildCost, tradeProblem, goalAt, goalPrize, wonGoal, passesOn, gateChoices, neededBy, tollFor, tollFree, underdogBonus, goalAhead, wonList } from './engine.js?v=fc19fdb7';
 
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; }
 
@@ -241,9 +241,9 @@ function decide(state, pid) {
   }
   if (state.auction) {
     const a = state.auction;
-    if (a.passed.includes(pid) || a.high === pid) return null;
+    if (bidStatus(state, pid) !== 'ready') return null;
     const mood = 0.72 + 0.4 * hash(pid + ':' + a.stop + ':' + state.round);
-    const next = a.high ? a.bid + RULES.bidStep : RULES.minBid;
+    const next = minimumBid(a);
     // A goal within reach is worth bidding for, on top of what the stop itself is worth.
     let cap = Math.min(p.cash - reserve(state, pid) * 0.5, (stopValue(state, pid, a.stop) + goalPull(state, pid, a.stop, 'auction')) * mood + hammerPull(state, pid, a));
     // Long Way Round: a stop this house sent to auction is worth winning back for anything under its price, and
@@ -251,7 +251,6 @@ function decide(state, pid) {
     if (a.from === 'decline' && a.by === pid && chasing(state, pid, 'long')) { const under = STOPS[a.stop].price - RULES.bidStep; if (next <= under && countPull(state, pid, ['back']) > 0) cap = Math.max(cap, Math.min(under, p.cash)); }
     if (state.omen === 'onebid') {
       // One bid each: no feeling the way up, so a rival names most of what the lot is worth to it and stands by that.
-      if ((a.bidders || []).includes(pid)) return { k: 'pass' };
       const one = Math.floor(cap * (0.78 + 0.14 * hash(pid + ':one:' + a.stop)) / 5) * 5;
       return one >= next ? { k: 'bid', amt: one } : { k: 'pass' };
     }

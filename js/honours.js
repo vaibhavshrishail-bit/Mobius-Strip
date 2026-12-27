@@ -1,7 +1,7 @@
 // Read the settled game only. The engine decides ties, pre-opening priority and eligibility.
-import { GOALS, OMENS, LEVEL_NAMES } from './data.js?v=cebb5dbf';
-import { wonList } from './engine.js?v=cebb5dbf';
-import { icon } from './icons.js?v=cebb5dbf';
+import { GOALS, OMENS, LEVEL_NAMES } from './data.js?v=fc19fdb7';
+import { wonList } from './engine.js?v=fc19fdb7';
+import { icon } from './icons.js?v=fc19fdb7';
 
 export function honours(game) {
   const players = game.players;
@@ -22,12 +22,12 @@ export function honours(game) {
   const alone = metric => metric(winner)>0 && players.every(p => p===winner || metric(winner)>metric(p));
   let honor = '';
   if (alone(p => deeds.filter(d => d.o===p.id && d.lv===peak).length)) honor='The Architect';
-  else if (champions.find(c => c.id===winner.id)?.titles.length >= 2) honor='Master of Goals';
-  else if (alone(p => p.st?.trades || 0)) honor='The Deal Maker';
-  else if (alone(p => p.st?.tolls || 0)) honor='The Tollkeeper';
-  else if (alone(p => p.st?.wins || 0)) honor='The Auctioneer';
-  else if (alone(p => p.st?.steps || 0)) honor='The Voyager';
-  return {winner, champions, honor, omen:OMENS[game.omen]?.name || ''};
+  else if ((champions.find(c => c.id===winner.id) || {titles:[]}).titles.length >= 2) honor='Master of Goals';
+  else if (alone(p => (p.st || {}).trades || 0)) honor='The Deal Maker';
+  else if (alone(p => (p.st || {}).tolls || 0)) honor='The Tollkeeper';
+  else if (alone(p => (p.st || {}).wins || 0)) honor='The Auctioneer';
+  else if (alone(p => (p.st || {}).steps || 0)) honor='The Voyager';
+  return {winner, champions, honor, omen:(OMENS[game.omen] || {}).name || ''};
 }
 
 // The same filled paths and circles used by the game tokens. Respect cutouts.
@@ -91,7 +91,7 @@ export function painter(canvas,game) {
   circle(102,gold(102,204),2);circle(95,'#ffc573',.66);circle(122,'#d6a969',.81);circle(129,'#a47848',.4)
   for(let j=0;j<96;j++){
    let a=PI*j/48+time*.046;const X=cos(a),Y=sin(a),r=j%4?110:117
-   line(X*106,Y*106,X*r,Y*r,'#d8a55e',j%4?.87:1.7)
+   line(X*106,Y*106,X*r,Y*r,'#d8a55e',j%4 ? .87 : 1.7)
   }
   for(let j=0;j<4;j++)gem(122*cos(j*PI/2),122*sin(j*PI/2),3.6)
   ctx.save();ctx.scale(5.9,5.9);ctx.translate(-12,-12);ctx.fillStyle=gold(21,18);ctx.shadowBlur=S*18;ctx.shadowColor=p.color+'96';for(const part of paths[i])ctx.fill(...part);ctx.restore()

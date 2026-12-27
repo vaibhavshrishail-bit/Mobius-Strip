@@ -453,7 +453,7 @@ export const RULEBOOK = [
   { title: `Tonight’s goals and ${OMEN_WORD}`, lines: [
     'Every game has three goals, shown at the start and on every phone. They open at half-time (round 11 in a Saga).',
     `Each goal is a race. The first house to reach it takes ${GOAL_PRIZE.toLocaleString('en-US')} coins, and every house that reaches it later takes ${Math.round(GOAL_PRIZE * RULES.goalLater).toLocaleString('en-US')}, once. In a Sprint: ${RULES.goalSprint.toLocaleString('en-US')} and ${Math.round(RULES.goalSprint * RULES.goalLater).toLocaleString('en-US')}.`,
-    'Reach a goal before they open and you keep your place in line: at half-time it pays in the order houses reached it.',
+    'Reach a goal early and stay qualified until half-time to keep your place. If you lose the condition, qualifying again puts you back in line.',
     'A house with a building cannot win a goal, so decide which comes first: the goals, or building.',
     `Every game also has one ${OMEN_WORD}: a single rule that is different tonight, for every house.`,
   ] },

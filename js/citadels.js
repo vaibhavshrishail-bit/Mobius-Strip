@@ -1,6 +1,6 @@
 // The host owns the film. Names and match data never leave this device for rendering.
-import { honours, painter } from './honours.js?v=cebb5dbf';
-import { mount as classic } from './finale.js?v=cebb5dbf';
+import { honours, painter } from './honours.js?v=fc19fdb7';
+import { mount as classic } from './finale.js?v=fc19fdb7';
 
 const rootURL = 'cinema/citadels/';
 const mime = light => 'video/mp4; codecs="avc1.'+(light?'640028':'640033')+', mp4a.40.2"';
@@ -20,7 +20,7 @@ async function attach(video, light, signal, ownURL, ready) {
   const read = async path => (await get(path)).arrayBuffer();
   const list = (await (await get('index.m3u8')).text()).split(/\r?\n/).filter(x=>/^\d+\.m4s$/.test(x));
   if (!list.length) throw Error('Empty playlist');
-  if (!window.MediaSource?.isTypeSupported(mime(light))) {
+  if (!window.MediaSource || !window.MediaSource.isTypeSupported || !window.MediaSource.isTypeSupported(mime(light))) {
     // Plain MP4 fallback for browsers without multiplexed SourceBuffers.
     if (!light) throw Error('Try HD');
     const parts=[await read('init.mp4')];
@@ -50,7 +50,7 @@ async function attach(video, light, signal, ownURL, ready) {
   if (!signal.aborted && source.readyState==='open') source.endOfStream();
 }
 
-export function mount(root,state,autoplay,muted=false) {
+export function mount(root,state,autoplay,muted=false,preferLight=false) {
   const video=document.createElement('video');
   if (!video.canPlayType || !window.AbortController) return classic(root,state,autoplay);
   const model=honours(state), column=root.querySelector('.crown'), plot=column.querySelector('[data-story]');
@@ -73,7 +73,7 @@ export function mount(root,state,autoplay,muted=false) {
   screen.setAttribute('aria-label',model.winner.name+' wins. '+desc);
   video.playsInline=true;video.preload='auto';video.muted=muted;
   screen.appendChild(video);screen.appendChild(canvas);
-  let light=!!navigator.connection?.saveData,closed=false,wide=false,want=false,finished=false;
+  let light=preferLight || !!(navigator.connection && navigator.connection.saveData),closed=false,wide=false,want=false,finished=false;
   let stream=null,url=null,frame=0,timeout=0,previous=-1,sample=null,old=null;
   function controls(){
     play.textContent=finished?'Play again':want?'Pause':video.currentTime?'Resume':'Play finale';
@@ -92,7 +92,7 @@ export function mount(root,state,autoplay,muted=false) {
     if(canvas.width!==w){canvas.width=w;canvas.height=w*9/16;draw=painter(canvas,model);paint(true);}
   }
   function cleanup(){
-    stream?.abort();stream=null;cancel();
+    if(stream)stream.abort();stream=null;cancel();
     video.onerror=video.onplaying=video.onwaiting=video.onloadedmetadata=video.onended=video.onpause=null;
     video.pause();video.removeAttribute('src');video.load();
     if(url)URL.revokeObjectURL(url);
@@ -108,14 +108,14 @@ export function mount(root,state,autoplay,muted=false) {
     if(closed)return;
     const active=want&&!screen.hidden;
     destroy();
-    try{old=classic(root,state,active);}catch{ /* The chart and standings are still usable. */ }
+    try{old=classic(root,state,active);}catch(e){ /* The chart and standings are still usable. */ }
   }
   function paint(force=false){
     if(closed)return;
     const at=finished?16.48:video.currentTime;
     if(at===previous&&!force)return;
     previous=at;
-    try{draw(at);}catch{fallback();}
+    try{draw(at);}catch(e){fallback();}
   }
   function tick(){
     if(!want||closed)return;
@@ -191,7 +191,7 @@ export function mount(root,state,autoplay,muted=false) {
   column.appendChild(wrap);
   document.addEventListener('keydown',key);
   showChart(!autoplay&&!!plot);
-  document.fonts?.load('bold 55px Royal').then(()=>paint(true)).catch(()=>{});
+  if(document.fonts && document.fonts.load)document.fonts.load('bold 55px Royal').then(()=>paint(true)).catch(()=>{});
   if(autoplay)run(false);
   return {destroy,pause};
 }

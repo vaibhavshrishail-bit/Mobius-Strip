@@ -1,18 +1,18 @@
-import { LobbyFilm } from './lobby-film.js?v=cebb5dbf';
+import { LobbyFilm } from './lobby-film.js?v=fc19fdb7';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=cebb5dbf';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=cebb5dbf';
-import { Board, W, H } from './board.js?v=cebb5dbf';
-import { fxTime, ROUND_BEAT } from './host.js?v=cebb5dbf';
-import { confetti, standingsBars, podium } from './alive.js?v=cebb5dbf';
-import { eventCard, cardHtml } from './cards.js?v=cebb5dbf';
-import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=cebb5dbf';
-import { howStrip } from './howto.js?v=cebb5dbf';
-import { Sound, stingOf } from './sound.js?v=cebb5dbf';
-import { storyHtml, wireStory } from './story.js?v=cebb5dbf';
-import { icon, money, esc, die, lumen } from './icons.js?v=cebb5dbf';
+import { goalShort, STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=fc19fdb7';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=fc19fdb7';
+import { Board, W, H } from './board.js?v=fc19fdb7';
+import { fxTime, ROUND_BEAT } from './host.js?v=fc19fdb7';
+import { confetti, standingsBars, podium } from './alive.js?v=fc19fdb7';
+import { eventCard, cardHtml } from './cards.js?v=fc19fdb7';
+import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=fc19fdb7';
+import { howStrip } from './howto.js?v=fc19fdb7';
+import { Sound, stingOf } from './sound.js?v=fc19fdb7';
+import { storyHtml, wireStory } from './story.js?v=fc19fdb7';
+import { icon, money, esc, die, lumen } from './icons.js?v=fc19fdb7';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // The boot script's record of what this browser can do, its quality tier and its errors. Absent in tests that load the modules alone.
@@ -115,8 +115,7 @@ export class TV {
   }
 
   // What the quality tier means on this screen. Compatibility and Basic start in Calm (the table can still switch it off).
-  // The lobby film plays on every tier but Basic: it looks after itself, dropping to a lighter stream or to its still
-  // picture if the screen cannot play it.
+  // A simpler board can still play a lighter film.
   tierNow() {
     const tier = (BOOT && BOOT.tier) || 'standard'; this.tier = tier;
     let chose = null; try { chose = localStorage.getItem('gc-calm'); } catch (e) { /* no storage */ }
@@ -128,7 +127,7 @@ export class TV {
     const order = ['auto', 'standard', 'compat', 'basic'], now = BOOT.tierForced || 'auto', next = order[(order.indexOf(now) + 1) % order.length];
     clearTimeout(this.toolsTimer); this.toolsTimer = setTimeout(() => this.toolsOpen(false), 12000);
     BOOT.setTier(next); this.tierNow();
-    this.toast(next === 'auto' ? `Quality is chosen for this screen again: ${TIER_NAMES[BOOT.tier]}.` : next === 'standard' ? 'Standard: the film and every effect.' : next === 'compat' ? 'Compatibility: the same game with fewer moving effects.' : 'Basic: no animation at all, for a screen that struggles.');
+    this.toast(next === 'auto' ? `Quality is chosen for this screen again: ${TIER_NAMES[BOOT.tier]}.` : next === 'standard' ? 'Standard: the film and every effect.' : next === 'compat' ? 'Compatibility: the same game with fewer moving effects.' : 'Basic: still board, lighter films.');
   }
   destroy() { this.stopRecap(); if (BOOT) { BOOT.onTier = null; const i = BOOT.backs.indexOf(this.onBack); if (i >= 0) BOOT.backs.splice(i, 1); } if (this.film) this.film.destroy(); cancelAnimationFrame(this.rafId); try { this.ro.disconnect(); } catch (e) { /* ignore */ } document.removeEventListener('keydown', this.onKey); document.removeEventListener('pointerdown', this.onTap, true); document.removeEventListener('keydown', this.onTap, true); if (this.ac) this.ac.onstatechange = null; }
 
@@ -360,7 +359,24 @@ export class TV {
       case 'end': this.render(); this.beep('win'); return;
       case 'cash': this.coins('bank', f.p, f.amt); this.float(f.p, f.amt); if (f.why === 'stipend') { this.coinRain(0); this.beep('home'); this.beep('rain', 0.25); } else if (f.why === 'omen') { this.beep('omen'); this.beep('coin', 0.5); } else if (f.why !== 'goal') this.beep('coin'); this.renderHouses(); return t ? wait(t) : undefined;
       case 'goal': this.renderHouses(); this.beep('goal'); return wait(t);
-      case 'goalsopen': this.beep('omen'); return wait(t);
+      case 'goalsopen': {
+        this.beep('omen');
+        if (!f.awards || !f.awards.length) return wait(t);
+        const cards = s.goals.map(g => {
+          const awards = f.awards.filter(a => a.g === g.id);
+          const rows = awards.map(a => {
+            const p = getP(s, a.p);
+            return `<li><span style="border-left:6px solid ${p.color}">${a.nth === 1 ? '★ ' : ''}${esc(p.name)}</span><b>+${a.amt}</b></li>`;
+          }).join('');
+          return `<section><h2>${esc(goalShort(g))}</h2><ul>${rows || '<li>Still open for first place</li>'}</ul></section>`;
+        });
+        this.$opening.innerHTML = `<div class="open-card"><h1>The goals are open</h1><p>★ First to qualify takes the prize. Later houses earn half.</p><div class="prize-table">${cards.join('')}</div></div>`;
+        this.$opening.classList.remove('with-goals');
+        this.$opening.hidden = false;
+        await this.hold(t);
+        this.$opening.hidden = true;
+        return;
+      }
       case 'cardfx': this.crownLeader(); this.board.update(s); this.renderHouses(); this.beep('favor'); return wait(t); // the crown is on the house the card names
       case 'pay': this.coins(f.from, f.to, f.amt); this.float(f.from, -f.amt); if (f.to !== 'bank') this.float(f.to, f.amt); this.renderHouses(); return;
       case 'toll': case 'levy': this.board.pulse(f.stop, 'pulse'); this.renderNow(); this.beep(f.k, 0.55); return wait(t);
@@ -716,7 +732,7 @@ export class TV {
     if (!this.filmSettings && !this.filmBroken) {
       if (this.pressing) { this.held = true; return; }
       try {
-        if (!this.film) { this.film = new LobbyFilm(this.stage, { tier: this.tier }); if (BOOT) BOOT.note('film', this.tier === 'basic' ? 'still picture (Basic quality)' : 'loading'); }
+        if (!this.film) { this.film = new LobbyFilm(this.stage, { tier: this.tier }); if (BOOT) BOOT.note('film', 'loading'); }
         this.film.root.hidden = false;
         const count = s.players.length, missing = RULES.minPlayers - count;
         const fix = `<div class="tour-fix"><button data-tool="relink">Try again</button><button data-tool="golocal">Play on one screen</button></div>`;
@@ -843,11 +859,12 @@ export class TV {
     this.endHtml = html; keepFocus(this.$ending, () => { this.$ending.innerHTML = html; }); wireStory(this.$ending, s);
     this.recapKey = match;
     // The result is already on screen. The film is optional, even on a slow link.
-    // On a browser that cannot read the film's code, or on Basic quality, it is not asked for at all.
-    if (this.tier === 'basic' || (BOOT && BOOT.caps.optionalChaining === false)) { if (BOOT) BOOT.note('closing film', 'not loaded on this browser: the result and its chart are shown'); }
-    else import('./citadels.js?v=cebb5dbf').then(({ mount }) => {
+    let calm = false;
+    try { calm = localStorage.getItem('gc-calm') === 'on'; } catch (e) { /* storage unavailable */ }
+    const reduced = this.quiet() && (this.still || this.tier === 'standard');
+    import('./citadels.js?v=fc19fdb7').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
-      this.recap = mount(this.$ending, s, this.liveEnd === match && !this.quiet(), this.muted);
+      this.recap = mount(this.$ending, s, this.liveEnd === match && !calm && !reduced, this.muted, this.tier !== 'standard');
     }).catch(() => { /* Keep the interactive round chart. */ });
     const key = s.code + ':' + s.round + ':' + w.id + ':' + (s.endedAt || 0); if (this.confettiKey !== key) { this.confettiKey = key; confetti(this.stage, [w.color, '#f2b632', '#fbf6e9', w.color]); this.beep('win'); }
   }

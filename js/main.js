@@ -1,12 +1,12 @@
 // Entry point: the start screen, and the three ways to sit at a table.
-import { Host, savedTable } from './host.js?v=cebb5dbf';
-import { TV } from './tv.js?v=cebb5dbf';
-import { Phone, rulesHtml } from './phone.js?v=cebb5dbf';
-import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=cebb5dbf';
-import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=cebb5dbf';
-import { waitingOn, getP } from './engine.js?v=cebb5dbf';
-import { howStrip } from './howto.js?v=cebb5dbf';
-import { icon, esc } from './icons.js?v=cebb5dbf';
+import { Host, savedTable } from './host.js?v=fc19fdb7';
+import { TV } from './tv.js?v=fc19fdb7';
+import { Phone, rulesHtml } from './phone.js?v=fc19fdb7';
+import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=fc19fdb7';
+import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=fc19fdb7';
+import { waitingOn, getP } from './engine.js?v=fc19fdb7';
+import { howStrip } from './howto.js?v=fc19fdb7';
+import { icon, esc } from './icons.js?v=fc19fdb7';
 
 const app = document.getElementById('app');
 // The boot script's record of this browser: what it can do, its quality tier, the step the page has reached and any
@@ -124,7 +124,7 @@ function home(note) {
   const settings = () => {
     const forced = BOOT.tierForced || 'auto', names = { auto: 'Chosen for this screen', standard: 'Standard', compat: 'Compatibility', basic: 'Basic' };
     sheet('Settings', `<h3>Picture quality on this screen</h3><div class="hs-segs">${Object.entries(names).map(([k, v]) => `<button class="seg ${forced === k ? 'on' : ''}" data-tier="${k}">${v}</button>`).join('')}</div>
-      <p class="hs-hint">${forced === 'auto' ? `This screen was given ${names[BOOT.tier] || 'Standard'}, from what its browser can do.` : 'Set by hand.'} Standard has the film and every effect. Compatibility is the same game with fewer moving effects. Basic has no animation at all.</p>
+      <p class="hs-hint">${forced === 'auto' ? `This screen was given ${names[BOOT.tier] || 'Standard'}, from what its browser can do.` : 'Set by hand.'} Standard has the film and every effect. Compatibility is the same game with fewer moving effects. Basic uses a still board and lighter films.</p>
       <h3>Diagnostics</h3><div class="hs-segs"><button class="seg ${BOOT.debug ? 'on' : ''}" data-debug="1">Show on this screen</button><button class="seg ${BOOT.debug ? '' : 'on'}" data-debug="0">Off</button></div>
       <p class="hs-hint">Shows what this browser can do, each step of starting up and any errors, large enough to photograph. Build ${esc(BOOT.build || 'dev')}.</p>`, 'narrow');
   };
