@@ -1,12 +1,12 @@
 // Entry point: the start screen, and the three ways to sit at a table.
-import { Host, savedTable, savedAge } from './host.js?v=5339575a';
-import { TV } from './tv.js?v=5339575a';
-import { Phone, rulesHtml } from './phone.js?v=5339575a';
-import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=5339575a';
-import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=5339575a';
-import { waitingOn, getP } from './engine.js?v=5339575a';
-import { howStrip } from './howto.js?v=5339575a';
-import { icon, esc } from './icons.js?v=5339575a';
+import { Host, savedTable, savedAge } from './host.js?v=ad22fcb4';
+import { TV } from './tv.js?v=ad22fcb4';
+import { Phone, rulesHtml } from './phone.js?v=ad22fcb4';
+import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=ad22fcb4';
+import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=ad22fcb4';
+import { waitingOn, getP } from './engine.js?v=ad22fcb4';
+import { howStrip } from './howto.js?v=ad22fcb4';
+import { icon, esc } from './icons.js?v=ad22fcb4';
 
 const app = document.getElementById('app');
 // The boot script's record of this browser: what it can do, its quality tier, the step the page has reached and any

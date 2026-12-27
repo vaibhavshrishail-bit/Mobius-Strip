@@ -311,7 +311,8 @@ button:disabled { cursor: not-allowed; }
 .stop.below { background: var(--night-card); color: #f4eede; }
 /* A picture is always shown whole: its box takes the picture's own shape, three to two. */
 .stop .pic { flex: none; border-bottom: 2.5px solid #1d2038; }
-.stop .pic .poster { height: auto; aspect-ratio: 3 / 2; }
+/* A set height, not a ratio: older television browsers have no aspect-ratio, and the poster fills whatever box it is given. */
+.stop .pic .poster { height: 74px; }
 .stop.below .pic { border-bottom: 0; border-top: 2.5px solid #1d2038; }
 .stop .name { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; padding: 2px 3px 0; font: 700 18.5px/1.02 var(--ui); min-width: 0; }
 .stop .name .nm { display: block; max-width: 100%; text-wrap: balance; }
@@ -1330,3 +1331,26 @@ header.me .purse .cash.up .num { color: #1f8a57; } header.me .purse .cash.down .
 .card.lonely { margin-top: 18px; }
 .card.lonely p { margin: 0 0 12px; }
 .card.lonely .btn { width: 100%; }
+
+/* ---------- The big screen as a display ----------
+   A table run from a host phone needs no controls here. The desk (speed, pause, the code button) is gone; the round,
+   the time left and the code ride on the turn card, the next house is marked on its plate, and the spotlight card
+   takes the room. The Menu button stays out of sight until someone moves a pointer or presses a key. */
+.stage.display .desk { display: none; }
+.stage.display .spot { width: 1474px; }
+.now .roundline { white-space: nowrap; font: 600 20px/1 var(--ui); color: var(--muted); margin: -2px 0 0; }
+.now .roundline b { color: #1d2038; font-weight: 800; }
+.bigtext .now .roundline { font-size: 23px; }
+.now .dice .codechip { margin-left: auto; display: grid; justify-items: end; line-height: 1; }
+.now .dice .codechip small { font: 600 17px/1 var(--ui); color: var(--muted); }
+.now .dice .codechip b { font: 800 24px/1.1 var(--display); letter-spacing: .06em; color: #1d2038; }
+.bigtext .now .dice .codechip small { font-size: 19px; } .bigtext .now .dice .codechip b { font-size: 26px; }
+.stage.display .now .who { min-height: 84px; }
+.stage.display .now .dice .die { --d: 64px; } .stage.display .now .dice .sum { font-size: 56px; }
+.stage.display .now .dice.n3 .die { --d: 58px; } .stage.display .now .dice.n3 .sum { font-size: 52px; }
+.purses .purse { position: relative; }
+.purses .nexttag { position: absolute; top: -13px; right: 12px; z-index: 2; font: 800 17px/1 var(--ui); font-style: normal; color: #1d2038; background: var(--gold); border: 2.5px solid #1d2038; border-radius: 7px; padding: 4px 9px 2px; box-shadow: 0 2px 0 #1d2038; }
+.bigtext .purses .nexttag { font-size: 19px; }
+[data-phase="playing"] .stage.display .tv-tools:not(.open) { visibility: hidden; opacity: 0; }
+[data-phase="playing"] .stage.display.awake .tv-tools:not(.open) { visibility: visible; opacity: 1; }
+

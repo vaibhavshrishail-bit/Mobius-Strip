@@ -1,9 +1,9 @@
 // Tonight's three public goals and the omen, as markup. The big screen shows the board at the opening and between
 // rounds; every phone shows it with that house's own progress.
-import { GOALS, OMENS, OMEN_WORD, RULES, goalText, goalShort, goalBase } from './data.js?v=5339575a';
-import { goalAt, getP, wonGoal, goalsOpen, goalsOpenAt, barred } from './engine.js?v=5339575a';
-import { icon, esc, lumen } from './icons.js?v=5339575a';
-import { goalAhead, wonList } from './engine.js?v=5339575a';
+import { GOALS, OMENS, OMEN_WORD, RULES, goalText, goalShort, goalBase } from './data.js?v=ad22fcb4';
+import { goalAt, getP, wonGoal, goalsOpen, goalsOpenAt, barred } from './engine.js?v=ad22fcb4';
+import { icon, esc, lumen } from './icons.js?v=ad22fcb4';
+import { goalAhead, wonList } from './engine.js?v=ad22fcb4';
 
 const GROUP_ICON = { estate: 'tower', road: 'compass', purse: 'coin' };
 const num = (n) => Number(n || 0).toLocaleString('en-US');
@@ -74,8 +74,8 @@ export function goalStrip(state) {
   return `<div class="ecard-goals" aria-label="Tonight’s goals">${chips}</div>`;
 }
 // Beside the round on the turn card: tonight's omen by name, and whether the goals are open yet.
-export function goalTags(state) {
+export function goalTags(state, omenOnly) {
   if (!state || !state.goals) return '';
   const o = OMENS[state.omen];
-  return `${o ? `<span class="etag omen" title="${esc(omenNote(state))}">${icon('moon', 16)}${esc(o.name)}</span>` : ''}<span class="etag when${goalsOpen(state) ? ' open' : ''}">${goalsOpen(state) ? 'Goals open' : `Goals from round ${goalsOpenAt(state)}`}</span>`;
+  return `${o ? `<span class="etag omen" title="${esc(omenNote(state))}">${icon('moon', 16)}${esc(o.name)}</span>` : ''}${omenOnly ? '' : `<span class="etag when${goalsOpen(state) ? ' open' : ''}">${goalsOpen(state) ? 'Goals open' : `Goals from round ${goalsOpenAt(state)}`}</span>`}`;
 }

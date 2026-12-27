@@ -3,14 +3,14 @@
 // At the right-hand end the strip makes its half twist: a token riding the top goes off the edge and
 // comes back in on the left along the underside, and the other way round.
 // An SVG holds the two skies and the strip, so it stays sharp at any size. Tiles and tokens are DOM.
-import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=5339575a';
-import { tollNow, tollFree } from './engine.js?v=5339575a';
-import { icon, lumen, esc } from './icons.js?v=5339575a';
-import { stopArt } from './art.js?v=5339575a';
+import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=ad22fcb4';
+import { tollNow, tollFree } from './engine.js?v=ad22fcb4';
+import { icon, lumen, esc } from './icons.js?v=ad22fcb4';
+import { stopArt } from './art.js?v=ad22fcb4';
 
 export const W = 1920, H = 1080;
 const X0 = 34, PITCH = 98, TILE_W = 92;       // eighteen columns, one per pair of twins
-const TILE_H = 226, LANE = 84;                // a tile, and one face of the strip
+const TILE_H = 246, LANE = 64;                // a tile, and one face of the strip (the road gave 20px of each face to the stops)
 export const ROAD_Y = 594;                    // the fold: the top face is above this line, the underside below it
 const TOP_Y = ROAD_Y - LANE - TILE_H, LOW_Y = ROAD_Y + LANE;
 export const TWIST_X = X0 + HALF_N * PITCH - 4;      // where the tiles end and the twist begins
@@ -98,12 +98,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const SPOTS = [
   [[0, 0]],
   [[-22, 0], [22, 0]],
-  [[-22, -18], [22, -18], [0, 19]],
-  [[-21, -19], [21, -19], [-21, 19], [21, 19]],
-  [[-29, -19], [0, -19], [29, -19], [-15, 19], [15, 19]],
-  [[-29, -19], [0, -19], [29, -19], [-29, 19], [0, 19], [29, 19]],
-  [[-33, -19], [-11, -19], [11, -19], [33, -19], [-22, 19], [0, 19], [22, 19]],
-  [[-33, -19], [-11, -19], [11, -19], [33, -19], [-33, 19], [-11, 19], [11, 19], [33, 19]],
+  [[-22, -14], [22, -14], [0, 15]],
+  [[-21, -15], [21, -15], [-21, 15], [21, 15]],
+  [[-29, -15], [0, -15], [29, -15], [-15, 15], [15, 15]],
+  [[-29, -15], [0, -15], [29, -15], [-29, 15], [0, 15], [29, 15]],
+  [[-33, -15], [-11, -15], [11, -15], [33, -15], [-22, 15], [0, 15], [22, 15]],
+  [[-33, -15], [-11, -15], [11, -15], [33, -15], [-33, 15], [-11, 15], [11, 15], [33, 15]],
 ];
 const SIZES = ['s1', 's2', 's3', 's3', 's5', 's5', 's7', 's7'];
 

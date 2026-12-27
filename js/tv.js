@@ -1,18 +1,18 @@
-import { LobbyFilm } from './lobby-film.js?v=5339575a';
+import { LobbyFilm } from './lobby-film.js?v=ad22fcb4';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { goalShort, STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=5339575a';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=5339575a';
-import { Board, W, H } from './board.js?v=5339575a';
-import { fxTime, ROUND_BEAT } from './host.js?v=5339575a';
-import { confetti, standingsBars, podium } from './alive.js?v=5339575a';
-import { eventCard, cardHtml } from './cards.js?v=5339575a';
-import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=5339575a';
-import { howStrip } from './howto.js?v=5339575a';
-import { Sound, stingOf } from './sound.js?v=5339575a';
-import { storyHtml, wireStory } from './story.js?v=5339575a';
-import { icon, money, esc, die, lumen } from './icons.js?v=5339575a';
+import { goalShort, STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=ad22fcb4';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn, goalsOpen } from './engine.js?v=ad22fcb4';
+import { Board, W, H } from './board.js?v=ad22fcb4';
+import { fxTime, ROUND_BEAT } from './host.js?v=ad22fcb4';
+import { confetti, standingsBars, podium } from './alive.js?v=ad22fcb4';
+import { eventCard, cardHtml } from './cards.js?v=ad22fcb4';
+import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=ad22fcb4';
+import { howStrip } from './howto.js?v=ad22fcb4';
+import { Sound, stingOf } from './sound.js?v=ad22fcb4';
+import { storyHtml, wireStory } from './story.js?v=ad22fcb4';
+import { icon, money, esc, die, lumen } from './icons.js?v=ad22fcb4';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // The boot script's record of what this browser can do, its quality tier and its errors. Absent in tests that load the modules alone.
@@ -42,7 +42,7 @@ export class TV {
         <section class="purses"></section>
       </div>
       <div class="floaters"></div>
-      <div class="pausedflag" hidden><b>Paused</b><span>Press space, or tap Resume on a phone.</span></div>
+      <div class="pausedflag" hidden><b>Paused</b><span>Resume from the host phone, or press space here.</span></div>
       <div class="opening" hidden></div>
       <div class="roundbeat" hidden></div>
       <div class="lobby" hidden></div>
@@ -63,6 +63,9 @@ export class TV {
       <div class="qrsheet" hidden></div>
     </div>`;
     this.stage = root.querySelector('.stage');
+    // On a display the Menu button stays out of sight until someone moves a pointer or presses a key.
+    this.wake = () => { this.stage.classList.add('awake'); clearTimeout(this.wakeT); this.wakeT = setTimeout(() => this.stage.classList.remove('awake'), 6000); };
+    if (document.addEventListener) ['mousemove', 'pointerdown', 'keydown'].forEach((k) => document.addEventListener(k, this.wake, true));
     // The board is read from across a room, so it starts with its larger text. The Aa button turns that off, and the
     // choice is kept.
     let bigText = true; try { bigText = localStorage.getItem('gc-bigtext') !== 'off'; } catch (e) { /* no storage */ }
@@ -129,7 +132,7 @@ export class TV {
     BOOT.setTier(next); this.tierNow();
     this.toast(next === 'auto' ? `Quality is chosen for this screen again: ${TIER_NAMES[BOOT.tier]}.` : next === 'standard' ? 'Standard: the film and every effect.' : next === 'compat' ? 'Compatibility: the same game with fewer moving effects.' : 'Basic: still board, lighter films.');
   }
-  destroy() { this.stopRecap(); if (BOOT) { BOOT.onTier = null; const i = BOOT.backs.indexOf(this.onBack); if (i >= 0) BOOT.backs.splice(i, 1); } if (this.film) this.film.destroy(); cancelAnimationFrame(this.rafId); try { this.ro.disconnect(); } catch (e) { /* ignore */ } document.removeEventListener('keydown', this.onKey); document.removeEventListener('pointerdown', this.onTap, true); document.removeEventListener('keydown', this.onTap, true); if (this.ac) this.ac.onstatechange = null; }
+  destroy() { this.stopRecap(); clearTimeout(this.wakeT); if (this.wake && document.removeEventListener) ['mousemove', 'pointerdown', 'keydown'].forEach((k) => document.removeEventListener(k, this.wake, true)); if (BOOT) { BOOT.onTier = null; const i = BOOT.backs.indexOf(this.onBack); if (i >= 0) BOOT.backs.splice(i, 1); } if (this.film) this.film.destroy(); cancelAnimationFrame(this.rafId); try { this.ro.disconnect(); } catch (e) { /* ignore */ } document.removeEventListener('keydown', this.onKey); document.removeEventListener('pointerdown', this.onTap, true); document.removeEventListener('keydown', this.onTap, true); if (this.ac) this.ac.onstatechange = null; }
 
   click(e) {
     if (e.target.closest('.opening')) { this.skip && this.skip(); return; }
@@ -604,6 +607,8 @@ export class TV {
       if (tw[p.id]) { const w = tw[p.id], k = (at - w.t0) / Math.max(1, w.ms); if (k >= 1) delete tw[p.id]; else w.now = w.from + (w.to - w.from) * (1 - (1 - Math.max(0, k)) ** 3); }
       seen[p.id] = p.cash; shownCash[p.id] = tw[p.id] ? Math.round(tw[p.id].now) : p.cash; if (tw[p.id]) counting[p.id] = tw[p.id].to > tw[p.id].from ? 'up' : 'down';
     }
+    // On a display the desk is gone, so the house that plays next is marked on its own plate.
+    const after = this.displayOnly() && !lot ? upNext(s, this.shownTurn(), 1)[0] : null, nextUp = after && after.id !== turn ? after.id : null;
     this.$houses.innerHTML = s.players.map((p) => {
       const stops = stopsOf(s, p.id).length;
       const lid = capOn(s, p.id);
@@ -611,8 +616,8 @@ export class TV {
       const high = lot && lot.high === p.id, dropped = lot && !high && (lot.passed || []).includes(p.id);
       const note = high ? `high bid ${lot.bid.toLocaleString('en-US')}` : dropped ? 'dropped out' : totalDebt(s, p.id) ? 'in debt' : p.inMists ? 'in the Mist' : lid ? `tolls held to ${lid}` : `${stops} ${stops === 1 ? 'stop' : 'stops'}`;
       const lead = this.leader === p.id;
-      return `<div class="purse ${turn === p.id ? 'active' : ''} ${waiting.has(p.id) && !this.running && !s.auction ? 'waiting' : ''} ${lead ? 'lead' : ''} ${lead && this.crownAt && Date.now() - this.crownAt < 1600 ? 'crowned' : ''}${high ? ' bidlead' : ''}${dropped ? ' bidout' : ''}" data-id="${esc(p.id)}">
-        <span class="tok" style="--pc:${p.color}">${icon(p.sigil, 26)}${lead ? `<i class="crownmark" title="In the lead">${icon('crown', 18)}</i>` : ''}</span>
+      return `<div class="purse ${nextUp === p.id ? 'isnext ' : ''}${turn === p.id ? 'active' : ''} ${waiting.has(p.id) && !this.running && !s.auction ? 'waiting' : ''} ${lead ? 'lead' : ''} ${lead && this.crownAt && Date.now() - this.crownAt < 1600 ? 'crowned' : ''}${high ? ' bidlead' : ''}${dropped ? ' bidout' : ''}" data-id="${esc(p.id)}">
+        <span class="tok" style="--pc:${p.color}">${icon(p.sigil, 26)}${lead ? `<i class="crownmark" title="In the lead">${icon('crown', 18)}</i>` : ''}</span>${nextUp === p.id ? '<i class="nexttag">Next</i>' : ''}
         <div class="who"><b>${esc(p.name)}</b><span class="cash ${counting[p.id] || ''}">${money(shownCash[p.id])}</span><small class="${/stops?$/.test(note) ? 'plain' : ''}">${esc(note)} · worth ${netWorth(s, p.id).toLocaleString('en-US')}</small></div></div>`;
     }).join('');
   }
@@ -646,9 +651,19 @@ export class TV {
       else if (t.stage === 'roll') status = p.inMists ? 'lost in the Mist' : (t.rolls ? `rolled ${diceFor(s.length) === 3 ? 'triples' : 'doubles'}, goes again` : 'to roll');
       else if (t.stage === 'done') status = 'wrapping up';
     }
-    this.$now.innerHTML = `
+    this.$now.innerHTML = `${this.displayOnly() ? this.tableLine() : ''}
       <div class="who">${p ? `<span class="tok xl" style="--pc:${p.color}">${icon(p.sigil, 50)}</span><div><small>Now playing</small><h2>${esc(p.name)}</h2><p class="status">${status}<span class="idle"></span></p></div>` : ''}</div>
-      <div class="dice n${diceFor(s.length)} ${shake ? 'rattle' : ''}${d && !shake && !this.rolling && this.now === 'dice' ? ' landed' : ''}">${d && (shake || !this.rolling) ? d.map(die).join('') : '<span class="die ghost"></span>'.repeat(diceFor(s.length))}<span class="sum">${d && !this.rolling && !shake ? d.reduce((x, y) => x + y, 0) : ''}</span></div>`;
+      <div class="dice n${diceFor(s.length)} ${shake ? 'rattle' : ''}${d && !shake && !this.rolling && this.now === 'dice' ? ' landed' : ''}">${d && (shake || !this.rolling) ? d.map(die).join('') : '<span class="die ghost"></span>'.repeat(diceFor(s.length))}<span class="sum">${d && !this.rolling && !shake ? d.reduce((x, y) => x + y, 0) : ''}</span>${this.displayOnly() ? `<span class="codechip"><small>Code</small><b>${esc(s.code)}</b></span>` : ''}</div>`;
+  }
+
+  // A table run from a host phone needs no controls on the big screen: it is a display. (A one-screen game, and a table
+  // whose only people sit at the screen itself, keep the full desk.)
+  displayOnly() { const s = this.state, c = s && s.captain; const on = !!c && !this.opts.local && !/^(local-|#)/.test(String(c)); const cl = this.stage.classList; if (cl.contains && cl.contains('display') !== on) cl.toggle('display', on); return on; }
+  // What is left of the desk on a display: the round, the time left, and the code for anyone who needs to get back in.
+  tableLine() {
+    const s = this.state, tl = s.maxRounds && s.round < s.maxRounds ? timeLeft(s) : null, mins = tl ? minutesLeft(tl.ms) : 0;
+    const round = s.maxRounds ? `<b>Round ${s.round}</b> of ${s.maxRounds}${s.round === s.maxRounds ? ', the last' : ''}` : `<b>Round ${s.round}</b>`;
+    return `<div class="roundline">${round}${tl ? ` · ${mins} min left` : ''}</div>`;
   }
 
   // The spotlight: a card for the last thing that happened, or the lot while an auction runs.
@@ -659,7 +674,9 @@ export class TV {
     if (live && (this.now === 'auction' || this.now === 'bid' || !this.running)) { card = eventCard(s, { k: 'auction', stop: s.auction.stop }, this.ctx()); this.board.lot(s.auction.stop); }
     else if (!s.auction) this.board.lot(-1);
     // The turn card, which stands while the table waits for a roll, carries tonight's three goals and where each stands.
-    if (card && card.tone === 'turn' && s.goals) card = { ...card, tags: goalTags(s), extra: goalStrip(s) };
+    // Before the goals open they are shown at the opening and between rounds, and are on every phone; the turn card keeps
+    // only the omen's name. Once they are open the race is on the turn card every turn.
+    if (card && card.tone === 'turn' && s.goals) card = goalsOpen(s) ? { ...card, tags: goalTags(s), extra: goalStrip(s) } : { ...card, tags: goalTags(s, true) };
     const html = card ? cardHtml(card, 'wide') : `<article class="ecard wide tone-info above empty"><div class="ecard-text"><span class="ecard-label">${esc(GAME_NAME)}</span><h2>${esc(TAGLINE)}</h2></div></article>`;
     if (this.spotHtml === html && !fresh) return;
     this.spotHtml = html; this.$spot.innerHTML = html;
@@ -899,7 +916,7 @@ export class TV {
     let calm = false;
     try { calm = localStorage.getItem('gc-calm') === 'on'; } catch (e) { /* storage unavailable */ }
     const reduced = this.quiet() && (this.still || this.tier === 'standard');
-    import('./citadels.js?v=5339575a').then(({ mount }) => {
+    import('./citadels.js?v=ad22fcb4').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
       this.recap = mount(this.$ending, s, this.liveEnd === match && !calm && !reduced, this.muted, this.tier !== 'standard');
     }).catch(() => { /* Keep the interactive round chart. */ });
