@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, GOALS, OMENS, goalNeed, roundsFor, twinOf, sideOf, cardText, diceFor, speedX, passWords, goalBase } from './data.js?v=fc19fdb7';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, GOALS, OMENS, goalNeed, roundsFor, twinOf, sideOf, cardText, diceFor, speedX, passWords, goalBase } from './data.js?v=1d9d78ac';
 export { roundsFor };
 
 let NOW = 0;
@@ -33,6 +33,11 @@ export function createGame(code, seed) {
 }
 
 // What travels to phones: everything except the hidden decks and the seed.
+export const PRESETS = [
+  { label: 'First game', length: 'sprint', pace: 'steady', jingles: 'first', speed: 'normal' },
+  { label: 'Classic', length: 'standard', pace: 'steady', jingles: 'every', speed: 'normal' },
+  { label: 'Epic', length: 'saga', pace: 'off', jingles: 'every', speed: 'normal' }
+];
 export function publicState(state) {
   const { decks, seed, story, ...rest } = state;
   // The round-by-round story only travels once the game is over, when phones draw it.
@@ -895,6 +900,18 @@ function sellOne(state, p, id) {
 function mortgageOne(state, p, id) {
   state.owned[id].m = true; gain(state, p, mortgageValue(STOPS[id]), 'mortgage');
 }
+// Run the same sale order on an isolated copy. The player can review the outcome before committing.
+export function raisePreview(state, pid) {
+  const copy = JSON.parse(JSON.stringify(publicState(state))), p = getP(copy, pid), due = totalDebt(copy, pid);
+  autoRaise(copy, p, due);
+  const lines = [];
+  for (const id of stopsOf(state, pid)) {
+    const before = state.owned[id], after = copy.owned[id], n = before.lv - after.lv;
+    if (n) lines.push(`Sell ${n} building${n > 1 ? 's' : ''} at ${STOPS[id].name} (+${n * sellValue(STOPS[id])})`);
+    if (after.m && !before.m) lines.push(`Mortgage ${STOPS[id].name} (+${mortgageValue(STOPS[id])})`);
+  }
+  return { lines, due, left: p.cash - due };
+}
 function autoRaise(state, p, need) {
   let guard = 300;
   while (p.cash < need && guard-- > 0) {
@@ -1015,6 +1032,13 @@ function lobbyIntent(state, pid, it) {
       const i = state.players.findIndex(p => p.id === pid); if (i < 0) return err('Not seated.');
       state.players.splice(i, 1); if (state.warm) delete state.warm[pid];
       if (state.captain === pid) state.captain = (state.players.find(p => !p.bot) || {}).id || null;
+      return ok();
+    }
+    case 'preset': {
+      if (!isCap) return err('Only the table captain can change this.');
+      const preset = PRESETS.find(item => item.length === it.v);
+      if (!preset) return err('Unknown preset.');
+      for (const k of ['length','pace','jingles','speed']) state[k] = preset[k];
       return ok();
     }
     case 'length': if (!isCap) return err('Only the table captain can change this.'); if (!RULES.lengths[it.v]) return err('Unknown length.'); state.length = it.v; return ok();

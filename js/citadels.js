@@ -1,6 +1,6 @@
 // The host owns the film. Names and match data never leave this device for rendering.
-import { honours, painter } from './honours.js?v=fc19fdb7';
-import { mount as classic } from './finale.js?v=fc19fdb7';
+import { honours, painter } from './honours.js?v=1d9d78ac';
+import { mount as classic } from './finale.js?v=1d9d78ac';
 
 const rootURL = 'cinema/citadels/';
 const mime = light => 'video/mp4; codecs="avc1.'+(light?'640028':'640033')+', mp4a.40.2"';

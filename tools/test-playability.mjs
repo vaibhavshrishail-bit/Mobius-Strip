@@ -45,7 +45,7 @@ assert.equal(E.landingQuote(s,me,stop,7).amount,0);
 assert.match(phone.stopCard(stop),/cancels/);
 s.owned[twinOf(stop)].m=true;
 assert.ok(E.landingQuote(s,me,stop,7).amount>0);
-Object.assign(s,purchase);
+Object.assign(s,structuredClone(purchase));
 s.round = E.goalsOpenAt(s);
 s.goals = [{id:'seeds',of:1,met:{A:1}}];
 s.owned[1]={o:'A',m:false,lv:0};
@@ -57,3 +57,37 @@ for (const a of opening.awards) assert.equal(E.netWorth(s,a.p),1500 + a.amt + (a
 assert.equal(fxTime(opening,1),9000);
 assert.ok(fxTime(opening,1.7)<=12000);
 console.log('Auction eligibility, stale lots, settlement, Twin Tide and grouped goal payouts passed.');
+
+const lobby = E.createGame('PLAY',99);
+for (const [i,id] of ['P','Q','R'].entries()) {
+  assert.ok(E.applyIntent(lobby,id,{k:'join', name:'Seat '+id,sigil:SIGILS[i],color:PLAYER_COLORS[i],jingle:JINGLES[i].id},1000).ok);
+}
+assert(!E.applyIntent(lobby,'Q',{k:'preset',v:'saga'},1000).ok);
+assert(E.applyIntent(lobby,'P',{k:'preset',v:'sprint'},1000).ok);
+assert.deepEqual([lobby.pace,lobby.speed,lobby.jingles,lobby.length],['steady','normal','first','sprint']);
+phone.state=lobby;
+phone.io.me=()=>'P';
+const seated=phone.viewLobby(E.getP(lobby,'P'));
+assert(seated.includes('data-act="start"') && seated.indexOf('data-act="start"')<seated.indexOf('Game settings'));
+const before=JSON.stringify(lobby);
+for(const step of ['roll','buy','claim','auction','won','pass']){
+  assert.doesNotMatch(phone.practiceTurn(step),/data-act="(?!practice)/);
+}
+assert.match(phone.practiceTurn('won'),/1425 · Worth 1525/);
+assert.equal(JSON.stringify(lobby),before);
+phone.io.me=()=>me;
+phone.state=purchase;
+const offer=phone.viewPlay(E.getP(purchase,me));
+assert.match(offer,/1400 cash left · Base toll 10/);
+assert.match(offer,/Light Touch/);
+assert(offer.indexOf('data-act="buy"')<offer.indexOf('Tolls and property details'));
+const debt=E.publicState(structuredClone(s));
+E.getP(debt,me).cash=0;
+debt.debts=[{from:me,to:'bank',amt:30}];
+const raw=JSON.stringify(debt), plan=E.raisePreview(debt,me);
+assert.equal(JSON.stringify(debt),raw);
+assert.equal(plan.left,20);
+assert.match(plan.lines[0],/Mortgage Castle Black/);
+assert(E.applyIntent(debt,me,{k:'raise'},2000).ok);
+assert.equal(E.getP(debt,me).cash,plan.left);
+console.log('Captain permissions, practice isolation, claim guidance and fundraising preview passed.');

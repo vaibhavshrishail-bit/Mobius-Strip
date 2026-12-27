@@ -1,7 +1,7 @@
 // Only the host constructs a player. The QR and actions are kept outside the film.
-import { REALMS, REALM_STOPS, STOPS, GAME_NAME, TAGLINE } from './data.js?v=fc19fdb7';
-import { streamFilm } from './film-stream.js?v=fc19fdb7';
-import { esc } from './icons.js?v=fc19fdb7';
+import { REALMS, REALM_STOPS, STOPS, GAME_NAME, TAGLINE } from './data.js?v=1d9d78ac';
+import { streamFilm } from './film-stream.js?v=1d9d78ac';
+import { esc } from './icons.js?v=1d9d78ac';
 
 const chapters = Object.entries(REALM_STOPS).map(([key, ids]) => ({
   ...REALMS[key], stops: ids.map(id => STOPS[id].name).join('   ·   ')

@@ -1,6 +1,6 @@
 // Small moments that make the screens feel alive without getting in the way of the game:
 // confetti for the ending, and the picture of the table that is shown between rounds.
-import { icon, esc } from './icons.js?v=fc19fdb7';
+import { icon, esc } from './icons.js?v=1d9d78ac';
 
 // No extras when the device asks for less motion, or when the big screen has been set to Calm.
 const still = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) || document.documentElement.classList.contains('calm');

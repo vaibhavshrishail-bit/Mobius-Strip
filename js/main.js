@@ -1,12 +1,12 @@
 // Entry point: the start screen, and the three ways to sit at a table.
-import { Host, savedTable } from './host.js?v=fc19fdb7';
-import { TV } from './tv.js?v=fc19fdb7';
-import { Phone, rulesHtml } from './phone.js?v=fc19fdb7';
-import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=fc19fdb7';
-import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=fc19fdb7';
-import { waitingOn, getP } from './engine.js?v=fc19fdb7';
-import { howStrip } from './howto.js?v=fc19fdb7';
-import { icon, esc } from './icons.js?v=fc19fdb7';
+import { Host, savedTable } from './host.js?v=1d9d78ac';
+import { TV } from './tv.js?v=1d9d78ac';
+import { Phone, rulesHtml } from './phone.js?v=1d9d78ac';
+import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=1d9d78ac';
+import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=1d9d78ac';
+import { waitingOn, getP } from './engine.js?v=1d9d78ac';
+import { howStrip } from './howto.js?v=1d9d78ac';
+import { icon, esc } from './icons.js?v=1d9d78ac';
 
 const app = document.getElementById('app');
 // The boot script's record of this browser: what it can do, its quality tier, the step the page has reached and any
@@ -201,7 +201,7 @@ async function startHostWith(link, code, resume, run) {
   const openSeat = () => {
     if (host.state.phase !== 'lobby' && !host.state.players.some(p => String(p.id).startsWith('local-'))) return tv.toast('Seats on this screen are taken before the game starts.');
     if (!seatPad) seatPad = new Phone(document.getElementById('hostpadwrap'), { local: true, code, me: () => null, leave: () => { padPinned = false; showPad(false); }, send: async (intent, as) => host.act(as || '#host', intent) });
-    seatPad.setState(JSON.parse(JSON.stringify(host.state))); padPinned = true; showPad(true);
+    seatPad.setState(JSON.parse(JSON.stringify({ ...host.state, readyAt:host.busyUntil, hostTime:Date.now() }))); padPinned = true; showPad(true);
   };
   drawer.querySelector('.padclose').addEventListener('click', () => { padPinned = false; showPad(false); });
   const tv = new TV(root, { ac: sharedAc, act: (it) => host.act('#host', it), joinUrl, local: false, linkKind: link.kind, linkClient: link.client_ || '', linkLost: !!link.lost, inClaude: inClaude(), online: () => link.online(), seat: openSeat,
@@ -210,7 +210,7 @@ async function startHostWith(link, code, resume, run) {
   host = new Host({ code, link, state: resume || null, onChange: (s) => {
     tv.setState(s);
     if (!seatPad) return;
-    seatPad.setState(JSON.parse(JSON.stringify(s)));
+    seatPad.setState(JSON.parse(JSON.stringify({ ...s, readyAt:host.busyUntil, hostTime:Date.now() })));
     // In the lobby the drawer gets out of the way as soon as a house has been seated from it.
     const seated = s.players.filter(p => String(p.id).startsWith('local-')).length;
     if (s.phase === 'lobby' && seated > localSeated) { padPinned = false; showPad(false); }
@@ -226,7 +226,7 @@ async function startHostWith(link, code, resume, run) {
     if (localWaited(s)) check(); else if (!padPinned) padTimer = setTimeout(check, 1400);
   } });
   session = { role: 'host', code, host, tv, stop() { try { host.stop(); } catch (e) { /* ignore */ } try { tv.destroy(); } catch (e) { /* ignore */ } try { link.close(); } catch (e) { /* ignore */ } } };
-  if (resume && resume.players.some(p => String(p.id).startsWith('local-'))) { seatPad = new Phone(document.getElementById('hostpadwrap'), { local: true, code, me: () => null, leave: () => { padPinned = false; showPad(false); }, send: async (intent, as) => host.act(as || '#host', intent) }); seatPad.setState(JSON.parse(JSON.stringify(host.state))); }
+  if (resume && resume.players.some(p => String(p.id).startsWith('local-'))) { seatPad = new Phone(document.getElementById('hostpadwrap'), { local: true, code, me: () => null, leave: () => { padPinned = false; showPad(false); }, send: async (intent, as) => host.act(as || '#host', intent) }); seatPad.setState(JSON.parse(JSON.stringify({ ...host.state, readyAt:host.busyUntil, hostTime:Date.now() }))); }
   store.set('gc-mode-' + code, 'host');
   tv.setState(host.state);
   const back = document.createElement('button'); back.className = 'tool leave-tv'; back.title = 'Close this table'; back.textContent = '×';
@@ -264,7 +264,7 @@ async function startLocalWith(resume) {
   const tv = new TV(root, { ac: sharedAc, act: (it) => host.act('#host', it), joinUrl, local: true, linkKind: 'local' });
   let wasPlaying = false;
   host = new Host({ code, link, state: resume || null, onChange: (s) => {
-    tv.setState(s); phone && phone.setState(JSON.parse(JSON.stringify(s)));
+    tv.setState(s); phone && phone.setState(JSON.parse(JSON.stringify({ ...s, readyAt:host.busyUntil, hostTime:Date.now() })));
     if (s.phase === 'playing' && !wasPlaying && narrow()) setZoom(true);
     wasPlaying = s.phase === 'playing'; follow();
   } });
@@ -283,7 +283,7 @@ async function startLocalWith(resume) {
   const setZoom = (on) => { root.classList.toggle('zoom', on); root.closest('.split').classList.toggle('zoomed', on); zoomer.textContent = on ? 'Whole map' : 'Follow'; tv.fit(); if (on) setTimeout(follow, 60); };
   zoomer.addEventListener('click', () => setZoom(!root.classList.contains('zoom')));
   const followTimer = setInterval(follow, 700);
-  tv.setState(host.state); phone.setState(JSON.parse(JSON.stringify(host.state)));
+  tv.setState(host.state); phone.setState(JSON.parse(JSON.stringify({ ...host.state, readyAt:host.busyUntil, hostTime:Date.now() })));
   const sleep = stayAwake();
   guardTable();
   session = { role: 'local', code, host, tv, phone, stop() { sleep(); clearInterval(followTimer); host.stop(); tv.destroy(); phone.destroy(); } };
