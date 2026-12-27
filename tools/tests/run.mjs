@@ -4,10 +4,11 @@
 //   node run.mjs live            the published site over the real phone link
 // Groups: tv-63 tv-69 tv-76 tv-86 tv-new (each engine: start, menu, remote, lobby, a played game, result, link, failures,
 // diagnostics), link-63 link-69 (an old engine hosting, phones in separate browsers over a real WebSocket relay),
-// linkdown, screens (the sizes and pointers different televisions report), spacing, live.
+// linkdown, screens (the sizes and pointers different televisions report), hostphone (the big screen as a display only,
+// run entirely from the host phone), spacing, live.
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path';
 import { HERE, PORTS, serve } from './lib.mjs';
-const ALL = ['tv-63', 'tv-69', 'tv-76', 'tv-86', 'tv-new', 'link-63', 'link-69', 'linkdown', 'screens', 'spacing'];
+const ALL = ['tv-63', 'tv-69', 'tv-76', 'tv-86', 'tv-new', 'link-63', 'link-69', 'linkdown', 'screens', 'hostphone', 'spacing'];
 const asked = process.argv.slice(2), groups = asked.length ? asked : ALL;
 const COMMAND = (g) => g.startsWith('tv-') ? ['tv.mjs', g.slice(3)] : g.startsWith('link-') ? ['link.mjs', g.slice(5)] : g === 'spacing' ? ['spacing.mjs', '69', 'bigtext'] : [g + '.mjs'];
 const run = (args, ms) => new Promise((resolve) => {

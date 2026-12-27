@@ -32,7 +32,7 @@ const PROBE = `(function(){
 const seen = new Map(); let where = '';
 const look = async (label) => { where = label; let list = []; try { list = await J(PROBE); } catch (e) { console.log('probe failed at', label, String(e).slice(0, 120)); } for (const v of list) { const k = v.box + ' :: ' + v.between.replace(/"[^"]*"/g, '""'); if (!seen.has(k)) seen.set(k, { ...v, at: label }); } return list.length; };
 const click = (sel) => p.eval(`(function(){var e=[].filter.call(document.querySelectorAll(${JSON.stringify(sel)}),function(x){return x.offsetParent!==null})[0];if(e){e.click();return true}return false})()`);
-const START = LOCAL + (BIG ? '?bigtext=default&tier=basic' : '?tier=basic'); // nothing moving, so every box is measured where it comes to rest
+const START = LOCAL + (BIG ? '?menu=1&bigtext=default&tier=basic' : '?menu=1&tier=basic'); // nothing moving, so every box is measured where it comes to rest
 await p.size(1920, 1080); await p.goto(START, 1500); await p.wait('window.GC_STARTED && !!document.querySelector(".menu-main")', 8000);
 await sleep(700); await look('menu');
 for (const g of ['join', 'how', 'settings']) { await click(`[data-go="${g}"]`); await sleep(500); await look('menu: ' + g); await click('button[data-go="close"]'); await sleep(250); }
@@ -55,7 +55,7 @@ await p.eval(`(function(){var h=GC.session.host;h.act('#host',{k:'speed',v:'fast
 for (let i = 0; i < 160; i++) { const ph = await p.eval(`GC.session.host.state.phase`); await look('late play / ceremony'); if (ph === 'ended') break; await sleep(500); }
 for (let i = 0; i < 12; i++) { await look('ceremony'); await sleep(500); }
 await p.eval(`GC.session.host.act('#host',{k:'reveal'})`); await sleep(2500); await look('result'); await sleep(1500); await look('result');
-await p.goto(DEAD + '?tier=basic', 1200); await p.wait('window.GC_STARTED && !!document.querySelector(".menu-main")', 8000); await click('[data-go="host"]'); await sleep(10500); await look('lobby: phones cannot join');
+await p.goto(DEAD + '?tier=basic', 1200); await p.wait('window.GC_STARTED', 8000); await sleep(10500); await look('lobby: phones cannot join');
 const list = [...seen.values()].sort((a, b) => a.at.localeCompare(b.at));
 for (const v of list) console.log(`${v.text ? 'TEXT ' : 'GAP  '}${v.at.padEnd(26).slice(0, 26)} wants ${v.gap}px got ${v.got}px ${v.dir}${v.wrap ? ' wrap' : ''} | ${v.box} | ${v.between}`.slice(0, 330));
 console.log(list.length ? `${list.length} places where the space is missing (${list.filter(v => v.text).length} beside bare text)` : 'ALL SPACED');

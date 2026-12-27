@@ -25,7 +25,15 @@ for (const k of KINDS) {
   const ctx = await browser.newContext({ viewport: { width: k.w, height: k.h }, deviceScaleFactor: k.d, hasTouch: !!k.touch, isMobile: !!k.mobile });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(String(e).slice(0, 140)));
   if (k.coarse) await p.addInitScript(() => { const mm = window.matchMedia.bind(window); window.matchMedia = (q) => /pointer:\s*coarse/.test(q) ? { matches: true, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} } : /pointer:\s*fine/.test(q) ? { matches: false, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} } : mm(q); });
-  await p.goto(SITE); await p.waitForFunction(() => window.GC_STARTED); await p.waitForTimeout(500);
+  // The front page first, as it is opened: a television gets a table by itself, a phone gets the box for the code.
+  await p.goto(SITE); await p.waitForFunction(() => window.GC_STARTED);
+  if (k.want === 'tv') {
+    const opened = await p.waitForSelector('.tour-join .qr svg, .lobby .qr svg', { timeout: 12000 }).then(() => true, () => false); await p.waitForTimeout(500);
+    const A = await p.evaluate(() => { const inView = (s) => { const e = [...document.querySelectorAll(s)].find(x => x.offsetParent !== null); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 10 && r.top >= -1 && r.left >= -1 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1; }; return { menu: !!document.querySelector('.menu-main'), qr: inView('.tour-join .qr'), code: inView('.tour-code strong'), scroll: document.documentElement.scrollHeight > innerHeight + 2 }; });
+    ok(`${k.name}: the front page opens a table by itself, with the code to scan and to type inside the screen and nothing pressed`, opened && !A.menu && A.qr && A.code && !A.scroll, JSON.stringify(A));
+    await p.goto(SITE + '?menu=1'); await p.waitForFunction(() => window.GC_STARTED);
+  }
+  await p.waitForTimeout(500);
   const M = await p.evaluate(() => {
     const big = !!document.querySelector('.menu .menu-main'), host = document.querySelector('[data-go="host"]'), r = host && host.getBoundingClientRect();
     const join = document.querySelector('#table-code'), jr = join && join.getBoundingClientRect();
@@ -53,7 +61,7 @@ for (const k of KINDS) {
 {
   const ctx = await browser.newContext({ viewport: { width: 932, height: 430 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true }); const p = await ctx.newPage();
   await p.goto(SITE + '?view=tv'); await p.waitForFunction(() => window.GC_STARTED); await p.waitForTimeout(300);
-  ok('?view=tv gives the television menu on a screen that would otherwise get the phone page', await p.evaluate(() => !!document.querySelector('.menu .menu-main')));
+  ok('?view=tv gives the television’s front page (a table, opened by itself) on a screen that would otherwise get the phone page', await p.waitForFunction(() => !!document.querySelector('.tour-panel') && !document.querySelector('.menu-main'), null, { timeout: 12000 }).then(() => true, () => false));
   await ctx.close();
   const c2 = await browser.newContext({ viewport: { width: 1920, height: 1080 } }); const q = await c2.newPage();
   await q.goto(SITE + '?view=phone'); await q.waitForFunction(() => window.GC_STARTED); await q.waitForTimeout(300);
@@ -65,7 +73,7 @@ for (const k of KINDS) {
   const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 } }); const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(String(e).slice(0, 140)));
   await p.goto(SITE); await p.waitForFunction(() => window.GC_STARTED); await p.evaluate(() => { window.__same = 1; });
   const len0 = await p.evaluate(() => history.length);
-  await p.click('[data-go="host"]'); await p.waitForSelector('.tour-join .qr svg'); await p.waitForTimeout(400);
+  await p.waitForSelector('.tour-join .qr svg'); await p.waitForTimeout(400); // the table opened by itself
   await p.goBack({ waitUntil: 'commit' }).catch(() => {}); await p.waitForTimeout(600);
   const empty = await p.evaluate(() => ({ same: window.__same === 1, menu: !!document.querySelector('.menu .menu-main'), tour: !!document.querySelector('.tour'), session: !!window.GC.session }));
   ok('Back in a lobby with nobody seated returns to the menu, on the same page', empty.same && empty.menu && !empty.tour && !empty.session, JSON.stringify(empty));
@@ -80,7 +88,7 @@ for (const k of KINDS) {
   ok('Back again while it asks closes the table and returns to the menu', left.same && left.menu && !left.session, JSON.stringify(left));
   await p.waitForTimeout(400);
   const len2 = await p.evaluate(() => history.length);
-  ok('hosting and leaving twice does not pile up history entries', len2 - len0 <= 2, `${len0} ${len1} ${len2}`);
+  ok('hosting and leaving twice does not pile up history entries', len2 - len0 <= 3, `${len0} ${len1} ${len2}`);
   ok('no script errors with Back', errs.length === 0, errs.join(' | '));
   await ctx.close();
 }

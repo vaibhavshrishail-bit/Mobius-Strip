@@ -12,10 +12,10 @@ const phoneCtx = () => browser.newContext({ viewport: { width: 390, height: 844 
 try {
   const tv = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage(); watch(tv, 'big screen');
   await tv.goto(SITE, { waitUntil: 'domcontentloaded' }); await tv.waitForFunction(() => window.GC_STARTED, null, { timeout: 30000 });
-  const menu = await tv.evaluate(() => ({ build: window.GC_BOOT.build, host: !!document.querySelector('[data-go="host"]'), scroll: document.documentElement.scrollHeight > innerHeight + 2, failed: !!document.getElementById('gc-fail') }));
-  console.log('build', menu.build, 'at', SITE);
-  ok('the menu opens on one screen with Host game', menu.host && !menu.scroll && !menu.failed, JSON.stringify(menu));
-  const t0 = Date.now(); await tv.click('[data-go="host"]');
+  const front = await tv.evaluate(() => ({ build: window.GC_BOOT.build, menu: !!document.querySelector('.menu-main'), scroll: document.documentElement.scrollHeight > innerHeight + 2, failed: !!document.getElementById('gc-fail') }));
+  console.log('build', front.build, 'at', SITE);
+  ok('the front page on a big screen opens a table by itself: no menu, nothing to press', !front.menu && !front.scroll && !front.failed, JSON.stringify(front));
+  const t0 = Date.now();
   const up = await tv.waitForSelector('.tour-code strong, .lobby .code b', { timeout: 30000 }).then(() => true, () => false);
   const code = up ? (await tv.textContent('.tour-code strong, .lobby .code b')).trim() : '', link = await tv.evaluate(() => window.GC_BOOT.notes.link || '');
   ok(`hosting reaches a lobby with a table code over the live link (${Date.now() - t0} ms)`, up && /^[A-Z]{4}$/.test(code) && /^live/.test(link), `code "${code}", link "${link}", lobby says: ${(await tv.evaluate(() => (document.querySelector('.tour-join') || document.body).innerText.replace(/\s+/g, ' ').slice(0, 160)))}`);
@@ -34,11 +34,21 @@ try {
   ok('it takes a seat too', bForm && await seat(b, 'Ben'));
 
   await tv.waitForFunction(() => window.GC.session.host.state.players.length === 2, null, { timeout: 15000 }).catch(() => {});
-  await tv.click('[data-act="addRival"]'); await sleep(600);
+  // From here the big screen is only looked at. The first phone to sit is the host phone and runs the table.
+  ok('the first phone to sit is the host phone', await tv.evaluate(() => { const s = window.GC.session.host.state; return (s.players.find((p) => p.id === s.captain) || {}).name; }) === 'Ada');
+  await a.locator('[data-act="addRival"]').first().click(); await sleep(600);
   const seated = await tv.evaluate(() => window.GC.session.host.state.players.map((p) => p.name));
   ok('the big screen lists both phones and a rival', seated.includes('Ada') && seated.includes('Ben') && seated.length === 3, seated.join(', '));
-  await tv.evaluate(() => window.GC.session.host.act('#host', { k: 'speed', v: 'fast' }));
-  await tv.click('[data-act="start"]');
+  // the host phone's switches reach the big screen
+  await a.evaluate(() => document.querySelectorAll('details.fold').forEach((d) => { d.open = true; }));
+  const big0 = await tv.evaluate(() => document.querySelector('.stage').classList.contains('bigtext'));
+  await a.locator(`[data-act="screen"][data-what="big"][data-v="${big0 ? '0' : '1'}"]`).first().click();
+  const flipped = await tv.waitForFunction((was) => document.querySelector('.stage').classList.contains('bigtext') !== was, big0, { timeout: 10000 }).then(() => true, () => false);
+  ok('the host phone switches the big screen’s larger text', flipped);
+  await a.evaluate(() => document.querySelectorAll('details.fold').forEach((d) => { d.open = true; }));
+  await a.locator(`[data-act="screen"][data-what="big"][data-v="${big0 ? '1' : '0'}"]`).first().click();
+  await a.locator('[data-act="speed"][data-v="fast"]').first().click().catch(() => {});
+  await a.locator('[data-act="start"]').first().click();
   ok('the game starts', await tv.waitForFunction(() => window.GC.session.host.state.phase === 'playing', null, { timeout: 15000 }).then(() => true, () => false));
 
   // the first turn that belongs to a phone is taken from that phone

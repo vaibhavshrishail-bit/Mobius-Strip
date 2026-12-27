@@ -10,7 +10,7 @@ for (const mode of ['A', 'B']) {
   await ctx.route('**/js/config.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: LIVE }));
   if (mode === 'B') await ctx.addInitScript(() => { const F = window.Function; window.Function = function (...a) { if (a.some(x => /\?\./.test(String(x)))) throw new SyntaxError('test: this browser does not know ?.'); return F(...a); }; window.Function.prototype = F.prototype; });
   const tv = await ctx.newPage(); const errs = []; tv.on('pageerror', (e) => errs.push(String(e).slice(0, 120)));
-  await tv.goto('http://127.0.0.1:8765/'); await tv.click('[data-go="host"]');
+  await tv.goto('http://127.0.0.1:8765/'); // the table opens by itself
   await tv.waitForSelector('.tour-panel', { timeout: 8000 });
   const first = await tv.evaluate(() => ({ text: document.querySelector('.tour-join').innerText, code: !!document.querySelector('.tour-code'), qr: !!document.querySelector('.tour-join .qr'), client: window.GC.session.host.link.lite ? 'lite' : 'full', full: !!document.querySelector('script[src*="supabase.js"]') }));
   ok(mode + ': the lobby opens at once and says it is connecting, with no code yet', /Connecting/.test(first.text) && !first.code && !first.qr, JSON.stringify(first));

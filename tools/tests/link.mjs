@@ -9,9 +9,7 @@ let fails = 0; const ok = (name, cond, extra = '') => { console.log((cond ? 'PAS
 const noRO = ver === '63', old = await launch(noRO ? 64 : Number(ver) || ver);
 const tv = await old.page(); if (noRO) await tv.init('try { delete window.ResizeObserver; } catch (e) {}');
 const t0 = Date.now(); await tv.goto(SITE, 300);
-const menu = await tv.wait(`!!document.querySelector('.menu [data-go="host"]')`, 8000); const tMenu = Date.now() - t0;
-ok(`[Chromium ${old.version.split('/')[1]}] the menu is on the screen (${tMenu} ms), with Host game inside the first screen`, menu && await tv.eval(`(function(){var r=document.querySelector('[data-go="host"]').getBoundingClientRect();return r.top>0&&r.bottom<innerHeight&&document.documentElement.scrollHeight<=innerHeight})()`));
-const t1 = Date.now(); await tv.click('[data-go="host"]');
+const t1 = t0; // the front page on a big screen opens its table by itself: there is no menu to press
 const live = await tv.wait(`!!document.querySelector('.tour-join .qr svg')`, 12000); const tLobby = Date.now() - t1;
 const lob = JSON.parse(await tv.eval(`JSON.stringify({code:(document.querySelector('.tour-code strong')||{}).textContent, url:(document.querySelector('.tour-url b')||{}).textContent, link: GC_BOOT.notes.link, kind: GC.session.host.link.kind, lite: !!GC.session.host.link.lite, online: GC.session.host.link.online(), stage: GC_BOOT.stage})`));
 ok(`hosting reaches a lobby with a code to scan and a four-letter code in ${tLobby} ms`, live && /^[A-Z]{4}$/.test(lob.code || ''), JSON.stringify(lob));
@@ -55,6 +53,6 @@ ok('the turn is played out and handed to the next house', !!handed, JSON.stringi
 await phones[1].bringToFront(); const next = await phones[1].waitForSelector('.pad-body [data-act="roll"]', { timeout: 15000 }).then(() => true, () => false);
 ok('the next house’s phone is offered the dice', next);
 ok('no errors on the television or the phones', tv.errors.length === 0 && errs.length === 0 && end.errs.length === 0, JSON.stringify(tv.errors.concat(errs, end.errs)));
-console.log(`  timings on this machine: menu ${tMenu} ms, lobby with code ${tLobby} ms`);
+console.log(`  timing on this machine: a lobby with its code ${tLobby} ms after the page was opened, nothing pressed`);
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASS');
 await browser.close(); await old.close(); process.exit(fails ? 1 : 0);

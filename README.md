@@ -6,11 +6,14 @@ An original trading board game for 3 to 8 players. The big screen is the board; 
 
 **Play it:** https://vaibhavshrishail-bit.github.io/Mobius-Strip/
 
-Open the site on a TV or laptop and choose **Host game**. Each player scans the QR code
+Open the site on a TV or laptop. That is all the big screen needs: it opens a table by itself and shows a QR code.
+Each player scans the QR code
 (or opens the site and enters the four-letter table code) and their phone becomes their controller:
 roll, claim, bid, build, mortgage and trade.
 
-- On a big screen the game opens on a one-screen menu: Host game, Play on one screen, and small buttons for joining, how to play and settings. Nothing scrolls. A phone opens on the box for the table code instead
+- The big screen is a display. Opening the front page on it puts a table and its code on screen straight away, with nothing to press. The first phone to sit down is the **host phone**: it adds rivals, picks the settings, starts the game, pauses it, sets the speed, calls the last round, skips the awards and sets up the next game. It also runs the big screen itself (larger text, Calm, sound, showing the join code again) and can close the table for a fresh one. If the host phone goes home or runs flat, any seated phone can take over as host. The big screen's own buttons still work for anyone who prefers a remote or a mouse
+- A big screen that reloads comes back to the table it was showing (a game for up to three hours, a lobby for half an hour). A game that comes back with no phone at it shows its code, and after three minutes is set aside for a fresh table
+- The menu (Host game, Play on one screen, joining, how to play, settings) is one press away: Leave in the lobby, or `?menu=1` on the address. A phone opens on the box for the table code instead
 - A television's remote works throughout the menu and the lobby: the arrows move a ring from button to button, OK presses, Back closes. A pointer remote presses the same buttons. Back never drops a table by accident
 - Hosting always reaches a lobby. The code to join appears the moment the link for phones is up; if the link cannot be made, the lobby says so and offers to try again or to play on one screen. If the table cannot be set up at all, the screen says what failed instead of stopping on an empty board
 
@@ -22,7 +25,7 @@ roll, claim, bid, build, mortgage and trade.
 - Joining takes a name and one tap: a sigil, colour and jingle are picked from those still free, and **Make it yours** opens all 24 of each. The colours are measured to sit apart from every colour the board itself uses
 - During play the big screen keeps its tools behind one Menu button and shows the table code, with the QR code one button away
 - The big screen shows who plays next, and the next player's phone gets a heads-up on whatever tab it is on
-- Need to stop early? The captain can call the last round from a phone or from the Menu: every house finishes the round being played, then the game ends with the usual chart and awards. It can be called off again
+- Need to stop early? The host phone can call the last round (so can the Menu on the big screen): every house finishes the round being played, then the game ends with the usual chart and awards. It can be called off again
 - The stop a house is heading for lights up the moment the dice settle
 - The roll is the main event: large dice tumble in the spotlight, land with the total, and the card names the stop the house is heading for. Doubles turn gold
 - Tokens hop from stop to stop with a soft tap and a fading trail, coins count up and down on the house plates, and a ring finds the token whose turn begins
@@ -45,9 +48,9 @@ roll, claim, bid, build, mortgage and trade.
 - Four Favor and Fate cards act only on the richest house, the one worth most counting coins, stops and buildings: two grant free passage on its stops, two hold its tolls to 300 for two rounds
 - The richest house, which four cards act on, is the one worth most as the card is turned over (coins, stops at their price or half if mortgaged, buildings at cost, less debt). The card names it and its worth, and the effect stays with that house
 - Rival houses chase the goals and deal with each other for them. They answer a person's offer but never put one in front of a person
-- Every house picks one of 24 jingles, played on the big screen when its turn starts. The captain or the big screen can set them to every turn, the first round only, or off
+- Every house picks one of 24 jingles, played on the big screen when its turn starts. The host phone or the big screen can set them to every turn, the first round only, or off
 - A proper ending: the screen wears a gold edge in the last round, then a podium, confetti, and an award for every house at the table, such as The Traveler, Paying the Troll and Lost in the Mist
-- The awards are read out one at a time on the big screen before the result, each with its house's jingle. Phones give nothing away until they have been, and the captain or the big screen can skip
+- The awards are read out one at a time on the big screen before the result, each with its house's jingle. Phones give nothing away until they have been, and the host phone or the big screen can skip
 - While the table fills, every seated phone can try its dice: hold to shake them beside its name on the big screen, let go to throw. It teaches the move and proves the sound works
 - A Calm switch on the big screen for a television that struggles: the fog stands still and there is no confetti, coin rain, flying or tumbling dice, road marks or turn ring
 - Between rounds the big screen runs an award race: one award and the house in front for it, a different one each round, starting with the houses furthest behind
@@ -156,8 +159,9 @@ The badge at the top of this page answers that, and it keeps itself up to date. 
   lobby with a remote's arrows, OK and Back, hosts a table, plays a game through to the result and the rematch,
   scans the QR code off the screen, and checks what the lobby says when the phone link is down. It also hosts from
   an old engine with phones in separate browsers over a real WebSocket relay, tries the screens different
-  televisions report (Fire TV's half-size screen, a touch television, a phone on its side), and measures the space
-  between items on a browser without `gap`.
+  televisions report (Fire TV's half-size screen, a touch television, a phone on its side), runs a whole table
+  from the host phone without pressing anything on the big screen, and measures the space between items on a
+  browser without `gap`.
 - **After every publish, and once a day:** the published site over the real phone link. A big screen hosts, one phone
   joins by the QR address and another by typing the code (on the small client older browsers use), a game starts, a
   phone takes a turn, and a phone that reloads keeps its seat.
@@ -172,6 +176,11 @@ To run the same checks on a computer with Node 22 and Google Chrome:
     node engines.mjs        # fetches the old browser builds, once (about 500 MB)
     node run.mjs            # everything; or name groups: node run.mjs tv-63 screens
     node run.mjs live       # the published site over the real link
+
+Two things a phone cannot do for the big screen, because browsers only allow them after a press on the screen
+itself: going full screen, and (on browsers from 2020 on) starting sound. A television's own browser can hide its
+bars by itself (on Samsung: browser menu, Settings, General, Hide Tabs and Toolbar automatically), and one press of OK
+on the remote starts the sound.
 
 What no automated check can see: a physical television's remote, its sound, how smoothly it draws, and whether its
 browser really goes full screen. Those need a person in front of the set; `?debug=1` puts what the set reports on

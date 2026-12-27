@@ -1,0 +1,82 @@
+// The big screen as a display only. Nothing on it is pressed in this check: the front page opens a table by itself,
+// the first phone to sit is the host phone, and that phone does everything the screen's own buttons can do. Also: a
+// big screen that reloads comes back to its table, and the host phone can close the table for a fresh one.
+import { chromium } from 'playwright-core'; import { CHROME } from './lib.mjs';
+const SITE = 'http://127.0.0.1:8767/';
+const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox'] });
+let fails = 0; const ok = (name, cond, extra = '') => { console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond || !extra ? '' : '  [' + String(extra).slice(0, 300) + ']')); if (!cond) fails++; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), errors = [];
+const tvCtx = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+const tv = await tvCtx.newPage(); tv.on('pageerror', (e) => errors.push('big screen: ' + String(e).slice(0, 160)));
+const phone = async (name, code) => {
+  const p = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })).newPage(); p.on('pageerror', (e) => errors.push(name + ': ' + String(e).slice(0, 160)));
+  await p.goto(`${SITE}#join-${code}`); await p.waitForSelector('#house-name', { timeout: 15000 }); await p.fill('#house-name', name); await p.locator('form button[type="submit"]').first().click();
+  await p.waitForFunction(() => /You are seated as/.test(document.body.innerText), null, { timeout: 15000 }); return p;
+};
+const openFolds = (p) => p.evaluate(() => document.querySelectorAll('details.fold').forEach((d) => { d.open = true; }));
+const T = (fn, arg) => tv.evaluate(fn, arg);
+try {
+  await tv.goto(SITE); const up = await tv.waitForSelector('.tour-code strong', { timeout: 15000 }).then(() => true, () => false);
+  const code = up ? (await tv.textContent('.tour-code strong')).trim() : '';
+  ok('the front page opens a table by itself and says the first phone to join is the host', up && /first phone to join is the host/.test(await T(() => document.querySelector('.tour-panel').innerText)), code);
+  const a = await phone('Ada', code), b = await phone('Ben', code); await sleep(600);
+  ok('the first phone to sit is the host phone, and the big screen says whose it is', await T(() => { const s = window.GC.session.host.state; return s.players.find((p) => p.id === s.captain).name; }) === 'Ada' && /Ada’s phone is the host/.test(await T(() => document.querySelector('.tour-panel').innerText)));
+  ok('the host phone says so, and offers the table and big-screen controls; the other phone waits for it', /Your phone is the host/.test(await a.innerText('#app')) && await a.locator('[data-act="start"]').count() > 0 && await a.locator('[data-act="screen"]').count() >= 7 && await b.locator('[data-act="start"], [data-act="screen"], [data-act="closeTable"]').count() === 0 && /Ada’s phone is the host/.test(await b.innerText('#app')));
+  const refused = await b.evaluate(async () => { try { const r = await window.GC.session.phone.send({ k: 'screen', what: 'calm', v: true }); return r === false || (r && r.ok === false) ? 'refused' : 'sent'; } catch (e) { return 'refused'; } });
+  await sleep(500);
+  ok('a phone that is not the host cannot change the big screen', await T(() => !document.querySelector('.stage').classList.contains('calm')), refused);
+
+  // the host phone has gone: another phone takes over (it asks once more first), and hands back
+  await b.locator('[data-act="hostTake"]').first().click(); await sleep(300); const askedHost = /Tap again/.test(await b.locator('[data-act="hostTake"]').first().innerText()); await b.locator('[data-act="hostTake"]').first().click();
+  const took = await tv.waitForFunction(() => { const s = window.GC.session.host.state; return s.players.find((p) => p.id === s.captain).name === 'Ben'; }, null, { timeout: 8000 }).then(() => true, () => false);
+  await sleep(400); const benHosts = await b.locator('[data-act="start"]').count() > 0 && await a.locator('[data-act="start"]').count() === 0;
+  await a.locator('[data-act="hostTake"]').first().click(); await sleep(300); await a.locator('[data-act="hostTake"]').first().click();
+  await tv.waitForFunction(() => { const s = window.GC.session.host.state; return s.players.find((p) => p.id === s.captain).name === 'Ada'; }, null, { timeout: 8000 }).catch(() => {});
+  ok('another phone can take over as host (it asks once more first), and there is still only one host', askedHost && took && benHosts && await T(() => { const s = window.GC.session.host.state; return s.players.find((p) => p.id === s.captain).name; }) === 'Ada');
+
+  // settings and rivals from the host phone
+  await a.locator('[data-act="addRival"]').first().click(); await sleep(500);
+  await openFolds(a); await a.locator('[data-act="length"][data-v="sprint"]').first().click(); await sleep(400);
+  ok('the host phone adds a rival and sets the game length', await T(() => { const s = window.GC.session.host.state; return s.players.length === 3 && s.length === 'sprint'; }));
+  await openFolds(a); await a.locator('[data-act="screen"][data-what="calm"][data-v="1"]').first().click();
+  const calmOn = await tv.waitForFunction(() => document.querySelector('.stage').classList.contains('calm'), null, { timeout: 8000 }).then(() => true, () => false);
+  await openFolds(a); await a.locator('[data-act="screen"][data-what="calm"][data-v="0"]').first().click();
+  const calmOff = await tv.waitForFunction(() => !document.querySelector('.stage').classList.contains('calm'), null, { timeout: 8000 }).then(() => true, () => false);
+  ok('the host phone turns Calm on and off on the big screen', calmOn && calmOff);
+  await openFolds(a); await a.locator('[data-act="screen"][data-what="mute"][data-v="1"]').first().click(); await sleep(500);
+  const muted = await T(() => window.GC.session.tv.muted === true);
+  await openFolds(a); await a.locator('[data-act="screen"][data-what="mute"][data-v="0"]').first().click(); await sleep(500);
+  ok('the host phone turns the big screen’s sound off and on', muted && await T(() => window.GC.session.tv.muted === false));
+
+  // the big screen reloads in the lobby: same table, seats kept
+  await sleep(4500); await tv.reload(); await tv.waitForSelector('.tour-code strong', { timeout: 15000 });
+  ok('a big screen that reloads in the lobby comes back to the same table with its houses', (await tv.textContent('.tour-code strong')).trim() === code && await T(() => window.GC.session.host.state.players.length) === 3);
+
+  await openFolds(a); await a.locator('[data-act="speed"][data-v="fast"]').first().click().catch(() => {});
+  await a.locator('[data-act="start"]').first().click();
+  ok('the host phone starts the game', await tv.waitForFunction(() => window.GC.session.host.state.phase === 'playing', null, { timeout: 15000 }).then(() => true, () => false));
+  await sleep(3000);
+  for (const p of [a, b]) { const d = p.locator('button').filter({ hasText: /^(OK|Got it)$/ }).first(); if (await d.isVisible().catch(() => false)) await d.click().catch(() => {}); }
+  await a.locator('nav button, .tabs button').filter({ hasText: 'Table' }).first().click(); await sleep(400);
+  await a.locator('[data-act="screen"][data-what="qr"]').first().click();
+  ok('during the game the host phone puts the join code back on the big screen', await tv.waitForFunction(() => { const q = document.querySelector('.qrsheet'); return q && !q.hidden && !!q.querySelector('svg'); }, null, { timeout: 8000 }).then(() => true, () => false));
+  await a.locator('[data-act="pause"]').first().click(); const paused = await tv.waitForFunction(() => window.GC.session.host.state.paused === true, null, { timeout: 8000 }).then(() => true, () => false);
+  await a.locator('[data-act="pause"]').first().click(); await tv.waitForFunction(() => window.GC.session.host.state.paused === false, null, { timeout: 8000 }).catch(() => {});
+  ok('the host phone pauses and resumes the game', paused && await T(() => window.GC.session.host.state.paused === false));
+
+  // the big screen reloads in the middle of the game
+  const round = await T(() => window.GC.session.host.state.round); await sleep(4500); await tv.reload();
+  const backIn = await tv.waitForFunction(() => window.GC && window.GC.session && window.GC.session.host && window.GC.session.host.state.phase === 'playing', null, { timeout: 15000 }).then(() => true, () => false);
+  ok('a big screen that reloads during a game comes back to that game', backIn && await T(() => window.GC.session.host.state.code) === code && await T(() => window.GC.session.host.state.round) >= round);
+  await a.waitForFunction(() => !!document.querySelector('[data-act="closeTable"]'), null, { timeout: 15000 }).catch(() => {});
+
+  // the host phone closes the table: two taps, then a fresh table on the big screen
+  await a.locator('[data-act="closeTable"]').first().click(); await sleep(400);
+  const armed = /Tap again/.test(await a.locator('[data-act="closeTable"]').first().innerText()); await a.locator('[data-act="closeTable"]').first().click();
+  const fresh = await tv.waitForFunction((old) => { const c = document.querySelector('.tour-code strong'); return c && c.textContent.trim() !== old && window.GC.session.host.state.players.length === 0; }, code, { timeout: 15000 }).then(() => true, () => false);
+  ok('the host phone closes the table (it asks once more first) and the big screen opens a fresh one with a new code', armed && fresh, await T(() => (document.querySelector('.tour-code strong') || {}).textContent));
+  ok('the phones are told the table is closed', await b.waitForFunction(() => /This table is closed/.test(document.body.innerText), null, { timeout: 10000 }).then(() => true, () => false));
+  ok('no script errors on the big screen or the phones', errors.length === 0, errors.join(' | '));
+} catch (e) { ok('the check ran to the end', false, String(e && e.message || e).slice(0, 300)); }
+console.log(fails ? `\n${fails} FAILED` : '\nALL PASS');
+await browser.close(); process.exit(fails ? 1 : 0);

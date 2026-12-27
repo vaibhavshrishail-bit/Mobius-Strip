@@ -61,7 +61,7 @@ jobs:
           - tv-76
           - tv-86
           - tv-new linkdown
-          - screens
+          - screens hostphone
           - spacing
     defaults:
       run:
