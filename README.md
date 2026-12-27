@@ -51,7 +51,7 @@ roll, claim, bid, build, mortgage and trade.
 - Between rounds the big screen runs an award race: one award and the house in front for it, a different one each round, starting with the houses furthest behind
 - Tonight's scoreboard: once a game has been played, the lobby shows every house's wins and awards for the evening, on the big screen and on the phones, and keeps counting through every rematch
 - Time left: the big screen shows how long the rest of the game should take at the pace this table is actually playing, to the nearest five minutes
-- Slow, Normal and Fast playback (a new table starts at Slow), and a pause any player can use
+- Slow, Normal and Fast playback (a new table starts at Normal), and a pause any player can use
 - Nothing happens to a house silently: trade offers and their answers, the opening hand and the final round pop up on the phones involved, and a bar on every tab says when the table is waiting on you
 - Less at once: the Twist and the homecoming explain themselves once per house and then just play; a phone hears about an auction only if it joined it; a trade starts as stops and coins, with truces and free passage one tap away
 - Read from the couch: the words under the stops, realm names, plate notes and the desk are set larger, and the Larger text switch now reaches the board and plates too
@@ -112,12 +112,12 @@ What makes that work:
 - Phones reach a table through one of two clients for the same relay: the full Supabase client, or a small one in
   `js/net.js` for browsers that cannot read the full one (anything before 2022). `?link=lite` forces the small one.
 - **Quality tiers.** Standard has every effect. Compatibility is the same game with fewer moving effects (it starts
-  in Calm). Basic has no animation at all and no film. Every screen starts on Standard: what an older browser lacks in
+  in Calm). Basic keeps the board still and starts films on the lighter stream. Every screen starts on Standard: what an older browser lacks in
   page features says nothing about how well a television draws or plays video. Frames are counted while the game runs,
   and a screen that draws fewer than 20 a second for eight seconds moves down to Compatibility by itself (and to Basic
   if it is then still under 10). It never moves back up by itself and never overrides a choice made by hand, under
   Settings on the menu, in the Menu during a game, or with `?tier=standard|compat|basic|auto`.
-- **The lobby film** plays by itself on every tier but Basic. It needs no help from the tier: it moves to its lighter
+- **The lobby film** starts on every tier unless the viewer prefers reduced motion. It switches to the lighter
   stream if frames are dropped and to its still picture if the browser cannot play it.
 - **Full screen.** The menu and the lobby have a Full screen button, which uses whichever name the browser gives the
   call (browsers before 2021 only know a prefixed one). A television's own browser can also hide its bars: on Samsung,
@@ -212,3 +212,26 @@ node cinema/test.mjs
 ```
 
 The first test runs 180 games through the rules and bot engines, then checks playback and cleanup with a simulated screen. To check the real browser, start a table with rivals, call the last round and finish it. Skip or complete the awards. Check that the podium and rematch appear before the movie finishes. Toggle the chart, replay, expand and start a new game mid-replay. With Calm turned on, confirm the chart appears first. If the optional film module or canvas is unavailable, the chart and standings still work.
+
+
+## Playability checks
+
+Open [the game](https://vaibhavshrishail-bit.github.io/Mobius-Strip/) with the capital M and S. Start a fresh table for a new release. Let any in-progress match finish before refreshing the host.
+
+- Select Host game on the TV. Join using the QR or the four letters. The first phone can add AI rivals to reach three houses. The preview is private to that phone. Try a claim or auction, then return to the lobby. Starting the game closes practice.
+- First game selects Sprint with a 60 second turn clock and first-round jingles. Classic uses Standard with the same clock and every-turn jingles. Epic uses Saga without a turn timer. All three use Normal playback. Individual settings remain available.
+- On Play, expand Goals and pin one. Check a claim, send a stop to auction and verify that a spent One Bid bidder cannot raise. The first building prompts about unfinished goals. Raising funds previews the sale and mortgage list before confirmation.
+- At the goal reveal, each star marks the first house. Check that all award amounts match the log. The final winner still comes from the game standings.
+- Check both films with normal and reduced motion. Check Basic via `?tier=basic` on the game URL. If playback fails the lobby stays interactive and the results chart works independently.
+
+Before updating the Pages branch, run the following from the repository root. The tests use simulated screens. Verify actual QR scanning, audio and video on the target television as a separate device check.
+
+```sh
+python3 tools/stamp.py
+python3 tools/stamp.py --check
+node tools/check-compat.mjs
+node tools/test-playability.mjs
+node cinema/test.mjs
+node cinema/test-citadels.mjs
+node cinema/test-finale.mjs
+```

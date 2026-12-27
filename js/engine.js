@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, GOALS, OMENS, goalNeed, roundsFor, twinOf, sideOf, cardText, diceFor, speedX, passWords, goalBase } from './data.js?v=1d9d78ac';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, GOALS, OMENS, goalNeed, roundsFor, twinOf, sideOf, cardText, diceFor, speedX, passWords, goalBase } from './data.js?v=358f04a3';
 export { roundsFor };
 
 let NOW = 0;
@@ -1119,7 +1119,7 @@ function playIntent(state, pid, it) {
       startAuction(state, t.offer, 'decline'); return ok();
     case 'bid': {
       const a = state.auction; if (!a) return err('No auction is running.');
-      if (it.lot != null && it.lot !== a.lot) return err('That auction has ended.');
+      if (NOW >= a.ends || (it.lot != null && it.lot !== a.lot)) return err('That auction has ended.');
       const status = bidStatus(state, pid);
       if (status === 'spent') return err('One Bid: you have made your bid on this lot.');
       if (status !== 'ready') return err(status === 'short' ? 'You cannot cover the next bid.' : 'You cannot bid on this lot.');
@@ -1133,7 +1133,7 @@ function playIntent(state, pid, it) {
     }
     case 'pass': {
       const a = state.auction; if (!a) return err('No auction is running.');
-      if (it.lot != null && it.lot !== a.lot) return err('That auction has ended.');
+      if (NOW >= a.ends || (it.lot != null && it.lot !== a.lot)) return err('That auction has ended.');
       if (a.high === pid) return err('You hold the high bid.');
       if (!a.passed.includes(pid)) a.passed.push(pid);
       if (auctionSettled(state)) finishAuction(state);

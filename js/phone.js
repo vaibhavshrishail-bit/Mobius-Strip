@@ -1,18 +1,18 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=1d9d78ac';
-import * as E from './engine.js?v=1d9d78ac';
-import { fxTime } from './host.js?v=1d9d78ac';
-import { icon, money, esc, die, lumen } from './icons.js?v=1d9d78ac';
-import { stopArt } from './art.js?v=1d9d78ac';
-import { howStrip } from './howto.js?v=1d9d78ac';
-import { eventCard, cardHtml, tradeList } from './cards.js?v=1d9d78ac';
-import { storyHtml, wireStory } from './story.js?v=1d9d78ac';
-import { resultFile } from './share.js?v=1d9d78ac';
-import { Sound } from './sound.js?v=1d9d78ac';
-import { confetti } from './alive.js?v=1d9d78ac';
-import { goalBoard, goalsWhen } from './goals.js?v=1d9d78ac';
-import { goalShort } from './data.js?v=1d9d78ac';
+import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=358f04a3';
+import * as E from './engine.js?v=358f04a3';
+import { fxTime } from './host.js?v=358f04a3';
+import { icon, money, esc, die, lumen } from './icons.js?v=358f04a3';
+import { stopArt } from './art.js?v=358f04a3';
+import { howStrip } from './howto.js?v=358f04a3';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=358f04a3';
+import { storyHtml, wireStory } from './story.js?v=358f04a3';
+import { resultFile } from './share.js?v=358f04a3';
+import { Sound } from './sound.js?v=358f04a3';
+import { confetti } from './alive.js?v=358f04a3';
+import { goalBoard, goalsWhen } from './goals.js?v=358f04a3';
+import { goalShort } from './data.js?v=358f04a3';
 
 const list = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '');
 // When a house's jingle plays, under each setting the table can choose.
@@ -370,7 +370,8 @@ export class Phone {
     }
     if (!s.auction || s.paused) return;
     const left = Math.max(0, s.auction.ends - Date.now() - (this.skew || 0)), full = s.auction.high ? RULES.auctionBidMs : RULES.auctionOpenMs;
-    this.root.querySelectorAll('.auction-time').forEach(el => { el.textContent = Math.ceil(left / 1000) + 's'; });
+    this.root.querySelectorAll('.auction-time').forEach(el => { el.textContent = left ? Math.ceil(left / 1000) + 's' : 'Closing'; });
+    if (!left) this.root.querySelectorAll('.auction [data-act="bid"],.auction [data-act="pass"],.auction [data-act="bidJoin"]').forEach(b => { b.disabled = true; });
     this.root.querySelectorAll('.clock i').forEach(bar => { bar.style.width = Math.min(100, left / full * 100) + '%'; bar.parentElement.classList.toggle('late', left < 3000); });
   }
 
@@ -514,6 +515,7 @@ export class Phone {
     this.renderNotice();
     if (!s) return this.once('wait', () => this.viewConnecting());
     const me = this.actor();
+    if (this.sheet && this.sheet.practice && s.phase !== 'lobby') { this.sheet = null; this.renderSheet(); }
     this.root.dataset.phase = s.phase;
     this.root.querySelector('.pad').classList.toggle('night', !!me && s.phase === 'playing' && sideOf(me.pos) === 'below');
     if (s.phase !== 'playing' || !me) { this.$need.hidden = true; this.root.querySelector('.pad').classList.remove('has-need'); }

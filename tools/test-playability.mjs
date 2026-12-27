@@ -25,6 +25,7 @@ assert.equal(STOPS[stop].name, 'Castle Black');
 const purchase = structuredClone(s);
 send(me, {k:'decline'});
 const lot = s.auction.lot;
+assert(!E.applyIntent(structuredClone(s),me,{k:'bid',lot,amt:75},s.auction.ends).ok);
 assert(!E.applyIntent(s,me,{k:'bid',lot:lot-1,amt:75},1000).ok);
 assert(!E.applyIntent(s,me,{k:'pass',lot:lot-1},1000).ok);
 send(me, {k:'bid',lot,amt:75});
@@ -91,3 +92,9 @@ assert.match(plan.lines[0],/Mortgage Castle Black/);
 assert(E.applyIntent(debt,me,{k:'raise'},2000).ok);
 assert.equal(E.getP(debt,me).cash,plan.left);
 console.log('Captain permissions, practice isolation, claim guidance and fundraising preview passed.');
+
+const { skyline } = await import('../js/board.js');
+assert.equal(skyline(0),'');
+for (let level=1; level<=4; level++) assert.equal(skyline(level).split('<i>').length-1,level);
+assert.match(skyline(5),/Citadel/);
+console.log('Building levels and citadel markers passed.');

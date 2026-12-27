@@ -123,8 +123,8 @@
   }
 
   // ---------- quality tiers ----------
-  // standard: everything. compat: the same game with fewer moving effects and a still picture in place of the film.
-  // basic: no animation at all, every state drawn at once. Chosen from what the browser showed it can do, and from how
+  // standard: everything. compat: the same game with fewer moving effects and lighter films.
+  // basic: a still board and lighter films. Chosen from what the browser showed it can do, and from how
   // fast it draws; the table can override it from the Menu, or with ?tier=standard|compat|basic.
   var TIERS = ['standard', 'compat', 'basic'];
   B.tierOf = function () {

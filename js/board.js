@@ -3,10 +3,10 @@
 // At the right-hand end the strip makes its half twist: a token riding the top goes off the edge and
 // comes back in on the left along the underside, and the other way round.
 // An SVG holds the two skies and the strip, so it stays sharp at any size. Tiles and tokens are DOM.
-import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=1d9d78ac';
-import { tollNow, tollFree } from './engine.js?v=1d9d78ac';
-import { icon, lumen, esc } from './icons.js?v=1d9d78ac';
-import { stopArt } from './art.js?v=1d9d78ac';
+import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=358f04a3';
+import { tollNow, tollFree } from './engine.js?v=358f04a3';
+import { icon, lumen, esc } from './icons.js?v=358f04a3';
+import { stopArt } from './art.js?v=358f04a3';
 
 export const W = 1920, H = 1080;
 const X0 = 34, PITCH = 98, TILE_W = 92;       // eighteen columns, one per pair of twins
@@ -107,6 +107,15 @@ const SPOTS = [
 ];
 const SIZES = ['s1', 's2', 's3', 's3', 's5', 's5', 's7', 's7'];
 
+// Small cut-paper buildings in the existing 34px band. No overlays on the artwork or toll.
+export function skyline(level) {
+  if (!level) return '';
+  const fort = level >= 5;
+  const lodge = '<i><svg viewBox="0 0 14 20" aria-hidden="true"><path fill="#fff1ce" d="M1 9h12v10H1z"/><path fill="#cc8659" stroke="none" d="M9 9h4v9H9z"/><path fill="var(--oc)" d="M.5 10 7 2l6.5 8z"/><path fill="#28334f" stroke="none" d="M5 13h4v6H5z"/></svg></i>';
+  const fortArt = '<svg viewBox="0 0 36 26" width="36" height="26" aria-hidden="true"><path fill="#ffedbe" d="M10 24V9h16v15z"/><path fill="var(--oc)" d="M9 10 18 1l9 9z"/><path fill="#ce9465" d="M2 24V8h3v3h3V8h3v16zm23 0V8h3v3h3V8h3v16z"/><path fill="#28334f" d="M15 24v-6q3-6 6 0v6zm2-12h2v2h-2z"/></svg>';
+  return `<span class="pips estate${fort ? ' citadel' : ''}" role="img" aria-label="${fort ? 'Citadel' : level + (level === 1 ? ' lodge' : ' lodges')}">${fort ? fortArt : lodge.repeat(level)}</span>`;
+}
+
 export class Board {
   constructor(root) {
     this.root = root; this.stopEls = []; this.tokenEls = {}; this.shown = {}; this.gone = new Set(); this.moving = null;
@@ -178,13 +187,15 @@ export class Board {
       if (owner) {
         const dark = tollFree(state, s.id); // mortgaged, and collecting nothing
         const toll = dark ? '' : s.type === 'works' ? `${tollNow(state, s.id, 1)}× roll` : String(tollNow(state, s.id));
-        pips = o.m ? '' : o.lv >= 5 ? `<span class="pips citadel">${icon('tower', 18)}</span>` : o.lv > 0 ? `<span class="pips">${'<i></i>'.repeat(o.lv)}</span>` : '';
+        pips = o.m ? '' : skyline(o.lv);
         html = `<span class="holder">${icon(owner.sigil, 18)}</span>${dark ? '<em>no toll</em>' : `<span class="toll ${s.type === 'works' ? 'words' : toll.length > 3 ? 'long' : ''}">${s.type === 'works' ? '' : '<small>toll</small>'}${toll}</span>`}`;
       } else html = s.price ? `<span class="price">${lumen(14)}${s.price}</span>` : s.rate ? `<span class="plain">pay ${Math.round(s.rate * 100)}%</span>` : `<span class="plain">${FOOT[s.type] || ''}</span>`;
       const key = (owner ? owner.color : '') + html + pips;
       if (el.dataset.key === key) return; el.dataset.key = key;
       el.classList.toggle('owned', !!owner); el.classList.toggle('mortgaged', !!(owner && o.m));
       if (owner) el.style.setProperty('--oc', owner.color); else el.style.removeProperty('--oc');
+      el.classList.toggle('developed', !!pips);
+      el.classList.toggle('fortified', !!pips && o.lv >= 5);
       foot.innerHTML = html; built.innerHTML = pips;
     });
   }
@@ -196,6 +207,7 @@ export class Board {
       let el = this.tokenEls[p.id];
       if (!el) { el = document.createElement('div'); el.className = 'token'; this.tokens.appendChild(el); this.tokenEls[p.id] = el; this.shown[p.id] = p.pos; }
       const key = p.sigil + p.color; if (el.dataset.key !== key) { el.dataset.key = key; el.style.setProperty('--pc', p.color); el.innerHTML = icon(p.sigil, 26); }
+      el.title = p.name;
       el.classList.toggle('out', !!p.out); el.classList.toggle('lost', !!p.inMists);
       el.classList.toggle('active', !!state.turn && state.turn.p === p.id && state.phase === 'playing');
     });

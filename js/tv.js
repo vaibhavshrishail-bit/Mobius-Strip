@@ -1,18 +1,18 @@
-import { LobbyFilm } from './lobby-film.js?v=1d9d78ac';
+import { LobbyFilm } from './lobby-film.js?v=358f04a3';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { goalShort, STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=1d9d78ac';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=1d9d78ac';
-import { Board, W, H } from './board.js?v=1d9d78ac';
-import { fxTime, ROUND_BEAT } from './host.js?v=1d9d78ac';
-import { confetti, standingsBars, podium } from './alive.js?v=1d9d78ac';
-import { eventCard, cardHtml } from './cards.js?v=1d9d78ac';
-import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=1d9d78ac';
-import { howStrip } from './howto.js?v=1d9d78ac';
-import { Sound, stingOf } from './sound.js?v=1d9d78ac';
-import { storyHtml, wireStory } from './story.js?v=1d9d78ac';
-import { icon, money, esc, die, lumen } from './icons.js?v=1d9d78ac';
+import { goalShort, STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=358f04a3';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=358f04a3';
+import { Board, W, H } from './board.js?v=358f04a3';
+import { fxTime, ROUND_BEAT } from './host.js?v=358f04a3';
+import { confetti, standingsBars, podium } from './alive.js?v=358f04a3';
+import { eventCard, cardHtml } from './cards.js?v=358f04a3';
+import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=358f04a3';
+import { howStrip } from './howto.js?v=358f04a3';
+import { Sound, stingOf } from './sound.js?v=358f04a3';
+import { storyHtml, wireStory } from './story.js?v=358f04a3';
+import { icon, money, esc, die, lumen } from './icons.js?v=358f04a3';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // The boot script's record of what this browser can do, its quality tier and its errors. Absent in tests that load the modules alone.
@@ -717,7 +717,10 @@ export class TV {
     const seatedNote = `table ${s.code}, ${s.players.length} seated`;
     if (BOOT && this.seatedSaid !== seatedNote) { this.seatedSaid = seatedNote; BOOT.note('lobby', seatedNote); }
     const where = url ? url.replace(/^https?:\/\//, '').replace(/#.*$/, '').replace(/\/(index\.html)?$/, '') : '';
-    const qr = link === 'live' && url ? qrSvg(url) : '';
+    if (link === 'live' && url && (this.joinAddress !== url || !this.joinGraphic)) {
+      this.joinAddress = url; this.joinGraphic = qrSvg(url);
+    }
+    const qr = link === 'live' && url ? this.joinGraphic : '';
     const linkNote = this.opts.local ? '' : this.opts.linkKind === 'live' ? (live ? 'Anyone can join from their own phone. No account needed.' : Date.now() - this.madeAt < 5000 ? 'Connecting the live link. Phones can join once it is up.' : 'The live link is not answering, so phones cannot join yet. Check this screen’s internet connection. If it stays down, close this table and choose “Play on one screen”.') : this.opts.linkKind === 'room' ? 'Phones signed in to this Claude account can join from anywhere.' : this.opts.linkLost ? 'This browser could not open the live link, so phones cannot join a table hosted here. Host on a laptop or a phone instead, and show that screen on the TV.' : this.opts.linkKind === 'tabs' ? (this.opts.inClaude ? 'The live link did not connect, so phones cannot reach this table yet. Close the table and host again.' : 'Preview link: other tabs in this browser can join.') : '';
     const night = s.night && s.night.games ? s.night : null;
     const tonight = () => {
@@ -862,7 +865,7 @@ export class TV {
     let calm = false;
     try { calm = localStorage.getItem('gc-calm') === 'on'; } catch (e) { /* storage unavailable */ }
     const reduced = this.quiet() && (this.still || this.tier === 'standard');
-    import('./citadels.js?v=1d9d78ac').then(({ mount }) => {
+    import('./citadels.js?v=358f04a3').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
       this.recap = mount(this.$ending, s, this.liveEnd === match && !calm && !reduced, this.muted, this.tier !== 'standard');
     }).catch(() => { /* Keep the interactive round chart. */ });
@@ -875,7 +878,7 @@ export function qrSvg(text) {
   try {
     const qr = window.qrcode(0, 'M'); qr.addData(text); qr.make();
     const n = qr.getModuleCount(); let d = '';
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + 2} ${r + 2}h1v1h-1z`;
-    return `<svg viewBox="0 0 ${n + 4} ${n + 4}" shape-rendering="crispEdges" role="img" aria-label="QR code to join this table"><rect width="100%" height="100%" fill="#fbf6e9"/><path d="${d}" fill="#1d2038"/></svg>`;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + 4} ${r + 4}h1v1h-1z`;
+    return `<svg viewBox="0 0 ${n + 8} ${n + 8}" shape-rendering="crispEdges" role="img" aria-label="QR code to join this table"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#0d1020"/></svg>`;
   } catch (e) { return ''; }
 }
