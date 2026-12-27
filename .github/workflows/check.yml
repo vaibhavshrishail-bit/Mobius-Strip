@@ -1,0 +1,106 @@
+name: Check the game
+
+# Answers "is everything working?" without anyone having to ask.
+#   - on every change to main: the code checks, then the game on old television browsers and odd screens
+#   - after every publish, and once a day: the published site, over the real phone link
+# A failure is emailed by GitHub to whoever pushed (or, for the daily run, to the repository's owner).
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: [pages-build-deployment]
+    types: [completed]
+  schedule:
+    - cron: '23 12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code:
+    name: Code and rules
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Every script and style sheet address carries the same version stamp
+        run: python3 tools/stamp.py --check
+      - name: Nothing an old television browser would choke on
+        run: node tools/check-compat.mjs
+      - name: Lobby film
+        run: node cinema/test.mjs
+      - name: Closing film
+        run: node cinema/test-finale.mjs
+      - name: Four Citadels ending
+        run: node cinema/test-citadels.mjs
+      - name: Film stream
+        run: node cinema/check-stream.mjs
+      - name: Playability
+        run: node tools/test-playability.mjs
+
+  televisions:
+    name: Televisions (${{ matrix.group }})
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        group:
+          - tv-63 link-63
+          - tv-69 link-69
+          - tv-76
+          - tv-86
+          - tv-new linkdown
+          - screens
+          - spacing
+    defaults:
+      run:
+        working-directory: tools/tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Old browser builds (kept between runs)
+        uses: actions/cache@v4
+        with:
+          path: tools/tests/.engines
+          key: engines-v1
+      - run: npm install --no-audit --no-fund
+      - run: node engines.mjs
+      - run: node run.mjs ${{ matrix.group }}
+      - name: Keep the screenshots if something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens-${{ strategy.job-index }}
+          path: tools/tests/shots
+          if-no-files-found: ignore
+
+  published:
+    name: The published site, over the real phone link
+    if: >-
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: tools/tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: node run.mjs live

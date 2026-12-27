@@ -1,0 +1,4 @@
+node_modules
+.engines
+shots
+package-lock.json

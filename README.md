@@ -1,5 +1,7 @@
 # Möbius
 
+[![Check the game](https://github.com/vaibhavshrishail-bit/Mobius-Strip/actions/workflows/check.yml/badge.svg)](https://github.com/vaibhavshrishail-bit/Mobius-Strip/actions/workflows/check.yml)
+
 An original trading board game for 3 to 8 players. The big screen is the board; every phone is a controller.
 
 **Play it:** https://vaibhavshrishail-bit.github.io/Mobius-Strip/
@@ -143,6 +145,38 @@ If the lobby still says the live link is not answering:
 2. Open the Supabase dashboard, pick the project, and press **Resume project** if it is paused. It takes a couple of minutes.
 3. Or choose **Play on one screen** and pass a single device round.
 
+## Is everything working?
+
+The badge at the top of this page answers that, and it keeps itself up to date. GitHub runs **Check the game**
+(`.github/workflows/check.yml`) by itself:
+
+- **On every change to `main`:** the version stamps, the old-browser code checker, the film and playability tests, and
+  then the game itself in real browsers: the Chromium builds that 2019 to 2022 televisions ship (63, 69, 76, 86) and
+  today's Chrome. On each one it starts the game, checks the menu fits screens from 720p to 4K, drives the menu and
+  lobby with a remote's arrows, OK and Back, hosts a table, plays a game through to the result and the rematch,
+  scans the QR code off the screen, and checks what the lobby says when the phone link is down. It also hosts from
+  an old engine with phones in separate browsers over a real WebSocket relay, tries the screens different
+  televisions report (Fire TV's half-size screen, a touch television, a phone on its side), and measures the space
+  between items on a browser without `gap`.
+- **After every publish, and once a day:** the published site over the real phone link. A big screen hosts, one phone
+  joins by the QR address and another by typing the code (on the small client older browsers use), a game starts, a
+  phone takes a turn, and a phone that reloads keeps its seat.
+
+Green means all of that passed. If something fails, GitHub emails whoever pushed the change (for the daily run, the
+repository's owner), and the run's page shows which check failed and why.
+
+To run the same checks on a computer with Node 22 and Google Chrome:
+
+    cd tools/tests
+    npm install
+    node engines.mjs        # fetches the old browser builds, once (about 500 MB)
+    node run.mjs            # everything; or name groups: node run.mjs tv-63 screens
+    node run.mjs live       # the published site over the real link
+
+What no automated check can see: a physical television's remote, its sound, how smoothly it draws, and whether its
+browser really goes full screen. Those need a person in front of the set; `?debug=1` puts what the set reports on
+screen to photograph.
+
 ## How it is built
 
 Plain HTML, CSS and JavaScript modules. No build step.
@@ -171,7 +205,7 @@ matters: browsers keep each file for ten minutes, and without it a visitor can g
 | `js/phone.js` | The controller |
 | `js/config.js` | Site settings |
 | `js/boot.js` | Runs first, on any browser: fills in missing features, picks the quality tier, handles the remote and Back, records errors, draws the diagnostics |
-| `tools/` | `stamp.py` and `check-compat.mjs`, used before publishing |
+| `tools/` | `stamp.py` and `check-compat.mjs`, used before publishing; `tools/tests/` holds the browser checks that GitHub runs |
 
 The big screen owns the game. Phones send small requests and receive the latest state. On the public
 site those messages travel over a Supabase Realtime broadcast channel named after the table code.

@@ -1,0 +1,12 @@
+{
+  "name": "mobius-checks",
+  "private": true,
+  "type": "module",
+  "description": "Browser checks for the game: old television engines, screen kinds, spacing, the phone link, and the published site.",
+  "dependencies": {
+    "jsqr": "^1.4.0",
+    "playwright-core": "1.48.0",
+    "pngjs": "^7.0.0",
+    "ws": "^8.18.0"
+  }
+}
