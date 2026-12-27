@@ -2,11 +2,11 @@
 // phones show the ones that concern their own house. Each card is the poster of the stop involved, a
 // label, a title and one or two plain lines. Everything a card says comes from the event itself, so a
 // card played back a few seconds late still tells the truth about that moment.
-import { STOPS, RULES, CARDS, SIDES, REALMS, REALM_STOPS, GOALS, OMENS, OMEN_WORD, goalText, goalShort, passWords, cardVoice, sideOf, twinOf, stopKind, bandStyle, MISTS_POS, diceFor } from './data.js?v=acbf30ec';
-import { stopArt } from './art.js?v=acbf30ec';
-import { howPic } from './howto.js?v=acbf30ec';
-import { goalStrip } from './goals.js?v=acbf30ec';
-import { icon, esc, lumen } from './icons.js?v=acbf30ec';
+import { STOPS, RULES, CARDS, SIDES, REALMS, REALM_STOPS, GOALS, OMENS, OMEN_WORD, goalText, goalShort, passWords, cardVoice, sideOf, twinOf, stopKind, bandStyle, MISTS_POS, diceFor } from './data.js?v=4d9e7c9c';
+import { stopArt } from './art.js?v=4d9e7c9c';
+import { howPic } from './howto.js?v=4d9e7c9c';
+import { goalStrip } from './goals.js?v=4d9e7c9c';
+import { icon, esc, lumen } from './icons.js?v=4d9e7c9c';
 
 const DECK_STOP = { favor: { above: 3, below: 20 }, fate: { above: 13, below: 25 } };
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -45,7 +45,7 @@ export function eventCard(state, f, ctx = {}) {
       const owner = P(f.to), twin = STOPS[twinOf(s.id)];
       return { tone: 'bad', label: 'Toll', title: s.name, line: `${p.name} pays ${owner.name}.`, detail: f.half ? `Toll ${num(f.full)}, halved for holding its twin, ${twin.name}.` : f.why ? `${cap(f.why)}.` : '', stop: s.id, who: p, to: owner, amt: '−' + num(f.amt) };
     }
-    case 'levy': return { tone: 'bad', label: 'Tithe', title: s.name, line: `${p.name} pays the bank.`, detail: f.min ? `The minimum of ${s.min}.` : `${Math.round(s.rate * 100)}% of a house worth ${num(f.worth)}.`, stop: s.id, who: p, amt: '−' + num(f.amt) };
+    case 'levy': return { tone: 'bad', label: 'Tithe', title: s.name, line: `${p.name} pays the bank.`, detail: f.min ? `The minimum of ${s.min}.` : `${Math.round(s.rate * 100)}% of their worth of ${num(f.worth)}.`, stop: s.id, who: p, amt: '−' + num(f.amt) };
     case 'card': {
       const c = CARDS[f.deck][f.i], side = f.side === 'below' ? 'below' : 'above';
       return { tone: f.deck, label: `${f.deck === 'fate' ? 'Fate' : 'Favor'}, drawn in the ${SIDES[side].short}`, title: c.does, voice: cardVoice(f.deck, f.i, side), line: `Drawn by ${p.name}.`, stop: DECK_STOP[f.deck][side], who: p, long: true };
@@ -70,7 +70,7 @@ export function eventCard(state, f, ctx = {}) {
         return { tone: 'good', label: `Tonight’s ${OMEN_WORD}`, title: o.name, line, stop: f.stop !== undefined ? f.stop : ctx.pos ? ctx.pos(f.p) : 0, who: p, amt: '+' + num(f.amt) };
       }
       if (f.why !== 'stipend') return null;
-      return { tone: 'good', label: 'Home again', title: STOPS[0].name, line: `${p.name} comes back up through the Twist and collects the Firstlight Stipend.`, detail: f.extra ? `${num(f.amt - f.extra)}, plus ${f.extra} for being ${f.small ? 'the smallest house' : 'one of the smaller houses'}.` : '', stop: 0, who: p, amt: '+' + num(f.amt) };
+      return { tone: 'good', label: 'Home again', title: STOPS[0].name, line: `${p.name} comes back up through the Twist and collects the Firstlight Stipend.`, detail: f.extra ? `${num(f.amt - f.extra)}, plus ${f.extra} for being ${f.small ? 'the player worth the least' : 'in the bottom half by worth'}.` : '', stop: 0, who: p, amt: '+' + num(f.amt) };
     }
     case 'goal': {
       // A public goal is reached. What it asked for is read from the game, which fixed it at the start.
@@ -83,18 +83,18 @@ export function eventCard(state, f, ctx = {}) {
       // The card says who was richest as it was turned over and what that house was worth, so nobody has to ask.
       const lead = P(f.to), was = f.worth !== undefined ? `, worth ${num(f.worth)}${f.next ? ` to ${P(f.next).name}’s ${num(f.nextWorth)}` : ''}` : '';
       if (f.kind === 'none') return f.why === 'self'
-        ? { tone: 'info', label: 'No effect', title: p.name, line: `${p.name} is the richest house right now${was}.`, detail: 'This card acts on the richest house, so it does nothing for the house that drew it.', stop: ctx.pos ? ctx.pos(f.p) : 0, who: p }
-        : { tone: 'info', label: 'No effect', title: 'No richest house', line: `${(f.level || []).map(id => P(id).name).join(' and ')} are level${f.worth !== undefined ? ` on ${num(f.worth)}` : ''}.`, detail: 'With no single richest house, the card does nothing.', stop: ctx.pos ? ctx.pos(f.p) : 0, who: p };
-      if (f.kind === 'cap') return { tone: 'info', label: 'Toll ceiling', title: lead.name, line: `${lead.name} is the richest house right now${was}.`, detail: `No stop of ${lead.name} charges more than ${num(f.max)} until the end of round ${f.until}, whoever is richest by then.`, stop: ctx.pos ? ctx.pos(f.to) : 0, who: lead };
-      return { tone: 'good', label: 'Free passage', title: `${p.name}`, line: `${lead.name} is the richest house right now${was}.`, detail: `${p.name} takes ${passWords(f.count)} on ${lead.name}’s stops, and keeps them whoever is richest later.`, stop: ctx.pos ? ctx.pos(f.p) : 0, who: p, to: lead, both: true };
+        ? { tone: 'info', label: 'No effect', title: p.name, line: `${p.name} is the richest player right now${was}.`, detail: 'This card acts on the richest player, so it does nothing for the player who drew it.', stop: ctx.pos ? ctx.pos(f.p) : 0, who: p }
+        : { tone: 'info', label: 'No effect', title: 'No richest player', line: `${(f.level || []).map(id => P(id).name).join(' and ')} are level${f.worth !== undefined ? ` on ${num(f.worth)}` : ''}.`, detail: 'With no single richest player, the card does nothing.', stop: ctx.pos ? ctx.pos(f.p) : 0, who: p };
+      if (f.kind === 'cap') return { tone: 'info', label: 'Toll ceiling', title: lead.name, line: `${lead.name} is the richest player right now${was}.`, detail: `No stop of ${lead.name} charges more than ${num(f.max)} until the end of round ${f.until}, whoever is richest by then.`, stop: ctx.pos ? ctx.pos(f.to) : 0, who: lead };
+      return { tone: 'good', label: 'Free passage', title: `${p.name}`, line: `${lead.name} is the richest player right now${was}.`, detail: `${p.name} takes ${passWords(f.count)} on ${lead.name}’s stops, and keeps them whoever is richest later.`, stop: ctx.pos ? ctx.pos(f.p) : 0, who: p, to: lead, both: true };
     }
     case 'goalsopen': {
       // Half-time, or the set round of a Saga: from here the three goals pay.
       // The three goals are shown beneath in the same plain words as on every turn card.
-      return { tone: 'good', label: 'Tonight’s goals', title: 'The goals are open', line: 'First house to each takes the prize. Later houses take half.', extra: goalStrip(state), pic: 'win' };
+      return { tone: 'good', label: 'Tonight’s goals', title: 'The goals are open', line: 'First player to each takes the prize. Later players take half.', extra: goalStrip(state), pic: 'win' };
     }
     case 'debt': return { tone: 'bad', label: 'In debt', title: `${p.name} owes ${num(f.amt)}`, line: 'Selling buildings and mortgaging stops to cover it.', stop: ctx.pos ? ctx.pos(f.p) : 0, who: p };
-    case 'bankrupt': return { tone: 'bad', label: 'Ruined', title: p.name, line: f.saga ? 'The house cannot pay, and the Saga ends with it.' : `The bank takes back every stop. The house starts again with a Second Wind of ${RULES.grant}.`, stop: 18, who: p };
+    case 'bankrupt': return { tone: 'bad', label: 'Ruined', title: p.name, line: f.saga ? 'They cannot pay, and the Saga ends with it.' : `The bank takes back every stop. They start again with a Second Wind of ${RULES.grant}.`, stop: 18, who: p };
     case 'trade': {
       const A = P(f.a), B = P(f.b), gave = f.give ? tradeList(f.give) : '', got = f.want ? tradeList(f.want) : '';
       if (f.truce) return { tone: 'good', label: 'Truce', title: `${A.name} and ${B.name}`, line: f.give.passes === f.want.passes ? `${cap(passWords(f.give.passes))} each, on the other’s stops.` : `${B.name} gets ${passWords(f.give.passes)}, ${A.name} ${passWords(f.want.passes)}.`, detail: 'A landing there costs nothing until they are used up.', stop: 18, who: A, to: B, both: true, long: (A.name + B.name).length > 22 };
@@ -108,7 +108,7 @@ export function eventCard(state, f, ctx = {}) {
     }
     case 'draw': return { tone: 'info', label: f.deck === 'fate' ? 'Fate' : 'Favor', title: 'A card, face down', line: `${p.name} turns it over.`, stop: f.stop, who: p, facedown: true };
     case 'realm': { const r = REALMS[f.realm], ids = REALM_STOPS[f.realm]; return { tone: 'good', label: 'Whole realm', title: r.name, line: `${p.name} now holds ${ids.length === 2 ? 'both stops' : `all ${ids.length} stops`}. Tolls here are doubled.`, detail: 'Lodges can be built here now.', stop: ids[ids.length - 1], who: p, stamp: p }; }
-    case 'lastcall': return { tone: 'bad', label: 'Final round', title: 'The last round is called', line: 'Every house still to play this round takes its turn. Then the richest house wins.', detail: 'Stops and buildings count as well as coins.', pic: 'win' };
+    case 'lastcall': return { tone: 'bad', label: 'Final round', title: 'The last round is called', line: 'Every player still to play this round takes a turn. Then the richest player wins.', detail: 'Stops and buildings count as well as coins.', pic: 'win' };
     case 'playon': return { tone: 'good', label: 'Play on', title: 'The last round is called off', line: f.to ? `The game runs to round ${num(f.to)} again.` : 'The game has no round limit again.', pic: 'move' };
     default: return null;
   }

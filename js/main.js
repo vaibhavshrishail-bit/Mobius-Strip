@@ -1,12 +1,12 @@
 // Entry point: the start screen, and the three ways to sit at a table.
-import { Host, savedTable, savedAge } from './host.js?v=acbf30ec';
-import { TV } from './tv.js?v=acbf30ec';
-import { Phone, rulesHtml } from './phone.js?v=acbf30ec';
-import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=acbf30ec';
-import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=acbf30ec';
-import { waitingOn, getP } from './engine.js?v=acbf30ec';
-import { howStrip } from './howto.js?v=acbf30ec';
-import { icon, esc } from './icons.js?v=acbf30ec';
+import { Host, savedTable, savedAge } from './host.js?v=4d9e7c9c';
+import { TV } from './tv.js?v=4d9e7c9c';
+import { Phone, rulesHtml } from './phone.js?v=4d9e7c9c';
+import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=4d9e7c9c';
+import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=4d9e7c9c';
+import { waitingOn, getP } from './engine.js?v=4d9e7c9c';
+import { howStrip } from './howto.js?v=4d9e7c9c';
+import { icon, esc } from './icons.js?v=4d9e7c9c';
 
 const app = document.getElementById('app');
 // The boot script's record of this browser: what it can do, its quality tier, the step the page has reached and any
@@ -73,9 +73,12 @@ function home(note) {
   const saved = savedTable(), mode = saved ? store.get('gc-mode-' + saved.code) : null, big = bigScreen();
   homeBig = big; homeNote = note || '';
   app.className = 'app at-home ' + (big ? 'big' : 'small');
-  const resume = saved && saved.phase !== 'ended' ? `<button class="mbtn resume" data-go="resume"><b>Resume table ${esc(saved.code)}</b><small>${saved.phase === 'lobby' ? 'Still in the lobby' : `Round ${saved.round}`} · ${saved.players.length} houses${mode === 'local' ? ' · one screen' : ''}</small></button>` : '';
+  const resume = saved && saved.phase !== 'ended' ? `<button class="mbtn resume" data-go="resume"><b>Resume table ${esc(saved.code)}</b><small>${saved.phase === 'lobby' ? 'Still in the lobby' : `Round ${saved.round}`} · ${saved.players.length} players${mode === 'local' ? ' · one screen' : ''}</small></button>` : '';
   const joinForm = `<form class="joinline" id="join-form"><label for="table-code">${big ? 'The four-letter code on the big screen' : 'Enter the code from the big screen'}</label>
     <span class="codeline"><input id="table-code" inputmode="text" autocapitalize="characters" autocomplete="off" maxlength="4" placeholder="CODE" aria-label="Table code"><button class="btn primary" type="submit">Join</button></span></form>`;
+  // A phone that was in a game a little while ago is offered its seat back first.
+  const seat = store.get('gc-last-seat'), back = !big && seat && /^[A-Z]{4}$/.test(seat.code || '') && Date.now() - (seat.at || 0) < 6 * 3600 * 1000
+    ? `<section class="hm-back"><button class="mbtn primary" data-go="back" data-code="${esc(seat.code)}"><b>Back to your game</b><small>Table ${esc(seat.code)}${seat.name ? ` · you are ${esc(seat.name)}` : ''}</small></button></section>` : '';
   if (big) {
     app.innerHTML = `<main class="menu">
       <div class="menu-bg" aria-hidden="true"></div>
@@ -83,7 +86,7 @@ function home(note) {
         <header class="menu-brand"><h1>${esc(GAME_NAME)}</h1><p>${esc(TAGLINE)}</p></header>
         <nav class="menu-main" aria-label="Start">
           <button class="mbtn primary" data-go="host" data-autofocus><b>Host game</b><small>This screen becomes the board. Phones join with a code.</small></button>
-          <button class="mbtn" data-go="local"><b>Play on one screen</b><small>Pass one device around, or play against rival houses.</small></button>
+          <button class="mbtn" data-go="local"><b>Play on one screen</b><small>Pass one device around, or play against bots.</small></button>
           ${resume}
         </nav>
         <nav class="menu-more" aria-label="More"><button data-go="join">Join with a code</button><button data-go="how">How to play</button><button data-go="settings">Settings</button>${BOOT.fs && BOOT.fs.can ? `<button data-go="full">${BOOT.fs.on() ? 'Leave full screen' : 'Full screen'}</button>` : ''}</nav>
@@ -97,11 +100,11 @@ function home(note) {
   } else {
     app.innerHTML = `<main class="home small">
       <header class="hm-brand"><h1>${esc(GAME_NAME)}</h1><p>${esc(TAGLINE)}</p></header>
-      <section class="hm-join"><h2>Join a table</h2>${joinForm}</section>
+      ${back}<section class="hm-join"><h2>${back ? 'Or join another table' : 'Join a table'}</h2>${joinForm}</section>
       ${note ? `<p class="note">${esc(note)}</p>` : ''}
       <section class="hm-host"><h2>Or start one</h2>
         <button class="mbtn" data-go="host"><b>Host on this screen</b><small>This screen becomes the board. Show it on the TV with AirPlay, a cast or a cable.</small></button>
-        <button class="mbtn" data-go="local"><b>Play on one screen</b><small>Pass one device around, or play against rival houses.</small></button>
+        <button class="mbtn" data-go="local"><b>Play on one screen</b><small>Pass one device around, or play against bots.</small></button>
         ${resume}</section>
       <nav class="hm-more"><button data-go="how">How to play</button><button data-go="settings">Settings</button></nav>
       <claude-share></claude-share>
@@ -140,10 +143,11 @@ function home(note) {
     if (go === 'host') startHost();
     else if (go === 'local') startLocal();
     else if (go === 'resume') (mode === 'local' ? startLocal(saved) : startHost(saved));
+    else if (go === 'back') startPhone(b.dataset.code);
     else if (go === 'close') closeSheet();
     else if (go === 'join') sheet('Join a table', `<p class="hs-hint">To play from this device, enter the code shown on the screen that is hosting.</p>${joinForm}`, 'narrow');
     else if (go === 'how') {
-      const lead = 'The richest house wins: coins, stops and buildings all count. Roll, travel the strip, and claim the stops you land on or send them to auction. Your phone tells you what to do next.';
+      const lead = 'The richest player wins: coins, stops and buildings all count. Roll, travel the strip, and claim the stops you land on or send them to auction. Your phone tells you what to do next.';
       if (!big) return sheet('How to play', `<p class="hs-lead">${lead}</p>${howStrip('grid')}<details class="rules"><summary>The full rules in words</summary><div class="rulebook">${rulesHtml()}</div></details>`);
       // On the big screen it is the same sheet the table sees during a game: eight pictures, with the words behind a button.
       const sh = app.querySelector('.homesheet');
@@ -305,7 +309,7 @@ async function startPhone(code) {
   code = code.toUpperCase();
   shell('at-phone', `<div class="padwrap solo" id="pad"></div><div class="offline" hidden>Reconnecting to the table…</div>`);
   const cid = clientId(), pending = new Map();
-  let state = null, seq = 0, lastHeard = 0, link = null, alive = true;
+  let state = null, seq = 0, lastHeard = 0, link = null, alive = true, seatSaved = 0, seatName = '';
   const io = {
     local: false, code, leave: () => home(),
     me: () => (state && state.alias && state.alias[cid]) || cid,
@@ -331,6 +335,10 @@ async function startPhone(code) {
     lastHeard = Date.now();
     if (m.t === 'state' && m.s && m.s.code === code) {
       if (!state || m.s.v >= state.v || m.s.epoch !== state.epoch) { state = m.s; phone.setState(state); }
+      // Remember this seat, so a phone that leaves by accident (a closed tab, the wrong button) is offered its way back on the start page.
+      const mine = state.players.find(p => p.id === io.me());
+      if (state.closed) { if ((store.get('gc-last-seat') || {}).code === code) store.del('gc-last-seat'); }
+      else if (mine && (!seatSaved || Date.now() - seatSaved > 60000 || seatName !== mine.name)) { seatSaved = Date.now(); seatName = mine.name; store.set('gc-last-seat', { code, name: mine.name, at: seatSaved }); }
       // A big screen that has just come back to a game asks whether anyone from it is there. A phone with a seat answers once.
       if (state.lonely && answered !== state.epoch + ':' + state.lonely && state.players.some(p => p.id === io.me() && !p.bot)) { answered = state.epoch + ':' + state.lonely; hello(); }
       const ack = (state.acks && state.acks[cid]) || 0;

@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, GOALS, OMENS, goalNeed, roundsFor, twinOf, sideOf, cardText, diceFor, speedX, passWords, goalBase } from './data.js?v=acbf30ec';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, GOALS, OMENS, goalNeed, roundsFor, twinOf, sideOf, cardText, diceFor, speedX, passWords, goalBase } from './data.js?v=4d9e7c9c';
 export { roundsFor };
 
 let NOW = 0;
@@ -25,7 +25,7 @@ function shuffle(state, arr) {
 export function createGame(code, seed) {
   if (seed === undefined) seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) | 0;
   return {
-    v: 1, code, phase: 'lobby', length: 'standard', pace: 'steady', jingles: 'every', order: 'shuffled', goals: null, omen: null, pot: 0, maxRounds: 0, round: 0, captain: null, screen: { big: null, calm: null, mute: null, music: null, qr: 0 }, closed: 0,
+    v: 1, code, phase: 'lobby', length: 'standard', pace: 'steady', jingles: 'every', order: 'shuffled', goals: null, omen: null, pot: 0, maxRounds: 0, round: 0, captain: null, screen: { big: null, calm: null, mute: null, music: null, fx: null, qr: 0 }, closed: 0,
     players: [], owned: {}, turn: null, auction: null, trades: [], debts: [],
     decks: { fate: [], favor: [] }, log: [], fx: [], seq: 0, tradeSeq: 0,
     acks: {}, seed, bank: 0, standings: null, endWhy: null, awards: null, due: 0, speed: 'normal', paused: false, pausedAt: 0, story: null,
@@ -344,7 +344,7 @@ function checkGoals(state, actor) {
   if (!state.goalsOpened) markGoals(state);
   if (!goalsOpen(state)) return;
   const opening = state.goalsOpened ? null : [];
-  if (opening) { state.goalsOpened = state.round; say(state, 'The goals are open. The first house to reach one takes the prize, later houses half.', 'warn'); }
+  if (opening) { state.goalsOpened = state.round; say(state, 'The goals are open. The first player to reach one takes the prize, later players half.', 'warn'); }
   const ps = state.players, at = Math.max(0, ps.findIndex(p => p.id === state.turn.p));
   const turnOrder = [getP(state, actor), ps[at], ...ps.slice(at + 1), ...ps.slice(0, at)].filter((p, i, a) => p && !p.out && a.indexOf(p) === i);
   for (const g of state.goals) {
@@ -461,7 +461,7 @@ function advance(state, p, steps) {
     if (p.st) p.st.laps++;
     if (base > 0) {
       gain(state, p, base + extra, 'stipend', { extra, small: bonus === RULES.underdog.last, ...(p.st && p.st.laps > 1 ? { again: true } : {}) }); // again: not this house's first homecoming, so the screens need not explain it
-      say(state, `${p.name} takes the Twist back up to the Above and collects ${base}${extra ? `, plus ${extra} as ${bonus === RULES.underdog.last ? 'the house worth the least' : 'a house in the bottom half'}` : ''}.`, 'good', p.id);
+      say(state, `${p.name} takes the Twist back up to the Above and collects ${base}${extra ? `, plus ${extra} as ${bonus === RULES.underdog.last ? 'the player worth the least' : 'a player in the bottom half'}` : ''}.`, 'good', p.id);
     } else say(state, `${p.name} takes the Twist back up to the Above. The Firstlight Stipend has run dry.`, 'info', p.id);
   }
 }
@@ -589,7 +589,7 @@ function endGame(state, why) {
   for (const q of state.players) { const r = night.rows[q.id] || (night.rows[q.id] = { wins: 0, played: 0, awards: [] }); r.played++; }
   night.rows[w.id].wins++;
   for (const a of state.awards) night.rows[a.id].awards.push(a.k);
-  say(state, why === 'last' ? `${w.name} is the last house standing.` : why === 'ruin' ? `${w.name} holds the richest house on the Strip as the first house falls.` : `The final round is over. ${w.name} holds the richest house on the Strip.`, 'good', w.id);
+  say(state, why === 'last' ? `${w.name} is the last player standing.` : why === 'ruin' ? `${w.name} is the richest player on the Strip as the first player falls.` : `The final round is over. ${w.name} is the richest player on the Strip.`, 'good', w.id);
   fx(state, { k: 'end', p: w.id });
 }
 
@@ -640,7 +640,7 @@ function land(state, p, depth = 0) {
     }
     case 'levy': {
       const amt = levyFor(state, p.id, s.id), worth = netWorth(state, p.id);
-      say(state, `${p.name} pays the ${s.name}: ${amt}, ${amt === s.min ? 'the minimum' : `which is ${Math.round(s.rate * 100)}% of a house worth ${worth}`}.`, 'toll', p.id);
+      say(state, `${p.name} pays the ${s.name}: ${amt}, ${amt === s.min ? 'the minimum' : `which is ${Math.round(s.rate * 100)}% of their worth of ${worth}`}.`, 'toll', p.id);
       fx(state, { k: 'levy', p: p.id, stop: s.id, amt, worth, min: amt === s.min });
       if (p.st) p.st.tithes += amt;
       charge(state, p, 'bank', amt, 'levy');
@@ -727,15 +727,15 @@ function drawCard(state, p, deck, depth) {
     // What the card does then stays with that house, even if another overtakes it.
     case 'passage': {
       const top = richestNow(state), lead = top.id ? getP(state, top.id) : null, shown = { worth: top.worth, next: top.next, nextWorth: top.nextWorth };
-      if (!lead) { say(state, `No house is richest right now: ${top.level.map(id => getP(state, id).name).join(' and ')} are level${top.worth !== undefined ? ` on ${top.worth}` : ''}. The card does nothing.`, 'info', p.id); fx(state, { k: 'cardfx', kind: 'none', why: 'level', p: p.id, level: top.level, worth: top.worth }); }
-      else if (lead.id === p.id) { say(state, `${p.name} is the richest house right now, worth ${top.worth}, so the card does nothing for it.`, 'info', p.id); fx(state, { k: 'cardfx', kind: 'none', why: 'self', p: p.id, to: p.id, ...shown }); }
-      else { p.pass = p.pass || {}; const had = p.pass[lead.id] || 0; p.pass[lead.id] = Math.min(RULES.passMax, had + e.n); say(state, `${lead.name} is the richest house right now, worth ${top.worth}. ${p.name} now holds ${passWords(p.pass[lead.id])} on its stops, and keeps them whoever is richest later.`, 'good', p.id); fx(state, { k: 'cardfx', kind: 'passage', p: p.id, to: lead.id, count: p.pass[lead.id] - had, ...shown }); }
+      if (!lead) { say(state, `No player is richest right now: ${top.level.map(id => getP(state, id).name).join(' and ')} are level${top.worth !== undefined ? ` on ${top.worth}` : ''}. The card does nothing.`, 'info', p.id); fx(state, { k: 'cardfx', kind: 'none', why: 'level', p: p.id, level: top.level, worth: top.worth }); }
+      else if (lead.id === p.id) { say(state, `${p.name} is the richest player right now, worth ${top.worth}, so the card does nothing for it.`, 'info', p.id); fx(state, { k: 'cardfx', kind: 'none', why: 'self', p: p.id, to: p.id, ...shown }); }
+      else { p.pass = p.pass || {}; const had = p.pass[lead.id] || 0; p.pass[lead.id] = Math.min(RULES.passMax, had + e.n); say(state, `${lead.name} is the richest player right now, worth ${top.worth}. ${p.name} now holds ${passWords(p.pass[lead.id])} on its stops, and keeps them whoever is richest later.`, 'good', p.id); fx(state, { k: 'cardfx', kind: 'passage', p: p.id, to: lead.id, count: p.pass[lead.id] - had, ...shown }); }
       break;
     }
     case 'cap': {
       const top = richestNow(state), lead = top.id ? getP(state, top.id) : null;
-      if (!lead) { say(state, `No house is richest right now: ${top.level.map(id => getP(state, id).name).join(' and ')} are level${top.worth !== undefined ? ` on ${top.worth}` : ''}. The card does nothing.`, 'info', p.id); fx(state, { k: 'cardfx', kind: 'none', why: 'level', p: p.id, level: top.level, worth: top.worth }); }
-      else { state.cap = { p: lead.id, max: e.max, until: state.round + e.rounds - 1 }; say(state, `${lead.name} is the richest house right now, worth ${top.worth}. Until the end of round ${state.cap.until} no stop of ${lead.name} charges more than ${e.max}, whoever is richest by then.`, 'warn', p.id); fx(state, { k: 'cardfx', kind: 'cap', p: p.id, to: lead.id, max: e.max, until: state.cap.until, worth: top.worth, next: top.next, nextWorth: top.nextWorth }); }
+      if (!lead) { say(state, `No player is richest right now: ${top.level.map(id => getP(state, id).name).join(' and ')} are level${top.worth !== undefined ? ` on ${top.worth}` : ''}. The card does nothing.`, 'info', p.id); fx(state, { k: 'cardfx', kind: 'none', why: 'level', p: p.id, level: top.level, worth: top.worth }); }
+      else { state.cap = { p: lead.id, max: e.max, until: state.round + e.rounds - 1 }; say(state, `${lead.name} is the richest player right now, worth ${top.worth}. Until the end of round ${state.cap.until} no stop of ${lead.name} charges more than ${e.max}, whoever is richest by then.`, 'warn', p.id); fx(state, { k: 'cardfx', kind: 'cap', p: p.id, to: lead.id, max: e.max, until: state.cap.until, worth: top.worth, next: top.next, nextWorth: top.nextWorth }); }
       break;
     }
     default: break;
@@ -851,7 +851,7 @@ function normSide(x) {
 }
 export function tradeProblem(state, aId, bId, tr) {
   const A = getP(state, aId), B = getP(state, bId);
-  if (!A || !B || A.out || B.out || aId === bId) return 'That house is not in the game.';
+  if (!A || !B || A.out || B.out || aId === bId) return 'That player is not in the game.';
   const side = (P, x, who, Q) => {
     if (x.cash > P.cash) return `${who} cannot cover ${x.cash}.`;
     // Free passage is a promise about the giver's stops, held by the other house: at most RULES.passMax at a time.
@@ -952,7 +952,7 @@ function doBankrupt(state, p) {
     say(state, `${p.name} is ruined, and the Saga ends with it.`, 'warn', p.id);
     return endGame(state, 'ruin');
   }
-  say(state, `${p.name} is ruined. Its stops go back on the market, and the house starts again with a Second Wind of ${RULES.grant}.`, 'warn', p.id);
+  say(state, `${p.name} is ruined. Their stops go back on the market, and they start again with a Second Wind of ${RULES.grant}.`, 'warn', p.id);
   gain(state, p, RULES.grant, 'grant');
   // A ruined house finishes its turn where it stands. A stop still on offer stays on offer: the grant may cover it.
   if (state.turn.p === p.id) { state.turn.again = false; if (state.turn.stage === 'gate') state.turn.stage = 'done'; }
@@ -968,14 +968,14 @@ function seat(state, { id, name, sigil, color, jingle, bot }) {
   if (!PLAYER_COLORS.includes(color) || usedC.has(color)) color = PLAYER_COLORS.find(c => !usedC.has(c));
   const usedJ = new Set(state.players.map(p => p.jingle));
   if (!JINGLES.some(j => j.id === jingle) || usedJ.has(jingle)) jingle = (JINGLES.find(j => !usedJ.has(j.id)) || JINGLES[0]).id;
-  name = cleanName(name) || `House ${state.players.length + 1}`;
+  name = cleanName(name) || `Player ${state.players.length + 1}`;
   if (state.players.some(p => p.name.toLowerCase() === name.toLowerCase())) name = (name.slice(0, 13) + ' ' + (state.players.length + 1));
   state.players.push({ id, name, sigil, color, jingle, cash: 0, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, bot: !!bot });
   if (!state.captain && !bot) state.captain = id;
   return ok();
 }
 function startGame(state) {
-  if (state.players.length < RULES.minPlayers) return err('Seat at least three houses to begin. Rival houses count.');
+  if (state.players.length < RULES.minPlayers) return err('Seat at least three players to begin. Bots count.');
   // Turn order is shuffled unless the table asked to play in the order its houses sat down.
   if (state.order !== 'seated') shuffle(state, state.players);
   const L = RULES.lengths[state.length];
@@ -1006,8 +1006,8 @@ function startGame(state) {
       if (!best || spread < best.spread) best = { hand, spread };
     }
     for (const pid of ids) { dealt[pid] = best.hand[pid]; for (const id of best.hand[pid]) state.owned[id] = { o: pid, lv: 0, m: false }; }
-    say(state, `Each house opens with ${(L.cash || RULES.startCash).toLocaleString('en-US')} and ${L.deal} stops: one cheap, one middling, one dear.`, 'info');
-  } else say(state, `Each house opens with ${RULES.startCash.toLocaleString('en-US')}. Coming home to ${STOPS[0].name} pays ${RULES.stipend}.${diceCount(state) === 3 ? ' A Sprint: three dice every turn.' : ''}`, 'info');
+    say(state, `Each player opens with ${(L.cash || RULES.startCash).toLocaleString('en-US')} and ${L.deal} stops: one cheap, one middling, one dear.`, 'info');
+  } else say(state, `Each player opens with ${RULES.startCash.toLocaleString('en-US')}. Coming home to ${STOPS[0].name} pays ${RULES.stipend}.${diceCount(state) === 3 ? ' A Sprint: three dice every turn.' : ''}`, 'info');
   state.story = { hist: [], toll: null, bid: null, realm: null, ruins: [], lead: null }; snapshot(state, 0);
   say(state, `Tonight's goals: ${state.goals.map(g => GOALS[g.id].name).join(', ')}. The omen: ${OMENS[state.omen].name}.`, 'info');
   fx(state, { k: 'open', cash: L.cash || RULES.startCash, dealt, tonight: true });
@@ -1045,14 +1045,14 @@ function lobbyIntent(state, pid, it) {
     case 'pace': if (!isCap) return err('Only the host phone can change this.'); if (!RULES.paces[it.v]) return err('Unknown pace.'); state.pace = it.v; return ok();
     case 'order': if (!isCap) return err('Only the host phone can change this.'); if (!['shuffled', 'seated'].includes(it.v)) return err('Unknown order.'); state.order = it.v; return ok();
     case 'addRival': {
-      if (!isCap) return err('Only the host phone can add rivals.');
+      if (!isCap) return err('Only the host phone can add bots.');
       const taken = new Set(state.players.map(p => p.name));
-      const nm = RIVAL_NAMES.find(n => !taken.has(n)) || 'House Rival';
+      const nm = RIVAL_NAMES.find(n => !taken.has(n)) || 'Bot Zed';
       return seat(state, { id: 'bot-' + (++state.tradeSeq) + '-' + rint(state, 1e6).toString(36), name: nm, bot: true });
     }
     case 'removeRival': {
-      if (!isCap) return err('Only the host phone can remove rivals.');
-      const i = state.players.findIndex(p => p.id === it.id && p.bot); if (i < 0) return err('No such rival.');
+      if (!isCap) return err('Only the host phone can remove bots.');
+      const i = state.players.findIndex(p => p.id === it.id && p.bot); if (i < 0) return err('No such bot.');
       state.players.splice(i, 1); return ok();
     }
     case 'warm': {
@@ -1078,11 +1078,11 @@ function playIntent(state, pid, it) {
   if (!p) return err('You are not seated at this table.');
   if (it.k === 'auto') {
     const target = getP(state, it.id || pid);
-    if (!target) return err('No such house.');
+    if (!target) return err('No such player.');
     if (target.id !== pid && pid !== state.captain && pid !== '#host') return err('Only the host phone can do that.');
     target.bot = !!it.on; return ok();
   }
-  if (p.out) return err('Your house has folded.');
+  if (p.out) return err('You have folded.');
   const mine = t.p === pid;
   switch (it.k) {
     case 'roll':
@@ -1195,7 +1195,7 @@ function playIntent(state, pid, it) {
       if (!hasDebt(state, pid)) return err('You owe nothing.');
       autoRaise(state, p, totalDebt(state, pid)); settle(state); return ok();
     case 'bankrupt':
-      if (!hasDebt(state, pid)) return err('A house is only ruined when it owes more than it can pay.');
+      if (!hasDebt(state, pid)) return err('A player is only ruined when they owe more than they can pay.');
       if (liquidationValue(state, pid) >= totalDebt(state, pid)) return err('You can still cover this. Raise funds first.');
       doBankrupt(state, p); return ok();
     case 'trade': {
@@ -1270,7 +1270,7 @@ function callLast(state, pid, it) {
   const who = getP(state, pid);
   state.called = { was: state.maxRounds || 0, r: state.round };
   state.maxRounds = state.round;
-  say(state, `${who ? who.name : 'The table'} calls the last round. When every house has had its turn this round, the richest house wins.`, 'warn');
+  say(state, `${who ? who.name : 'The table'} calls the last round. When every player has had their turn this round, the richest player wins.`, 'warn');
   fx(state, { k: 'lastcall', r: state.round });
   return ok();
 }
@@ -1294,8 +1294,14 @@ function tableIntent(state, pid, it, now) {
   // What the big screen shows is the table's business too. The host phone sets it, so nobody has to touch the screen:
   // larger text, Calm, sound, and showing the join code again. null means "as the screen would choose by itself".
   if (it.k === 'screen') {
+    const sc = state.screen || (state.screen = { big: null, calm: null, mute: null, music: null, fx: null, qr: 0 });
+    // Sound is everyone's: any seated player may turn the background music or the sound effects off, or on again, from
+    // their own phone. Turning either on also lifts a mute set at the screen itself.
+    if (it.what === 'fx' || it.what === 'music') {
+      if (pid !== '#host' && !state.players.some(p => p.id === pid)) return err('Take a seat first.');
+      sc[it.what] = !!it.v; if (it.v) sc.mute = false; return ok();
+    }
     if (pid !== state.captain && pid !== '#host') return err('Only the host phone can change the big screen.');
-    const sc = state.screen || (state.screen = { big: null, calm: null, mute: null, music: null, qr: 0 });
     if (it.what === 'big' || it.what === 'calm' || it.what === 'mute' || it.what === 'music') { sc[it.what] = !!it.v; return ok(); }
     if (it.what === 'qr') { sc.qr = it.v === false ? 0 : now; return ok(); }
     return err('Unknown screen setting.');

@@ -1081,7 +1081,7 @@ header.me .purse .cash.up .num { color: #1f8a57; } header.me .purse .cash.down .
 .tablectl .segs > span { font-weight: 700; min-width: 56px; }
 /* The three jingle choices stay together: on a narrow phone they move under their label as one line. */
 .tablectl .trio { display: flex; gap: 6px; }
-.tabs { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--card); border-top: var(--edge); padding-bottom: env(safe-area-inset-bottom); }
+.tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--card); border-top: var(--edge); padding-bottom: env(safe-area-inset-bottom); }
 .tabs button { position: relative; background: none; border: 0; color: var(--muted); display: grid; justify-items: center; gap: 2px; padding: 9px 4px 8px; min-height: 60px; font: 700 14.5px var(--ui); }
 .tabs button.on { color: var(--text); background: var(--gold); color: #1d2038; }
 .tabs .dot { position: absolute; top: 7px; right: 26%; width: 12px; height: 12px; border-radius: 50%; background: #d9482b; border: 2px solid var(--card); }
@@ -1345,11 +1345,22 @@ header.me .purse .cash.up .num { color: #1f8a57; } header.me .purse .cash.down .
 .now .roundline { white-space: nowrap; font: 600 20px/1 var(--ui); color: var(--muted); margin: -2px 0 0; }
 .now .roundline b { color: #1d2038; font-weight: 800; }
 .bigtext .now .roundline { font-size: 23px; }
-.now .dice .codechip { margin-left: auto; display: grid; justify-items: end; line-height: 1; }
-.now .dice .codechip small { font: 600 17px/1 var(--ui); color: var(--muted); }
-.now .dice .codechip b { font: 800 24px/1.1 var(--display); letter-spacing: .06em; color: #1d2038; }
-.bigtext .now .dice .codechip small { font-size: 19px; } .bigtext .now .dice .codechip b { font-size: 26px; }
-.stage.display .now .who { min-height: 84px; }
+/* The way back in, on the turn card of a display: a code to scan and the table's four letters. The dice are in the
+   spotlight card, so this card shows them only while a phone is shaking them. */
+.now .backin { display: flex; align-items: center; }
+.now .backin .bq { flex: none; width: 80px; height: 80px; margin-right: 12px; border: 2px solid #1d2038; border-radius: 6px; overflow: hidden; background: #fff; }
+.now .backin .bq svg { display: block; width: 100%; height: 100%; }
+.now .backin small { display: block; font: 600 17px/1.15 var(--ui); color: var(--muted); }
+.now .backin .codeline { display: flex; align-items: baseline; margin-top: 5px; }
+.now .backin .codeline i { font: 600 17px/1 var(--ui); font-style: normal; color: var(--muted); margin-right: 8px; }
+.now .backin .codeline b { font: 800 34px/1 var(--display); letter-spacing: .08em; color: #1d2038; }
+.bigtext .now .backin small, .bigtext .now .backin .codeline i { font-size: 19px; }
+.stage.display .now { padding-top: 12px; padding-bottom: 12px; }
+.stage.display .now .who { min-height: 0; }
+.stage.display .now .who small { display: none; }
+.stage.display .now .who h2 { font-size: 38px; margin: 0 0 2px; }
+.stage.display .now .status { font-size: 22px; line-height: 1.12; max-height: 2.24em; overflow: hidden; }
+.stage.display.bigtext .now .who h2 { font-size: 40px; } .stage.display.bigtext .now .status { font-size: 24px; }
 .stage.display .now .dice .die { --d: 64px; } .stage.display .now .dice .sum { font-size: 56px; }
 .stage.display .now .dice.n3 .die { --d: 58px; } .stage.display .now .dice.n3 .sum { font-size: 52px; }
 .purses .purse { position: relative; }
@@ -1377,4 +1388,16 @@ header.me .purse .cash.up .num { color: #1f8a57; } header.me .purse .cash.down .
 .hint.goalhint { margin: 4px 0 0; }
 /* On your turn the thing to press sits at the bottom of the Play screen, under the thumb. */
 .pad-body > .mainact { order: 20; margin-top: auto; }
+/* It stays in view while the rest scrolls behind it, so the button is never below the fold. */
+.pad-body > .mainact.stick { position: -webkit-sticky; position: sticky; bottom: 0; z-index: 4; box-shadow: 0 5px 0 var(--ink), 0 -14px 18px -8px rgba(29, 32, 56, .28); }
 
+/* A phone that left a game is offered its seat back before anything else. */
+.hm-back { margin-top: 22px; }
+.home.small .hm-back .mbtn { margin: 0; background: #8fe0b5; border-color: #8fe0b5; color: #14192d; }
+.home.small .hm-back .mbtn small { color: #173c2a; }
+/* Sound on the big screen, on every seated phone: the music and the sound effects, each with its own switch. */
+.soundctl { padding: 12px 14px; border: var(--edge); border-radius: 12px; background: var(--card); }
+.soundctl h3 { margin: 0 0 4px; }
+.soundctl .segs { margin-top: 8px; } .soundctl .segs > span { flex: 1; min-width: 0; font-weight: 700; }
+/* The short auction card (not bidding yet) is alone on the screen, so it shows what is for sale even on a small phone. */
+.pad .card.auction.slim .lotpic { display: flex; }

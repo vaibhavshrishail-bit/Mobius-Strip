@@ -3,8 +3,8 @@
 // The chart sits on a night-coloured card. Lines wear the house colours themselves (see CHART_COLORS),
 // each line ends in a leader to its house's sigil token so identity never rests on colour alone, and
 // every value is also in the hover readout and in the table behind the chart.
-import { STOPS, REALMS, CHART_COLORS, CHART_SURFACE } from './data.js?v=acbf30ec';
-import { icon, esc } from './icons.js?v=acbf30ec';
+import { STOPS, REALMS, CHART_COLORS, CHART_SURFACE } from './data.js?v=4d9e7c9c';
+import { icon, esc } from './icons.js?v=4d9e7c9c';
 
 const num = (n) => Number(n).toLocaleString('en-US');
 const lineOf = (p) => CHART_COLORS[p.color] || p.color;
@@ -66,8 +66,8 @@ export function storyHtml(state, compact = false) {
   const legend = ps.map(p => `<li><i style="background:${lineOf(p)}"></i><span class="tok sm" style="--pc:${p.color}">${icon(p.sigil, 13)}</span>${esc(p.name)}</li>`).join('');
   const table = `<table><thead><tr><th>Round</th>${ps.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>${hist.map(h => `<tr><th>${h.r === 0 ? 'Start' : h.r}</th>${h.w.map(v => `<td>${num(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   return `<section class="story ${compact ? 'compact' : ''}" data-story>
-    <header><h3>The story of the game</h3><p>What each house was worth at the end of every round.</p></header>
-    <div class="story-plot"><svg viewBox="0 0 ${W} ${H}" role="img" tabindex="0" aria-label="Line chart of every house's worth, round by round. The same numbers are in the table below.">${g}</svg><div class="story-tip" hidden></div></div>
+    <header><h3>The story of the game</h3><p>What each player was worth at the end of every round.</p></header>
+    <div class="story-plot"><svg viewBox="0 0 ${W} ${H}" role="img" tabindex="0" aria-label="Line chart of every player's worth, round by round. The same numbers are in the table below.">${g}</svg><div class="story-tip" hidden></div></div>
     <ul class="story-legend">${legend}</ul>
     ${marks.length ? `<ol class="story-marks">${marks.map(m => `<li><i>${m.n}</i><span><b>Round ${m.r}.</b> ${esc(m.text)}</span></li>`).join('')}</ol>` : ''}
     <details class="story-table"><summary>Round by round, as a table</summary><div class="scroll">${table}</div></details>

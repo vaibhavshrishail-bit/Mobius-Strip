@@ -21,7 +21,7 @@ try {
   ok('the front page opens a table by itself and says the first phone to join is the host', up && /first phone to join is the host/.test(await T(() => document.querySelector('.tour-panel').innerText)), code);
   const a = await phone('Ada', code), b = await phone('Ben', code); await sleep(600);
   ok('the first phone to sit is the host phone, and the big screen says whose it is', await T(() => { const s = window.GC.session.host.state; return s.players.find((p) => p.id === s.captain).name; }) === 'Ada' && /Ada’s phone is the host/.test(await T(() => document.querySelector('.tour-panel').innerText)));
-  ok('the host phone says so, and offers the table and big-screen controls; the other phone waits for it', /Your phone is the host/.test(await a.innerText('#app')) && await a.locator('[data-act="start"]').count() > 0 && await a.locator('[data-act="screen"]').count() >= 7 && await b.locator('[data-act="start"], [data-act="screen"], [data-act="closeTable"]').count() === 0 && /Ada’s phone is the host/.test(await b.innerText('#app')));
+  ok('the host phone says so, and offers the table and big-screen controls; the other phone waits for it', /Your phone is the host/.test(await a.innerText('#app')) && await a.locator('[data-act="start"]').count() > 0 && await a.locator('[data-act="screen"]').count() >= 5 && await b.locator('[data-act="start"], [data-act="screen"], [data-act="closeTable"]').count() === 0 && /Ada’s phone is the host/.test(await b.innerText('#app')));
   const refused = await b.evaluate(async () => { try { const r = await window.GC.session.phone.send({ k: 'screen', what: 'calm', v: true }); return r === false || (r && r.ok === false) ? 'refused' : 'sent'; } catch (e) { return 'refused'; } });
   await sleep(500);
   ok('a phone that is not the host cannot change the big screen', await T(() => !document.querySelector('.stage').classList.contains('calm')), refused);
@@ -34,40 +34,61 @@ try {
   await tv.waitForFunction(() => { const s = window.GC.session.host.state; return s.players.find((p) => p.id === s.captain).name === 'Ada'; }, null, { timeout: 8000 }).catch(() => {});
   ok('another phone can take over as host (it asks once more first), and there is still only one host', askedHost && took && benHosts && await T(() => { const s = window.GC.session.host.state; return s.players.find((p) => p.id === s.captain).name; }) === 'Ada');
 
-  // settings and rivals from the host phone
+  // settings and bots from the host phone
   await a.locator('[data-act="addRival"]').first().click(); await sleep(500);
   await openFolds(a); await a.locator('[data-act="length"][data-v="sprint"]').first().click(); await sleep(400);
-  ok('the host phone adds a rival and sets the game length', await T(() => { const s = window.GC.session.host.state; return s.players.length === 3 && s.length === 'sprint'; }));
+  ok('the host phone adds a bot and sets the game length', await T(() => { const s = window.GC.session.host.state; return s.players.length === 3 && s.length === 'sprint'; }));
   await openFolds(a); await a.locator('[data-act="screen"][data-what="calm"][data-v="1"]').first().click();
   const calmOn = await tv.waitForFunction(() => document.querySelector('.stage').classList.contains('calm'), null, { timeout: 8000 }).then(() => true, () => false);
   await openFolds(a); await a.locator('[data-act="screen"][data-what="calm"][data-v="0"]').first().click();
   const calmOff = await tv.waitForFunction(() => !document.querySelector('.stage').classList.contains('calm'), null, { timeout: 8000 }).then(() => true, () => false);
   ok('the host phone turns Calm on and off on the big screen', calmOn && calmOff);
-  await openFolds(a); await a.locator('[data-act="screen"][data-what="mute"][data-v="1"]').first().click(); await sleep(500);
-  const muted = await T(() => window.GC.session.tv.muted === true);
-  await openFolds(a); await a.locator('[data-act="screen"][data-what="mute"][data-v="0"]').first().click(); await sleep(500);
-  ok('the host phone turns the big screen’s sound off and on', muted && await T(() => window.GC.session.tv.muted === false));
-  await openFolds(a); await a.locator('[data-act="screen"][data-what="music"][data-v="0"]').first().click(); await sleep(500);
-  const musicOff = await T(() => window.GC.session.tv.musicOn === false);
-  await openFolds(a); await a.locator('[data-act="screen"][data-what="music"][data-v="1"]').first().click(); await sleep(500);
-  ok('the host phone turns the background music off and on', musicOff && await T(() => window.GC.session.tv.musicOn === true));
+  // sound belongs to every seated phone: the music and the sound effects each have a switch, on the host phone and on the others
+  ok('every seated phone has the two sound switches, music and sound effects', await a.locator('[data-act="sound"]').count() === 4 && await b.locator('[data-act="sound"]').count() === 4);
+  await b.locator('[data-act="sound"][data-what="fx"][data-v="0"]').first().click(); await sleep(500);
+  const fxOff = await T(() => window.GC.session.tv.noFx === true && window.GC.session.tv.musicOn !== false);
+  await b.locator('[data-act="sound"][data-what="fx"][data-v="1"]').first().click(); await sleep(500);
+  ok('a phone that is not the host turns the sound effects off and on, and the music plays on', fxOff && await T(() => window.GC.session.tv.noFx === false));
+  await b.locator('[data-act="sound"][data-what="music"][data-v="0"]').first().click(); await sleep(500);
+  const musicOff = await T(() => window.GC.session.tv.musicOn === false && window.GC.session.tv.noFx === false);
+  await a.locator('[data-act="sound"][data-what="music"][data-v="1"]').first().click(); await sleep(500);
+  ok('the background music goes off from one phone and on again from another, and the sound effects stay', musicOff && await T(() => window.GC.session.tv.musicOn === true));
 
   // the big screen reloads in the lobby: same table, seats kept
   await sleep(4500); await tv.reload(); await tv.waitForSelector('.tour-code strong', { timeout: 15000 });
-  ok('a big screen that reloads in the lobby comes back to the same table with its houses', (await tv.textContent('.tour-code strong')).trim() === code && await T(() => window.GC.session.host.state.players.length) === 3);
+  ok('a big screen that reloads in the lobby comes back to the same table with its players', (await tv.textContent('.tour-code strong')).trim() === code && await T(() => window.GC.session.host.state.players.length) === 3);
 
   await openFolds(a); await a.locator('[data-act="speed"][data-v="fast"]').first().click().catch(() => {});
+  await T(() => { window.__tokenMoves = []; const was = Element.prototype.animate; Element.prototype.animate = function (frames, opts) { if (this.classList && this.classList.contains('token')) window.__tokenMoves.push({ frames: frames.length, ms: opts && opts.duration }); return was.apply(this, arguments); }; });
+  const lobbyOrder = await b.evaluate(() => { const p = document.querySelector('[data-act="practice"]'), w = document.querySelector('.card.warm'); return !!p && !!w && p.nextElementSibling === w && !w.closest('details'); });
+  ok('in a phone’s lobby “Try your dice” is right under “Practice a turn”, not folded away', lobbyOrder);
+  const said = (await a.innerText('#app') + ' ' + await b.innerText('#app') + ' ' + await tv.innerText('#app')).replace(/\s+/g, ' ');
+  ok('people are players and computer seats are bots: no “house” or “rival” on the lobby screens', !/\bhouses?\b|\brivals?\b/i.test(said) && /\bbot\b/i.test(said) && /players/i.test(said), (said.match(/.{0,30}\b(houses?|rivals?)\b.{0,30}/i) || [''])[0]);
   await a.locator('[data-act="start"]').first().click();
   ok('the host phone starts the game', await tv.waitForFunction(() => window.GC.session.host.state.phase === 'playing', null, { timeout: 15000 }).then(() => true, () => false));
   // simpler at first sight: the opening says how to win before anything else, and the start card on a phone is short
   const howFirst = await tv.waitForFunction(() => { const o = document.querySelector('.opening'); return o && !o.hidden && /How to win/.test(o.innerText) && /Roll/.test(o.innerText) && !/Tonight’s goals/.test(o.innerText); }, null, { timeout: 8000 }).then(() => true, () => false);
   const startCard = await a.waitForFunction(() => { const n = document.querySelector('.notice'); return n && !n.hidden && /You start with/.test(n.innerText); }, null, { timeout: 8000 }).then(() => a.evaluate(() => document.querySelector('.notice').innerText), () => '');
-  ok('the opening says how to win first, and a phone’s start card leaves the goals for later', howFirst && /richest house/.test(startCard) && !/goals/i.test(startCard), startCard.replace(/\s+/g, ' ').slice(0, 160));
+  ok('the opening says how to win first, and a phone’s start card leaves the goals for later', howFirst && /richest player/.test(startCard) && !/goals/i.test(startCard), startCard.replace(/\s+/g, ' ').slice(0, 160));
   ok('the phones have four tabs, and how to play is inside Table', await a.evaluate(() => [...document.querySelectorAll('.tabs button')].map((x) => x.textContent.trim()).join(',')) === 'Play,Holdings,Trade,Table');
   const words = await T(() => { const tv = window.GC.session.tv; tv.glossed = new Set(); const c = { tone: 'bad', label: 'Tithe', title: 'x', line: '' }; return [tv.gloss(c).tags || '', tv.gloss(c).tags || '']; });
   ok('a made-up word gets its plain meaning beside it the first time it comes up, and only then', /tithe is a tax/i.test(words[0]) && words[1] === '', words.join(' / '));
   const lit = await T(() => { const tv = window.GC.session.tv, st = window.GC.session.host.state, b = tv.board, pid = st.players[0].id, was = b.shown[pid]; const fake = Object.assign({}, st, { owned: Object.assign({}, st.owned, { 20: { o: pid, m: false, lv: 0 }, 21: { o: 'someone-else', m: false, lv: 0 } }) }); b.shown[pid] = 3; b.sideKey = null; b.side(fake, pid); const out = { above: b.root.classList.contains('on-above'), mine: b.stopEls[20].classList.contains('theirs'), other: b.stopEls[21].classList.contains('theirs') }; b.shown[pid] = was; b.sideKey = null; b.side(st, tv.shownTurn()); return out; });
-  ok('the side nobody is on steps back, and the stops of the house whose turn it is stay lit', lit.above && lit.mine && !lit.other, JSON.stringify(lit));
+  ok('the side nobody is on steps back, and the stops of the player whose turn it is stay lit', lit.above && lit.mine && !lit.other, JSON.stringify(lit));
+
+  const tabs = await a.evaluate(() => { const bar = document.querySelector('.tabs').getBoundingClientRect(), bs = [...document.querySelectorAll('.tabs button')].map((x) => x.getBoundingClientRect()); return { n: bs.length, even: bs.every((r) => Math.abs(r.width - bar.width / bs.length) < 2), full: Math.abs(bs[bs.length - 1].right - bar.right) < 2 }; });
+  ok('the four tabs share the whole width of the phone evenly', tabs.n === 4 && tabs.even && tabs.full, JSON.stringify(tabs));
+  const corner = await tv.waitForFunction(() => { const n = document.querySelector('.now .backin'); return n && n.querySelector('.bq svg') ? { code: n.querySelector('b').textContent, text: n.innerText, dice: document.querySelectorAll('.now .die').length } : false; }, null, { timeout: 30000, polling: 300 }).then((h) => h.jsonValue(), () => ({}));
+  ok('the way back into a game is always on the big screen: a code to scan and the table code on the turn card', corner.code === code && /get back in/.test(corner.text || ''), JSON.stringify(corner));
+  ok('the dice are in one place on the big screen: the turn card does not repeat the spotlight’s dice', corner.dice === 0);
+  // a move of several stops is ONE animation of the token. One for each stop stood still at every join on a television.
+  const upNow = await tv.waitForFunction(() => { const st = window.GC.session.host.state, p = st.players.find((x) => x.id === (st.turn || {}).p), o = document.querySelector('.opening'); return st.phase === 'playing' && p && (!o || o.hidden) && st.turn.stage === 'roll' ? (p.bot ? 'bot' : p.name) : false; }, null, { timeout: 40000, polling: 300 }).then((h) => h.jsonValue(), () => '');
+  if (upNow === 'Ada' || upNow === 'Ben') { // a person is first: their phone rolls, once the card that opens the game is out of the way
+    const ph = upNow === 'Ada' ? a : b;
+    for (let i = 0; i < 12; i++) { const d = ph.locator('.notice button').filter({ hasText: /^(OK|Got it)$/ }).first(); if (await d.isVisible().catch(() => false)) { await d.click({ timeout: 2000 }).catch(() => {}); await sleep(300); continue; } if (await ph.locator('button[data-act="roll"]').first().click({ timeout: 1500 }).then(() => true, () => false)) break; await sleep(400); }
+  }
+  const move = await tv.waitForFunction(() => { const st = window.GC.session.host.state; return window.__tokenMoves.length && st.turn && st.turn.dice && window.GC.session.tv.board.moving === null ? { moves: window.__tokenMoves.slice(0, 3), x: window.GC.RULES.speeds[st.speed || 'slow'].x } : false; }, null, { timeout: 60000, polling: 200 }).then((h) => h.jsonValue(), () => null);
+  ok('a token is carried through all the stops of a move by one animation, not one for each stop', !!move && move.moves[0].ms >= 500 * move.x && move.moves[0].frames >= 3, JSON.stringify(move));
 
   // the card that opens the game on a phone sits over its tabs until OK is pressed, and can arrive a moment late
   for (let i = 0, on = false; i < 30 && !on; i++) {
@@ -78,12 +99,18 @@ try {
   await sleep(400);
   await a.locator('[data-act="screen"][data-what="qr"]').first().click();
   const qrUp = await tv.waitForFunction(() => { const q = document.querySelector('.qrsheet'); return q && !q.hidden && !!q.querySelector('svg') && /host phone can hide/.test(q.innerText); }, null, { timeout: 8000 }).then(() => true, () => false);
-  await sleep(300); const hideLabel = /Hide the join code/.test(await a.locator('[data-act="screen"][data-what="qr"]').first().innerText()); await a.locator('[data-act="screen"][data-what="qr"]').first().click();
+  await sleep(300); const hideLabel = /Hide the large join code/.test(await a.locator('[data-act="screen"][data-what="qr"]').first().innerText()); await a.locator('[data-act="screen"][data-what="qr"]').first().click();
   const qrDown = await tv.waitForFunction(() => document.querySelector('.qrsheet').hidden, null, { timeout: 8000 }).then(() => true, () => false);
   ok('during the game the host phone puts the join code on the big screen and takes it off again', qrUp && hideLabel && qrDown);
   await a.locator('[data-act="pause"]').first().click(); const paused = await tv.waitForFunction(() => window.GC.session.host.state.paused === true, null, { timeout: 8000 }).then(() => true, () => false);
   await a.locator('[data-act="pause"]').first().click(); await tv.waitForFunction(() => window.GC.session.host.state.paused === false, null, { timeout: 8000 }).catch(() => {});
   ok('the host phone pauses and resumes the game', paused && await T(() => window.GC.session.host.state.paused === false));
+
+  // a phone that leaves the game by accident (a closed tab, the wrong button) is offered its seat back on the start page
+  await b.goto(SITE); const offered = await b.waitForSelector('[data-go="back"]', { timeout: 10000 }).then(() => true, () => false);
+  const offer = offered ? (await b.locator('[data-go="back"]').innerText()).replace(/\s+/g, ' ') : ''; if (offered) await b.locator('[data-go="back"]').click();
+  const seatBack = await b.waitForFunction(() => !!document.querySelector('.tabs button') && /Ben/.test(document.body.innerText), null, { timeout: 15000 }).then(() => true, () => false);
+  ok('a phone that leaves the game is offered “Back to your game” on its start page, and gets its own seat back', offered && offer.indexOf(code) >= 0 && /Ben/.test(offer) && seatBack, offer);
 
   // the big screen reloads in the middle of the game
   const round = await T(() => window.GC.session.host.state.round); await sleep(4500); await tv.reload();

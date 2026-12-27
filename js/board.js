@@ -3,10 +3,10 @@
 // At the right-hand end the strip makes its half twist: a token riding the top goes off the edge and
 // comes back in on the left along the underside, and the other way round.
 // An SVG holds the two skies and the strip, so it stays sharp at any size. Tiles and tokens are DOM.
-import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=acbf30ec';
-import { tollNow, tollFree } from './engine.js?v=acbf30ec';
-import { icon, lumen, esc } from './icons.js?v=acbf30ec';
-import { stopArt } from './art.js?v=acbf30ec';
+import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=4d9e7c9c';
+import { tollNow, tollFree } from './engine.js?v=4d9e7c9c';
+import { icon, lumen, esc } from './icons.js?v=4d9e7c9c';
+import { stopArt } from './art.js?v=4d9e7c9c';
 
 export const W = 1920, H = 1080;
 const X0 = 34, PITCH = 98, TILE_W = 92;       // eighteen columns, one per pair of twins
@@ -227,48 +227,59 @@ export class Board {
       });
     }
   }
-  still() { this.moving = null; for (const el of Object.values(this.tokenEls)) { el.classList.remove('travel', 'flip'); if (el.getAnimations) el.getAnimations().forEach(a => { if (a.id === 'travel') a.cancel(); }); } }
+  still() { this.moving = null; this.trip = 0; (this.tripTimers || []).forEach(clearTimeout); this.tripTimers = []; for (const el of Object.values(this.tokenEls)) { el.classList.remove('travel', 'flip'); if (el.getAnimations) el.getAnimations().forEach(a => { if (a.id === 'travel') a.cancel(); }); } }
   snap(state) { this.still(); for (const p of state.players) this.shown[p.id] = p.pos; this.layout(); }
   setShown(pid, pos) { if (this.moving === pid) this.moving = null; const el = this.tokenEls[pid]; if (el) el.classList.remove('travel'); this.shown[pid] = pos; this.layout(); }
-  // Carry one token along the road from a stop to the next one.
-  travel(pid, a, b, ms, hop) {
-    const el = this.tokenEls[pid]; if (!el) return wait(ms);
-    const pts = route(a, b), d = [0]; let total = 0;
-    for (let i = 1; i < pts.length; i++) { if (!pts[i].jump) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); d.push(total); }
-    const end = pts[pts.length - 1];
+  // Carry one token through every stop of a move in ONE animation of transform. A move used to be a chain of short
+  // animations, one for each stop, each started when the one before reported its end. A television reports that late, so
+  // the token stood still for a frame or three at every stop: that was the judder. One animation has no joins. The
+  // graphics layer carries it from the first stop to the last, and the taps and marks along the way are only decoration,
+  // set off by timers that cannot hold the token up.
+  // legs: [{ a, b, ms, hop, flip }] in order. onLeg(i, leg) is called as leg i begins, for every leg after the first.
+  journey(pid, legs, onLeg) {
+    const el = this.tokenEls[pid], whole = legs.reduce((n, l) => n + l.ms, 0);
+    if (!el || !legs.length) return wait(whole);
+    const to = legs[legs.length - 1].b, end = stopPoint(to), trip = (this.tripCount = (this.tripCount || 0) + 1);
+    (this.tripTimers || []).forEach(clearTimeout); this.tripTimers = []; this.trip = trip;
     if (this.moving !== pid) { this.moving = pid; this.layout(); }
-    this.shown[pid] = b; el.classList.add('travel'); el.classList.remove('s2', 's3', 's5', 's7'); el.classList.add('s1'); el.style.zIndex = 40;
+    this.shown[pid] = to; el.classList.add('travel'); el.classList.remove('s2', 's3', 's5', 's7'); el.classList.add('s1'); el.style.zIndex = 40;
     el.style.left = end.x + 'px'; el.style.top = end.y + 'px';
-    if (!el.animate || !total) return wait(ms);
-    // The whole move is one animation of transform and nothing else. Moving left and top made the browser lay the board out
-    // again on every frame, which a television cannot keep up with; a transform is carried by the graphics layer alone.
-    // The token already stands at the end of the step, so the animation runs from "back where it was" to "here".
-    const at = (u) => { // the point a distance u along the road
-      for (let i = 1; i < pts.length; i++) if (!pts[i].jump && u <= d[i]) { const k = (u - d[i - 1]) / ((d[i] - d[i - 1]) || 1); return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * k }; }
-      return end;
+    let starts = 0;
+    legs.forEach((leg, i) => { if (i && onLeg) this.tripTimers.push(setTimeout(() => { if (this.trip === trip && this.moving === pid) onLeg(i, leg); }, starts)); starts += leg.ms; });
+    if (!el.animate || !whole) return wait(whole);
+    const mix = (from, to2, k) => from + (to2 - from) * k, smooth = (t) => t * t * (3 - 2 * t), frames = [];
+    // In the air for most of a stop, down with a little give, then up again: [lift, wide, tall] at t along one stop.
+    const hopAt = (t) => {
+      if (t < 0.7) { const up = Math.sin(Math.PI * t / 0.86); return [-15 * up, 1 + 0.05 * up, 1 + 0.06 * up]; }
+      const up = Math.sin(Math.PI * 0.7 / 0.86);
+      if (t < 0.86) { const k = (t - 0.7) / 0.16; return [mix(-15 * up, 0, k), mix(1 + 0.05 * up, 1.07, k), mix(1 + 0.06 * up, 0.9, k)]; }
+      const k = (t - 0.86) / 0.14; return [0, mix(1.07, 1, k), mix(0.9, 1, k)];
     };
-    const ease = (t) => t * t * (3 - 2 * t), mix = (from, to, k) => from + (to - from) * k, flip = el.classList.contains('flip');
-    // Each stop is a hop: the token lifts off the road, comes down and gives a little as it lands. Through the Twist it turns over instead.
-    const shape = (t) => {
-      if (flip) { const k = t < 0.5 ? ease(t * 2) : ease((1 - t) * 2); return [0, 1, mix(1, 0.12, k)]; }
-      if (!hop) return [0, 1, 1];
-      const e = ease(t);
-      if (e < 0.42) { const k = e / 0.42; return [mix(0, -15, k), mix(1, 1.06, k), mix(1, 1.06, k)]; }
-      if (e < 0.86) { const k = (e - 0.42) / 0.44; return [mix(-15, 0, k), mix(1.06, 1.07, k), mix(1.06, 0.9, k)]; }
-      const k = (e - 0.86) / 0.14; return [0, mix(1.07, 1, k), mix(0.9, 1, k)];
-    };
-    const frames = [], put = (t, q) => { const h = shape(t); frames.push({ offset: Math.min(1, Math.max(0, t)), transform: `translate3d(${(q.x - end.x).toFixed(2)}px, ${(q.y - end.y + h[0]).toFixed(2)}px, 0) scale(${h[1].toFixed(3)}, ${h[2].toFixed(3)})` }); };
-    const cuts = []; for (let i = 1; i < pts.length; i++) if (pts[i].jump) cuts.push({ t: d[i] / total, from: pts[i - 1], to: pts[i] });
-    const STEPS = 16; let c = 0;
-    for (let k = 0; k <= STEPS; k++) {
-      const t = k / STEPS;
-      // where the road breaks (the token leaves by one edge and comes back in by the other) the position jumps in one frame
-      while (c < cuts.length && cuts[c].t <= t) { put(cuts[c].t, cuts[c].from); put(cuts[c].t, cuts[c].to); c++; }
-      put(t, k === STEPS ? end : at(t * total));
-    }
-    const anim = el.animate(frames, { duration: ms, easing: 'linear' });
+    const HOP_T = [0, 0.12, 0.25, 0.37, 0.5, 0.62, 0.7, 0.78, 0.86, 0.93, 1];
+    let t0 = 0;
+    legs.forEach((leg) => {
+      const pts = route(leg.a, leg.b), d = [0]; let len = 0;
+      for (let i = 1; i < pts.length; i++) { if (!pts[i].jump) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); d.push(len); }
+      const last = pts[pts.length - 1];
+      const at = (u) => { // the point a distance u along this stretch of road
+        for (let i = 1; i < pts.length; i++) if (!pts[i].jump && u <= d[i]) { const k = (u - d[i - 1]) / ((d[i] - d[i - 1]) || 1); return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * k }; }
+        return last;
+      };
+      // Through the Twist the token turns over (it thins to a sliver and opens again) instead of hopping.
+      const shape = (t) => (leg.flip ? [0, 1, mix(1, 0.12, t < 0.5 ? smooth(t * 2) : smooth((1 - t) * 2))] : leg.hop ? hopAt(t) : [0, 1, 1]);
+      const put = (t, q) => { const h = shape(t); frames.push({ offset: Math.min(1, Math.max(0, (t0 + t * leg.ms) / whole)), transform: `translate3d(${(q.x - end.x).toFixed(2)}px, ${(q.y - end.y + h[0]).toFixed(2)}px, 0) scale(${h[1].toFixed(3)}, ${h[2].toFixed(3)})` }); };
+      const cuts = []; for (let i = 1; i < pts.length; i++) if (pts[i].jump) cuts.push({ t: len ? d[i] / len : 1, from: pts[i - 1], to: pts[i] });
+      const ts = leg.flip ? Array.from({ length: 17 }, (_, k) => k / 16) : leg.hop ? HOP_T : [0, 1]; let c = 0;
+      ts.forEach((t, k) => {
+        // where the road breaks (the token leaves by one edge and comes back in by the other) the position jumps in one frame
+        while (c < cuts.length && cuts[c].t <= t) { put(cuts[c].t, cuts[c].from); put(cuts[c].t, cuts[c].to); c++; }
+        if (k || !frames.length) put(t, t === 1 ? last : at(t * len)); // a stop's first frame is the one before it's last
+      });
+      t0 += leg.ms;
+    });
+    const anim = el.animate(frames, { duration: whole, easing: 'linear' });
     anim.id = 'travel';
-    return anim.finished ? Promise.race([anim.finished.catch(() => {}), wait(ms + 120)]) : wait(ms);
+    return anim.finished ? Promise.race([anim.finished.catch(() => {}), wait(whole + 150)]) : wait(whole);
   }
   // A ring on the road where a token has just come to rest.
   ripple(pid) {
@@ -277,8 +288,8 @@ export class Board {
     this.tokens.appendChild(el); setTimeout(() => el.remove(), 900);
   }
   // A mark left on the road at a stop the moving token has just hopped over. It fades in a moment.
-  step(pid) {
-    const c = this.centerOf(pid), el0 = this.tokenEls[pid]; if (!c || Number.isNaN(c.x) || !el0) return;
+  step(pid, pos) {
+    const c = pos === undefined ? this.centerOf(pid) : stopPoint(pos), el0 = this.tokenEls[pid]; if (!c || Number.isNaN(c.x) || !el0) return;
     const el = document.createElement('i'); el.className = 'stepmark'; el.style.left = c.x + 'px'; el.style.top = c.y + 'px'; el.style.setProperty('--pc', el0.style.getPropertyValue('--pc') || '#fff');
     this.tokens.insertBefore(el, this.tokens.firstChild); setTimeout(() => el.remove(), 1100);
   }

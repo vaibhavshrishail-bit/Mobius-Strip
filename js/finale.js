@@ -1,7 +1,7 @@
 // The last orbit. The host draws the same 25-second story on any replay.
 // No requests for a render, no player names sent off the host, no writes to game state.
-import { STOPS, HALF_N, REALM_STOPS, REALMS } from './data.js?v=acbf30ec';
-import { icon } from './icons.js?v=acbf30ec';
+import { STOPS, HALF_N, REALM_STOPS, REALMS } from './data.js?v=4d9e7c9c';
+import { icon } from './icons.js?v=4d9e7c9c';
 
 export const seconds = 25;
 const {PI, sin, cos, abs, min, max, floor} = Math, TAU = 2*PI;
@@ -219,7 +219,7 @@ export function painter(c, m, makeCanvas) {
     orbit(t);
     const tied=m.leaders.length>1;
     c.save();c.globalAlpha*=1-ramp(4.3,4.95,t);
-    banner('The final map',count(m.people.length,'house')+'   •   '+count(m.total,'stop')+' held   •   '+count(m.round,'round'));c.restore();
+    banner('The final map',count(m.people.length,'player')+'   •   '+count(m.total,'stop')+' held   •   '+count(m.round,'round'));c.restore();
     c.save();c.globalAlpha*=ramp(4.95,5.45,t);
     const names=m.leaders.map(q=>q.name).join('  /  ');
     if(!m.distance) banner('The Twist','The Above meets the Below');
@@ -355,7 +355,7 @@ export function painter(c, m, makeCanvas) {
     c.fillStyle=gilded;c.fillRect(-114,10,228,17);
     c.restore();
     label(w.name,960,854,133,cream,1690,true);
-    const extra=m.margin>0?'   •   Won by '+fmt(m.margin):m.margin===0?'   •   Tied on worth':'   •   Last house standing';
+    const extra=m.margin>0?'   •   Won by '+fmt(m.margin):m.margin===0?'   •   Tied on worth':'   •   Last player standing';
     label(fmt(m.worth)+' coins'+extra,960,976,58,gold,1660);
   }
   return time=>{

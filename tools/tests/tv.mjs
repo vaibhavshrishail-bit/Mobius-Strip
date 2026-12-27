@@ -37,19 +37,19 @@ const menuFacts = `(function(){var q=function(s){return document.querySelector(s
   // ---------- TEST 2: hosting gives a working lobby ----------
   const t0 = Date.now(), lobby = await p.wait(`!!document.querySelector('.tour-start')`, 9000), tLobby = Date.now() - t0;
   const L = await J(p, `(function(){var q=function(s){return document.querySelector(s)},vis=function(s){var e=q(s);if(!e)return false;var r=e.getBoundingClientRect();return r.width>40&&r.height>20&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight};return {tour:vis('.tour-panel'),code:(q('.tour-code strong')||{}).textContent,start:vis('.tour-start'),add:vis('[data-act="addRival"]'),leave:vis('[data-tool="gohome"]'),settings:vis('.tour-actions [data-tool="film"]'),hud:q('.hud').hidden,board:!!q('.board'),stage:GC_BOOT.stage,notes:GC_BOOT.notes}})()`);
-  ok(`T2: OK on Host game opens a lobby in ${tLobby} ms: the join panel, a four-letter code, Add rival, Settings, Leave and Start game are all on the screen`, lobby && L.tour && /^[A-Z]{4}$/.test(L.code || '') && L.start && L.add && L.leave && L.settings, JSON.stringify(L));
+  ok(`T2: OK on Host game opens a lobby in ${tLobby} ms: the join panel, a four-letter code, Add a bot, Settings, Leave and Start game are all on the screen`, lobby && L.tour && /^[A-Z]{4}$/.test(L.code || '') && L.start && L.add && L.leave && L.settings, JSON.stringify(L));
   ok('T2: the playing board’s panels are not shown in the lobby', L.hud === true);
-  // on with the remote: three rival houses, then Start
+  // on with the remote: three bots, then Start
   let moves = 0; for (; moves < 12 && await focused() !== 'addRival'; moves++) await p.key('ArrowDown', 'ArrowDown', 40);
   if (await focused() !== 'addRival') for (let i = 0; i < 6 && await focused() !== 'addRival'; i++) await p.key('ArrowRight', 'ArrowRight', 39);
   const onAdd = await focused();
   for (let i = 0; i < 3; i++) { await p.key('Enter', 'Enter', 13); await sleep(250); if (await focused() !== 'addRival') { for (let k = 0; k < 6 && await focused() !== 'addRival'; k++) await p.key('ArrowLeft', 'ArrowLeft', 37); } }
   const seated = await p.eval(`GC.session.host.state.players.length`);
-  ok('T15: the arrows reach Add rival and OK seats three rival houses', onAdd === 'addRival' && seated === 3, `${onAdd} ${seated}`);
+  ok('T15: the arrows reach Add a bot and OK seats three bots', onAdd === 'addRival' && seated === 3, `${onAdd} ${seated}`);
   // Back on a screen whose remote steps back in history (a television's own browser, Fire TV, Android-based sets)
   await p.eval(`window.__same = 1; history.back()`); await sleep(600);
   const B1 = await J(p, `({same: window.__same === 1, tour: !!document.querySelector('.tour'), leave: [].map.call(document.querySelectorAll('[data-tool="gohome"]'), function(b){return b.textContent}).join('|'), seated: GC.session.host.state.players.length})`);
-  ok('Back as a step back in history, in the lobby with houses seated: the page and the table stay, and Leave asks before closing', B1.same && B1.tour && /Close this table\?/.test(B1.leave) && B1.seated === 3, JSON.stringify(B1));
+  ok('Back as a step back in history, in the lobby with players seated: the page and the table stay, and Leave asks before closing', B1.same && B1.tour && /Close this table\?/.test(B1.leave) && B1.seated === 3, JSON.stringify(B1));
   for (let i = 0; i < 6 && await focused() !== 'start'; i++) await p.key('ArrowDown', 'ArrowDown', 40);
   ok('T15: Down reaches Start game', await focused() === 'start', await focused());
   await p.eval(`(function(){var h=GC.session.host;h.act('#host',{k:'speed',v:'fast'});h.act('#host',{k:'pace',v:'off'});})()`);
@@ -72,9 +72,9 @@ const menuFacts = `(function(){var q=function(s){return document.querySelector(s
   if (ended) { await p.eval(`GC.session.host.act('#host',{k:'reveal'})`); await sleep(2500); }
   const E = await J(p, `(function(){var e=document.querySelector('.ending');return {phase:GC.session.host.state.phase,shown:!!e&&!e.hidden,rows:document.querySelectorAll('.ending .standings li').length,again:!!document.querySelector('.ending [data-act="again"]'),note:GC_BOOT.notes['closing film']||'',errs:GC_BOOT.errors.map(function(e){return e.text})}})()`);
   await p.shot(`shots/tv-${ver}-result.png`);
-  ok('T14: the game ends on a result with every house in the standings and a button for a new game', ended && E.shown && E.rows === 3 && E.again, JSON.stringify(E));
+  ok('T14: the game ends on a result with  every player in the standings and a button for a new game', ended && E.shown && E.rows === 3 && E.again, JSON.stringify(E));
   await p.click('.ending [data-act="again"]'); const back = await p.wait(`GC.session.host.state.phase === 'lobby' && !!document.querySelector('.tour-start, .lobby [data-act="start"]')`, 5000);
-  ok('T14: “Set up a new game” returns the same houses to the lobby', !!back && await p.eval(`GC.session.host.state.players.length`) === 3);
+  ok('T14: “Set up a new game” returns the same players to the lobby', !!back && await p.eval(`GC.session.host.state.players.length`) === 3);
   ok('T14: no errors through the ending', p.errors.filter(e => !/citadels|finale|honours/.test(e)).length === 0, JSON.stringify(p.errors));
   await b.close();
 }

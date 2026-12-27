@@ -1,8 +1,8 @@
 // The result of a finished game as one picture, for the family chat: who won, how the game went round by
 // round, and where every house finished. Drawn on a canvas in the game's own inks and typefaces.
 // Nothing from the board's stops or realms is in it, only the houses and their numbers.
-import { GAME_NAME, RULES, AWARDS } from './data.js?v=acbf30ec';
-import { icon } from './icons.js?v=acbf30ec';
+import { GAME_NAME, RULES, AWARDS } from './data.js?v=4d9e7c9c';
+import { icon } from './icons.js?v=4d9e7c9c';
 
 const W = 1080, H = 1350, INK = '#1d2038', DAY = '#bfe1e6', NIGHT = '#1c1f45', ROAD = '#e6d9a8', ROAD_N = '#3d4375', BONE = '#fbf6e9', GOLD = '#f2b632', MUTED = '#aab0d6';
 const num = (n) => Number(n).toLocaleString('en-US');
@@ -23,7 +23,7 @@ function fit(c, text, room) {
   let t = text; while (t.length > 1 && c.measureText(t + '…').width > room) t = t.slice(0, -1);
   return t + '…';
 }
-const endLine = (s) => s.endWhy === 'last' ? 'Last house standing' : s.endWhy === 'ruin' ? 'Richest house as the first house falls' : 'Richest house on the Strip';
+const endLine = (s) => s.endWhy === 'last' ? 'Last player standing' : s.endWhy === 'ruin' ? 'Richest player as the first player falls' : 'Richest player on the Strip';
 
 export async function resultCanvas(state, opts = {}) {
   const s = state, ps = s.players, rows = (s.standings || []).map(r => ({ ...r, p: ps.find(p => p.id === r.id) })).filter(r => r.p);
@@ -85,7 +85,7 @@ export async function resultCanvas(state, opts = {}) {
   });
   // what kind of game it was, and where to play it
   const L = RULES.lengths[s.length] || RULES.lengths.standard, when = opts.date || new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-  c.fillStyle = MUTED; c.font = `600 28px ${UI}`; c.fillText(`${L.label} game · ${s.round} ${s.round === 1 ? 'round' : 'rounds'} · ${rows.length} houses · ${when}`, 64, H - 40);
+  c.fillStyle = MUTED; c.font = `600 28px ${UI}`; c.fillText(`${L.label} game · ${s.round} ${s.round === 1 ? 'round' : 'rounds'} · ${rows.length} players · ${when}`, 64, H - 40);
   if (opts.site) { c.textAlign = 'right'; c.fillText(opts.site, W - 64, H - 40); c.textAlign = 'left'; }
   return cv;
 }

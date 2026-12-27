@@ -43,16 +43,16 @@ await tv.click('.tour-start'); await tv.wait(`GC.session.host.state.phase === 'p
 const A = phones[0]; for (const p of phones) await p.evaluate(() => { for (let i = 0; i < 3; i++) { const b = document.querySelector('.notice [data-act="noticeOk"]'); if (b) b.click(); } });
 await A.bringToFront(); await A.waitForSelector('.pad-body [data-act="roll"]', { timeout: 15000 }); await A.click('.pad-body [data-act="roll"]');
 const rolled = await tv.wait(`GC.session.host.state.turn.dice && GC.session.host.state.players[0].pos !== 0`, 8000);
-ok('the first house rolls on its phone and its token moves on the television', !!rolled);
+ok('the first player rolls on their phone and their token moves on the television', !!rolled);
 await sleep(4500); await tv.shot('shots/oldlink-turn.png');
 const end = JSON.parse(await tv.eval(`JSON.stringify({ stage: GC.session.host.state.turn.stage, p: GC.session.host.state.turn.p, errs: GC_BOOT.errors.map(function(e){return e.text}) })`));
 // finish the turn whichever way the landing calls for. Doubles mean a second and a third move, each with its own
-// decision, so this keeps acting until the turn has gone to the next house (up to about a minute)
+// decision, so this keeps acting until the turn has gone to the next player (up to about a minute)
 for (let i = 0; i < 60; i++) { const acted = await A.evaluate(() => { const b = document.querySelector('.pad-body [data-act="buy"]:not([disabled]), .pad-body [data-act="flip"], .pad-body [data-act="stay"], .pad-body [data-act="endTurn"], .pad-body [data-act="roll"]'); if (b) { b.click(); return b.dataset.act; } return ''; }); if (await tv.eval(`GC.session.host.state.turn.p !== GC.session.host.state.players[0].id`)) break; await sleep(900); }
 const handed = await tv.wait(`GC.session.host.state.turn.p === GC.session.host.state.players[1].id`, 12000);
-ok('the turn is played out and handed to the next house', !!handed, JSON.stringify(end));
+ok('the turn is played out and handed to the next player', !!handed, JSON.stringify(end));
 await phones[1].bringToFront(); const next = await phones[1].waitForSelector('.pad-body [data-act="roll"]', { timeout: 15000 }).then(() => true, () => false);
-ok('the next house’s phone is offered the dice', next);
+ok('the next player’s phone is offered the dice', next);
 ok('no errors on the television or the phones', tv.errors.length === 0 && errs.length === 0 && end.errs.length === 0, JSON.stringify(tv.errors.concat(errs, end.errs)));
 console.log(`  timing on this machine: a lobby with its code ${tLobby} ms after the page was opened, nothing pressed`);
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASS');

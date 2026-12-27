@@ -1,7 +1,7 @@
 // How to play, in pictures. Small flat drawings, one per step, in the same inks as the board.
 // Each is 200 x 120. The words that go with them live in data.js (HOWTO).
-import { HOWTO } from './data.js?v=acbf30ec';
-import { esc } from './icons.js?v=acbf30ec';
+import { HOWTO } from './data.js?v=4d9e7c9c';
+import { esc } from './icons.js?v=4d9e7c9c';
 
 const INK = '#1d2038', BONE = '#fbf6e9', DAY = '#bfe1e6', NIGHT = '#1c1f45', ROAD = '#e6d9a8', ROAD_N = '#3d4375', GOLD = '#f2b632', RED = '#e2553a', BLUE = '#4a90d9', GREEN = '#3fae79';
 const o = `stroke="${INK}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"`;

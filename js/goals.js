@@ -1,9 +1,9 @@
 // Tonight's three public goals and the omen, as markup. The big screen shows the board at the opening and between
 // rounds; every phone shows it with that house's own progress.
-import { GOALS, OMENS, OMEN_WORD, RULES, goalText, goalShort, goalBase } from './data.js?v=acbf30ec';
-import { goalAt, getP, wonGoal, goalsOpen, goalsOpenAt, barred } from './engine.js?v=acbf30ec';
-import { icon, esc, lumen } from './icons.js?v=acbf30ec';
-import { goalAhead, wonList } from './engine.js?v=acbf30ec';
+import { GOALS, OMENS, OMEN_WORD, RULES, goalText, goalShort, goalBase } from './data.js?v=4d9e7c9c';
+import { goalAt, getP, wonGoal, goalsOpen, goalsOpenAt, barred } from './engine.js?v=4d9e7c9c';
+import { icon, esc, lumen } from './icons.js?v=4d9e7c9c';
+import { goalAhead, wonList, underdogBonus } from './engine.js?v=4d9e7c9c';
 
 const GROUP_ICON = { estate: 'tower', road: 'compass', purse: 'coin' };
 const num = (n) => Number(n || 0).toLocaleString('en-US');
@@ -22,7 +22,7 @@ export function goalProgress(g, at) {
 export const goalsWhen = (state) => (goalsOpen(state) ? 'They are open.' : `They open in round ${goalsOpenAt(state)}.`);
 // The one line that says how the race is paid, for the head of every goal list. The prize is said here once and not
 // on each goal.
-export const goalTerms = (state) => { const g = state.goals && state.goals[0]; if (!g) return ''; return `First house ${num(prizeTonight(state, g.id))}, later houses ${num(prizeTonight(state, g.id, true))}. A house with a building can’t win one.`; };
+export const goalTerms = (state) => { const g = state.goals && state.goals[0]; if (!g) return ''; return `First player ${num(prizeTonight(state, g.id))}, later players ${num(prizeTonight(state, g.id, true))}. A player with a building can’t win one.`; };
 const whenShort = (state) => (goalsOpen(state) ? 'Open now' : `Open in round ${goalsOpenAt(state)}`);
 const omenBlock = (state) => { const o = OMENS[state.omen]; return o ? `<div class="gb-omen" data-omen="${esc(state.omen)}"><span class="gb-ic">${icon('moon', 26)}</span><div class="gb-text"><small>Tonight’s ${OMEN_WORD}</small><b>${esc(o.name)}</b><p>${esc(omenNote(state))}</p></div></div>` : ''; };
 // The goals on a phone, with that house's own progress. Each goal is said in a few plain words; a tap on one opens the
@@ -38,7 +38,7 @@ export function goalBoard(state, me = null, shown = null) {
     const ahead = open ? [] : goalAhead(state, g).map(id => getP(state, id)).filter(Boolean);
     if (mine) line = '<small class="gb-at done">You have won this</small>';
     else if (shut) line = '<small class="gb-at shut">Closed to you while you have buildings</small>';
-    else if (me) { const a = goalAt(state, me, g), met = a.of > 0 && a.n >= a.of, lead = ahead[0]; line = `<small class="gb-at${met ? ' met' : ''}">${esc(met ? (open ? 'You meet this' : lead && lead.id !== me ? `Behind ${lead.name}. Stay qualified until round ${goalsOpenAt(state)}` : `First in line. Stay qualified until round ${goalsOpenAt(state)}`) : goalProgress(g, a))}</small>`; }
+    else if (me) { const a = goalAt(state, me, g), met = a.of > 0 && a.n >= a.of, lead = ahead[0]; line = `<small class="gb-at${met ? ' met' : ''}">${esc(met ? (open ? 'You meet this' : lead && lead.id !== me ? `Behind ${lead.name}. Stay qualified until round ${goalsOpenAt(state)}` : `First in line. Stay qualified until round ${goalsOpenAt(state)}`) : goalProgress(g, a) + (g.id === 'lean' ? ` · You are in the ${underdogBonus(state, me) > 0 ? 'bottom half now, so a win counts' : 'top half now, so a win would not count'}` : ''))}</small>`; }
     // The first house to reach it is named. After that the goal still pays half to each house that follows.
     const toks = (list) => list.slice(0, 7).map(p => `<span class="tok xs" style="--pc:${p.color}" title="${esc(p.name)}">${icon(p.sigil, 13)}</span>`).join('');
     const who = won.length ? `<span class="gb-won"><em>First: ${esc(me && won[0].id === me ? 'You' : won[0].name)}</em>${toks(won.slice(1))}</span>`
@@ -67,7 +67,7 @@ export function goalStrip(state) {
   const chips = state.goals.map((g) => {
     const d = GOALS[g.id]; if (!d) return '';
     const won = wonList(g).map(id => getP(state, id)).filter(Boolean), ahead = open ? [] : goalAhead(state, g).map(id => getP(state, id)).filter(Boolean);
-    const says = won.length ? `${won[0].name} was first. The next house takes ${num(prizeTonight(state, g.id, true))}.` : open ? `Open. ${num(prizeTonight(state, g.id))} to the first house.` : ahead.length ? `${ahead[0].name} is first in line. It opens in round ${goalsOpenAt(state)}.` : `Opens in round ${goalsOpenAt(state)}.`;
+    const says = won.length ? `${won[0].name} was first. The next player takes ${num(prizeTonight(state, g.id, true))}.` : open ? `Open. ${num(prizeTonight(state, g.id))} to the first player.` : ahead.length ? `${ahead[0].name} is first in line. It opens in round ${goalsOpenAt(state)}.` : `Opens in round ${goalsOpenAt(state)}.`;
     const first = won[0] || ahead[0];
     return `<span class="gchip${won.length ? ' taken' : open ? ' open' : ahead.length ? ' wait ahead' : ' wait'}" data-goal="${g.id}" title="${esc(goalText(g) + ' ' + says)}"><span class="gb-ic">${icon(GROUP_ICON[d.group] || 'star', 18)}</span><b>${esc(goalShort(g))}</b>${first ? `<span class="gchip-by">${tk(first)}<em>${won.length ? 'first' : 'in line'}</em></span>` : ''}</span>`;
   }).join('');

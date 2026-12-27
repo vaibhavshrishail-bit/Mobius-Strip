@@ -1,7 +1,7 @@
 // Every sound in the game is made here from oscillators and filtered noise: no audio files to load.
 // Each realm has a short sting of its own that plays when a token lands there, and the dice, cards,
 // coins and stamps have theirs. The same patches can be rendered offline, which is how they are tested.
-import { STOPS } from './data.js?v=acbf30ec';
+import { STOPS } from './data.js?v=4d9e7c9c';
 
 const NOTE = (n) => 440 * 2 ** ((n - 69) / 12); // MIDI note number to hertz
 
@@ -12,6 +12,10 @@ export class Sound {
     // A gentle limiter so two patches landing together never clip.
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 6; comp.attack.value = 0.004; comp.release.value = 0.2;
     this.out.connect(comp).connect(ctx.destination);
+    // A soundbar, an HDMI link or a Bluetooth speaker goes to sleep when the output is perfectly silent, and then loses the
+    // first instant of the next sound while it wakes: the start of every effect is clipped. A tone far too low and too quiet
+    // to hear keeps the output awake for as long as the game is open.
+    try { const hum = ctx.createOscillator(), low = ctx.createGain(); hum.frequency.value = 24; low.gain.value = 0.0012; hum.connect(low).connect(ctx.destination); hum.start(); } catch (e) { /* not needed to play */ }
     const len = Math.floor(ctx.sampleRate * 2), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
     let seed = 22222; for (let i = 0; i < len; i++) { seed = (seed * 16807) % 2147483647; d[i] = seed / 1073741823.5 - 1; }
     this.noiseBuf = buf;
@@ -95,8 +99,9 @@ export class Music {
   fade(to, secs) { const g = this.bus.gain, t = this.ctx.currentTime; try { g.cancelScheduledValues(t); g.setValueAtTime(Math.max(0.0001, g.value), t); g.linearRampToValueAtTime(Math.max(0.0001, to), t + secs); } catch (e) { g.value = to; } }
   start() { if (this.on) return; this.on = true; this.fade(this.level, 3); clearInterval(this.timer); this.timer = setInterval(() => this.tick(), 500); if (this.timer && this.timer.unref) this.timer.unref(); this.tick(); }
   stop() { if (!this.on) return; this.on = false; clearInterval(this.timer); this.fade(0, 1.2); }
-  // Step back for a moment while a jingle or a fanfare plays.
-  duck(secs = 2.5) { if (!this.on) return; this.fade(this.level * 0.35, 0.25); clearTimeout(this.duckT); this.duckT = setTimeout(() => { if (this.on) this.fade(this.level, 1.2); }, secs * 1000); }
+  // Step back a little while a jingle plays. It used to drop to a third for two and a half seconds on every turn, which on
+  // a soundbar sounded like the music cutting out and coming back; now it leans back by a quarter and returns sooner.
+  duck(secs = 1.4) { if (!this.on) return; this.fade(this.level * 0.75, 0.4); clearTimeout(this.duckT); this.duckT = setTimeout(() => { if (this.on) this.fade(this.level, 0.9); }, secs * 1000); }
 }
 
 export function stingOf(stopId) {

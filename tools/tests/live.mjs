@@ -64,7 +64,7 @@ try {
     canRoll = await roll.click({ timeout: 1500 }).then(() => true, () => false); if (!canRoll) await sleep(500);
   }
   const moved = await tv.waitForFunction(([n, was]) => { const s = window.GC.session.host.state, p = s.players.find((x) => x.name === n); return p.pos !== was || (s.turn.dice && s.turn.p === p.id && s.turn.rolls > 0); }, [turn, before], { timeout: 30000 }).then(() => true, () => false);
-  ok(`${turn}'s phone rolls and the big screen moves its house`, canRoll && moved);
+  ok(`${turn}'s phone rolls and the big screen moves their token`, canRoll && moved);
 
   await a.reload(); const back = await a.waitForFunction(() => !!document.querySelector('.tabs, nav') && !document.getElementById('house-name') && /Ada/.test(document.body.innerText), null, { timeout: 30000 }).then(() => true, () => false);
   ok('a phone that reloads comes back in its seat', back, await a.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 120)));

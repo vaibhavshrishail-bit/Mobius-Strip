@@ -50,7 +50,7 @@ for (const k of KINDS) {
       const code = document.querySelector('.tour-code strong'), cr = code && code.getBoundingClientRect();
       return { qr: inView('.tour-join .qr'), code: inView('.tour-code strong'), start: inView('[data-act="start"]'), add: inView('[data-act="addRival"]'), leave: inView('[data-tool="gohome"]'), codeShare: cr ? +(cr.height / innerHeight).toFixed(3) : 0, scroll: document.documentElement.scrollHeight > innerHeight + 2 };
     });
-    ok(`${k.name}: a pointer press on Host game opens the lobby, with the code to scan, the code to type, Add rival, Leave and Start all inside the screen`, up && L.qr && L.code && L.start && L.add && L.leave && !L.scroll && L.codeShare > 0.04, JSON.stringify(L));
+    ok(`${k.name}: a pointer press on Host game opens the lobby, with the code to scan, the code to type, Add a bot, Leave and Start all inside the screen`, up && L.qr && L.code && L.start && L.add && L.leave && !L.scroll && L.codeShare > 0.04, JSON.stringify(L));
   } else {
     ok(`${k.name}: the join-first page for phones, with the box for the table code in view`, !M.big && M.joinFirst, JSON.stringify(M));
   }
@@ -82,7 +82,7 @@ for (const k of KINDS) {
   await p.click('[data-go="host"]'); await p.waitForSelector('.tour-join .qr svg'); await p.click('[data-act="addRival"]'); await p.waitForTimeout(300);
   await p.goBack({ waitUntil: 'commit' }).catch(() => {}); await p.waitForTimeout(600);
   const asked = await p.evaluate(() => ({ same: window.__same === 1, tour: !!document.querySelector('.tour'), leave: [...document.querySelectorAll('[data-tool="gohome"]')].map(b => b.textContent).join('|'), seated: window.GC.session && window.GC.session.host.state.players.length }));
-  ok('Back in a lobby with a house seated keeps the table and asks "Close this table?"', asked.same && asked.tour && /Close this table\?/.test(asked.leave) && asked.seated === 1, JSON.stringify(asked));
+  ok('Back in a lobby with a player seated keeps the table and asks "Close this table?"', asked.same && asked.tour && /Close this table\?/.test(asked.leave) && asked.seated === 1, JSON.stringify(asked));
   await p.goBack({ waitUntil: 'commit' }).catch(() => {}); await p.waitForTimeout(600);
   const left = await p.evaluate(() => ({ same: window.__same === 1, menu: !!document.querySelector('.menu .menu-main'), session: !!window.GC.session }));
   ok('Back again while it asks closes the table and returns to the menu', left.same && left.menu && !left.session, JSON.stringify(left));
