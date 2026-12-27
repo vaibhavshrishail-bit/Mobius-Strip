@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, GOALS, OMENS, goalNeed, roundsFor, twinOf, sideOf, cardText, diceFor, speedX, passWords, goalBase } from './data.js?v=358f04a3';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, GOALS, OMENS, goalNeed, roundsFor, twinOf, sideOf, cardText, diceFor, speedX, passWords, goalBase } from './data.js?v=651c8318';
 export { roundsFor };
 
 let NOW = 0;
@@ -25,7 +25,7 @@ function shuffle(state, arr) {
 export function createGame(code, seed) {
   if (seed === undefined) seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) | 0;
   return {
-    v: 1, code, phase: 'lobby', length: 'standard', pace: 'steady', jingles: 'every', order: 'shuffled', goals: null, omen: null, pot: 0, maxRounds: 0, round: 0, captain: null,
+    v: 1, code, phase: 'lobby', length: 'standard', pace: 'steady', jingles: 'every', order: 'shuffled', goals: null, omen: null, pot: 0, maxRounds: 0, round: 0, captain: null, screen: { big: null, calm: null, mute: null, qr: 0 }, closed: 0,
     players: [], owned: {}, turn: null, auction: null, trades: [], debts: [],
     decks: { fate: [], favor: [] }, log: [], fx: [], seq: 0, tradeSeq: 0,
     acks: {}, seed, bank: 0, standings: null, endWhy: null, awards: null, due: 0, speed: 'normal', paused: false, pausedAt: 0, story: null,
@@ -1035,23 +1035,23 @@ function lobbyIntent(state, pid, it) {
       return ok();
     }
     case 'preset': {
-      if (!isCap) return err('Only the table captain can change this.');
+      if (!isCap) return err('Only the host phone can change this.');
       const preset = PRESETS.find(item => item.length === it.v);
       if (!preset) return err('Unknown preset.');
       for (const k of ['length','pace','jingles','speed']) state[k] = preset[k];
       return ok();
     }
-    case 'length': if (!isCap) return err('Only the table captain can change this.'); if (!RULES.lengths[it.v]) return err('Unknown length.'); state.length = it.v; return ok();
-    case 'pace': if (!isCap) return err('Only the table captain can change this.'); if (!RULES.paces[it.v]) return err('Unknown pace.'); state.pace = it.v; return ok();
-    case 'order': if (!isCap) return err('Only the table captain can change this.'); if (!['shuffled', 'seated'].includes(it.v)) return err('Unknown order.'); state.order = it.v; return ok();
+    case 'length': if (!isCap) return err('Only the host phone can change this.'); if (!RULES.lengths[it.v]) return err('Unknown length.'); state.length = it.v; return ok();
+    case 'pace': if (!isCap) return err('Only the host phone can change this.'); if (!RULES.paces[it.v]) return err('Unknown pace.'); state.pace = it.v; return ok();
+    case 'order': if (!isCap) return err('Only the host phone can change this.'); if (!['shuffled', 'seated'].includes(it.v)) return err('Unknown order.'); state.order = it.v; return ok();
     case 'addRival': {
-      if (!isCap) return err('Only the table captain can add rivals.');
+      if (!isCap) return err('Only the host phone can add rivals.');
       const taken = new Set(state.players.map(p => p.name));
       const nm = RIVAL_NAMES.find(n => !taken.has(n)) || 'House Rival';
       return seat(state, { id: 'bot-' + (++state.tradeSeq) + '-' + rint(state, 1e6).toString(36), name: nm, bot: true });
     }
     case 'removeRival': {
-      if (!isCap) return err('Only the table captain can remove rivals.');
+      if (!isCap) return err('Only the host phone can remove rivals.');
       const i = state.players.findIndex(p => p.id === it.id && p.bot); if (i < 0) return err('No such rival.');
       state.players.splice(i, 1); return ok();
     }
@@ -1066,8 +1066,8 @@ function lobbyIntent(state, pid, it) {
       } else m.on = !!it.on;
       m.at = NOW; return ok();
     }
-    case 'nightReset': if (!isCap) return err('Only the table captain can clear the scoreboard.'); state.night = null; return ok();
-    case 'start': if (!isCap) return err('Only the table captain can start the game.'); return startGame(state);
+    case 'nightReset': if (!isCap) return err('Only the host phone can clear the scoreboard.'); state.night = null; return ok();
+    case 'start': if (!isCap) return err('Only the host phone can start the game.'); return startGame(state);
     default: return err('The game has not started yet.');
   }
 }
@@ -1079,7 +1079,7 @@ function playIntent(state, pid, it) {
   if (it.k === 'auto') {
     const target = getP(state, it.id || pid);
     if (!target) return err('No such house.');
-    if (target.id !== pid && pid !== state.captain && pid !== '#host') return err('Only the table captain can do that.');
+    if (target.id !== pid && pid !== state.captain && pid !== '#host') return err('Only the host phone can do that.');
     target.bot = !!it.on; return ok();
   }
   if (p.out) return err('Your house has folded.');
@@ -1229,11 +1229,11 @@ function playIntent(state, pid, it) {
 
 function endedIntent(state, pid, it) {
   if (it.k === 'reveal') {
-    if (pid !== state.captain && pid !== '#host') return err('Only the table captain can skip the awards.');
+    if (pid !== state.captain && pid !== '#host') return err('Only the host phone can skip the awards.');
     state.revealed = true; return ok();
   }
   if (it.k !== 'again') return err('The game is over.');
-  if (pid !== state.captain && pid !== '#host') return err('Only the table captain can set up a new game.');
+  if (pid !== state.captain && pid !== '#host') return err('Only the host phone can set up a new game.');
   state.phase = 'lobby'; state.turn = null; state.owned = {}; state.round = 0; state.standings = null; state.endWhy = null; state.called = null;
   state.log = []; state.fx = []; state.debts = []; state.trades = []; state.auction = null; state.bank = 0; state.awards = null; state.due = 0; state.paused = false; state.pausedAt = 0; state.story = null; state.revealed = true; state.warm = null; state.goals = null; state.omen = null; state.pot = 0;
   for (const p of state.players) Object.assign(p, { cash: 0, pos: 0, inMists: false, mistTurns: 0, lanterns: 0, out: false, outAt: 0, falls: 0, since: null, recap: null, st: null, pass: {} });
@@ -1257,7 +1257,7 @@ export function note(state, text, kind = 'info', pid = null) { say(state, text, 
 // The round the captain may call the last. It makes the round now being played the final one, so every house
 // ends on the same number of turns, and it can be called off again for as long as the game is still running.
 function callLast(state, pid, it) {
-  if (pid !== state.captain && pid !== '#host') return err('Only the table captain can call the last round.');
+  if (pid !== state.captain && pid !== '#host') return err('Only the host phone can call the last round.');
   if (state.phase !== 'playing') return err('There is no game to end yet.');
   if (it.on === false) {
     if (!state.called) return err('Nobody has called the last round.');
@@ -1287,12 +1287,32 @@ function shakeIntent(state, pid, it) {
 function tableIntent(state, pid, it, now) {
   const seated = pid === '#host' || !!getP(state, pid);
   if (it.k === 'speed') {
-    if (pid !== state.captain && pid !== '#host') return err('Only the table captain can change the speed.');
+    if (pid !== state.captain && pid !== '#host') return err('Only the host phone can change the speed.');
     if (!RULES.speeds[it.v]) return err('Unknown speed.');
     state.speed = it.v; return ok();
   }
+  // What the big screen shows is the table's business too. The host phone sets it, so nobody has to touch the screen:
+  // larger text, Calm, sound, and showing the join code again. null means "as the screen would choose by itself".
+  if (it.k === 'screen') {
+    if (pid !== state.captain && pid !== '#host') return err('Only the host phone can change the big screen.');
+    const sc = state.screen || (state.screen = { big: null, calm: null, mute: null, qr: 0 });
+    if (it.what === 'big' || it.what === 'calm' || it.what === 'mute') { sc[it.what] = !!it.v; return ok(); }
+    if (it.what === 'qr') { sc.qr = it.v === false ? 0 : now; return ok(); }
+    return err('Unknown screen setting.');
+  }
+  // Any seated person can take over as host, for the evening the host phone runs out of battery or goes home.
+  if (it.k === 'hostTake') {
+    const p = getP(state, pid); if (!p || p.bot) return err('Take a seat first.');
+    if (state.captain !== pid) { state.captain = pid; say(state, `${p.name}’s phone is now the host.`, 'warn'); }
+    return ok();
+  }
+  // The host phone can close the table: the big screen opens a fresh one with a new code.
+  if (it.k === 'closeTable') {
+    if (pid !== state.captain && pid !== '#host') return err('Only the host phone can close the table.');
+    state.closed = now; return ok();
+  }
   if (it.k === 'jingles') {
-    if (pid !== state.captain && pid !== '#host') return err('Only the table captain can change the jingles.');
+    if (pid !== state.captain && pid !== '#host') return err('Only the host phone can change the jingles.');
     if (!RULES.jingles[it.v]) return err('Unknown jingle setting.');
     state.jingles = it.v; return ok();
   }
@@ -1317,7 +1337,7 @@ export function applyIntent(state, pid, intent, now = Date.now()) {
   if (!intent || typeof intent.k !== 'string') return err('Unknown action.');
   let res;
   try {
-    if (intent.k === 'speed' || intent.k === 'jingles' || intent.k === 'pause') res = tableIntent(state, pid, intent, now);
+    if (intent.k === 'speed' || intent.k === 'jingles' || intent.k === 'pause' || intent.k === 'screen' || intent.k === 'closeTable' || intent.k === 'hostTake') res = tableIntent(state, pid, intent, now);
     else if (intent.k === 'lastRound') res = callLast(state, pid, intent);
     else if (intent.k === 'shake') res = shakeIntent(state, pid, intent);
     else if (state.paused && state.phase === 'playing' && intent.k !== 'auto') res = err('The game is paused.');

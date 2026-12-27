@@ -1,9 +1,9 @@
 // The host screen owns the game. It applies intents from phones, runs rival houses and
 // auction clocks, and sends the latest state back out.
-import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=358f04a3';
-import { botIntent, stewardIntent } from './bot.js?v=358f04a3';
-import { store, claudeDb } from './net.js?v=358f04a3';
-import { moveMs, RULES, speedX } from './data.js?v=358f04a3';
+import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=651c8318';
+import { botIntent, stewardIntent } from './bot.js?v=651c8318';
+import { store, claudeDb } from './net.js?v=651c8318';
+import { moveMs, RULES, speedX } from './data.js?v=651c8318';
 
 // The pause between rounds, when the big screen shows how every house stands.
 export const ROUND_BEAT = 2800;
@@ -57,12 +57,13 @@ export class Host {
     this.waitKey = null; this.late = false; this.away = {};
     link.onMessage((dir, msg) => { if (dir === 'up') this.hear(msg); });
     this.timers = [setInterval(() => this.clock(), 250), setInterval(() => this.beat(), 4000)];
-    store.set('gc-last-host', { code, at: Date.now() });
+    this.openedAt = Date.now(); this.heard = 0; store.set('gc-last-host', { code, at: this.openedAt, seen: this.openedAt });
     this.broadcast();
   }
 
   hear(m) {
     if (!m || typeof m !== 'object' || typeof m.c !== 'string') return;
+    this.heard = Date.now(); // a phone is out there
     if (m.t === 'hello') return this.broadcast();
     if (m.t !== 'intent' || !Number.isFinite(m.n)) return;
     if (m.n <= (this.state.acks[m.c] || 0)) return this.broadcast();
@@ -165,7 +166,7 @@ export class Host {
 
   persist(lazy) {
     const now = Date.now();
-    if (now - this.savedAt > (lazy ? 4000 : 800)) { this.savedAt = now; store.set('gc-host-' + this.code, this.state); }
+    if (now - this.savedAt > (lazy ? 4000 : 800)) { this.savedAt = now; store.set('gc-host-' + this.code, this.state); store.set('gc-last-host', { code: this.code, at: this.openedAt, seen: now }); }
     if (now - this.dbAt > 15000 && !this.dbBusy && this.state.v !== this.dbV) {
       this.dbAt = now; this.dbBusy = true; const v = this.state.v;
       claudeDb().then(db => db && db.doc('tables/' + this.code).set({ v, round: this.state.round, phase: this.state.phase, at: now, state: JSON.stringify(this.state) }))
@@ -176,6 +177,8 @@ export class Host {
   stop() { this.timers.forEach(clearInterval); store.set('gc-host-' + this.code, this.state); }
 }
 
+// How long ago the table this screen last showed was still being saved (it is saved every few seconds while open).
+export function savedAge() { const last = store.get('gc-last-host'); return last && last.code ? Date.now() - (last.seen || last.at || 0) : Infinity; }
 export function savedTable() {
   const last = store.get('gc-last-host');
   if (!last || !last.code || Date.now() - last.at > 36 * 3600 * 1000) return null;

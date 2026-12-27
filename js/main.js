@@ -1,12 +1,12 @@
 // Entry point: the start screen, and the three ways to sit at a table.
-import { Host, savedTable } from './host.js?v=358f04a3';
-import { TV } from './tv.js?v=358f04a3';
-import { Phone, rulesHtml } from './phone.js?v=358f04a3';
-import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=358f04a3';
-import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=358f04a3';
-import { waitingOn, getP } from './engine.js?v=358f04a3';
-import { howStrip } from './howto.js?v=358f04a3';
-import { icon, esc } from './icons.js?v=358f04a3';
+import { Host, savedTable, savedAge } from './host.js?v=651c8318';
+import { TV } from './tv.js?v=651c8318';
+import { Phone, rulesHtml } from './phone.js?v=651c8318';
+import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=651c8318';
+import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=651c8318';
+import { waitingOn, getP } from './engine.js?v=651c8318';
+import { howStrip } from './howto.js?v=651c8318';
+import { icon, esc } from './icons.js?v=651c8318';
 
 const app = document.getElementById('app');
 // The boot script's record of this browser: what it can do, its quality tier, the step the page has reached and any
@@ -205,9 +205,11 @@ async function startHostWith(link, code, resume, run) {
   };
   drawer.querySelector('.padclose').addEventListener('click', () => { padPinned = false; showPad(false); });
   const tv = new TV(root, { ac: sharedAc, act: (it) => host.act('#host', it), joinUrl, local: false, linkKind: link.kind, linkClient: link.client_ || '', linkLost: !!link.lost, inClaude: inClaude(), online: () => link.online(), seat: openSeat,
-    relink: () => startHost(host ? host.state : resume), goLocal: () => startLocal(), goHome: () => home() });
+    relink: () => startHost(host ? host.state : resume), goLocal: () => startLocal(), goHome: () => home(), screen: (what, v) => { if (host) host.act('#host', { k: 'screen', what, v }); } });
   BOOT.at('host: table');
+  let closing = false;
   host = new Host({ code, link, state: resume || null, onChange: (s) => {
+    if (s.closed && !closing) { closing = true; setTimeout(() => { if (session && session.code === code) { store.set('gc-last-host', null); startHost(null); } }, 900); }
     tv.setState(s);
     if (!seatPad) return;
     seatPad.setState(JSON.parse(JSON.stringify({ ...s, readyAt:host.busyUntil, hostTime:Date.now() })));
@@ -261,7 +263,7 @@ async function startLocalWith(resume) {
   shell('at-local', `<div class="split"><div class="tvwrap"><div class="tv" id="tv"></div><button class="tool zoomer" id="zoomer">Follow</button></div><div class="padwrap" id="pad"></div></div>`);
   const link = new LocalBus(), root = document.getElementById('tv');
   let host = null, phone = null;
-  const tv = new TV(root, { ac: sharedAc, act: (it) => host.act('#host', it), joinUrl, local: true, linkKind: 'local' });
+  const tv = new TV(root, { ac: sharedAc, act: (it) => host.act('#host', it), joinUrl, local: true, linkKind: 'local' , screen: (what, v) => { if (host) host.act('#host', { k: 'screen', what, v }); } });
   let wasPlaying = false;
   host = new Host({ code, link, state: resume || null, onChange: (s) => {
     tv.setState(s); phone && phone.setState(JSON.parse(JSON.stringify({ ...s, readyAt:host.busyUntil, hostTime:Date.now() })));
@@ -351,7 +353,25 @@ function route(data) {
     const st = store.get('gc-host-' + data.code);
     if (st) return data.role === 'local' ? startLocal(st) : startHost(st);
   }
+  if (bigScreen() && !WANTS_MENU) return openOnBigScreen();
   home();
+}
+
+// A big screen is a display. Opening the front page puts a table on it straight away, with the code to scan and no
+// button to press: the first phone to join is the host phone and runs everything from there. If this screen was
+// showing a table a short while ago (a reload, a browser that fell over), it comes back to that table instead.
+// ?menu=1 opens the menu, as does Leave in the lobby.
+const WANTS_MENU = (() => { try { return new URLSearchParams(location.search).get('menu') === '1'; } catch (e) { return false; } })();
+function openOnBigScreen() {
+  const saved = savedTable(), mode = saved ? store.get('gc-mode-' + saved.code) : null, age = savedAge();
+  const keep = saved && !saved.closed && mode !== 'local' && (saved.phase === 'playing' ? age < 3 * 3600 * 1000 : age < 30 * 60 * 1000 && saved.players.some(p => !p.bot));
+  if (!keep) return startHost(null);
+  const code = saved.code, people = saved.players.some(p => !p.bot && !String(p.id).startsWith('local-'));
+  startHost(saved);
+  if (saved.phase !== 'playing' || !people) return;
+  // A game came back with nobody at it yet. Show how to get back in, and if no phone turns up, set it aside for a fresh table.
+  setTimeout(() => { if (session && session.role === 'host' && session.code === code && !session.host.heard && session.tv.showQr) session.tv.showQr(); }, 6000);
+  setTimeout(() => { if (session && session.role === 'host' && session.code === code && !session.host.heard) { BOOT.note('table', 'set aside ' + code + ': no phone came back to it'); startHost(null); } }, 180000);
 }
 window.addEventListener('hashchange', () => { const m = /^#join-([a-z]{4})$/i.exec(location.hash || ''); if (m && !(session && session.role === 'phone' && session.code === m[1].toUpperCase())) startPhone(m[1]); });
 window.addEventListener('pagehide', () => { if (session && session.role !== 'phone') try { session.stop(); } catch (e) { /* ignore */ } });

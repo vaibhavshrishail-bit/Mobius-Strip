@@ -1,18 +1,18 @@
-import { LobbyFilm } from './lobby-film.js?v=358f04a3';
+import { LobbyFilm } from './lobby-film.js?v=651c8318';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { goalShort, STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=358f04a3';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=358f04a3';
-import { Board, W, H } from './board.js?v=358f04a3';
-import { fxTime, ROUND_BEAT } from './host.js?v=358f04a3';
-import { confetti, standingsBars, podium } from './alive.js?v=358f04a3';
-import { eventCard, cardHtml } from './cards.js?v=358f04a3';
-import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=358f04a3';
-import { howStrip } from './howto.js?v=358f04a3';
-import { Sound, stingOf } from './sound.js?v=358f04a3';
-import { storyHtml, wireStory } from './story.js?v=358f04a3';
-import { icon, money, esc, die, lumen } from './icons.js?v=358f04a3';
+import { goalShort, STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=651c8318';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=651c8318';
+import { Board, W, H } from './board.js?v=651c8318';
+import { fxTime, ROUND_BEAT } from './host.js?v=651c8318';
+import { confetti, standingsBars, podium } from './alive.js?v=651c8318';
+import { eventCard, cardHtml } from './cards.js?v=651c8318';
+import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=651c8318';
+import { howStrip } from './howto.js?v=651c8318';
+import { Sound, stingOf } from './sound.js?v=651c8318';
+import { storyHtml, wireStory } from './story.js?v=651c8318';
+import { icon, money, esc, die, lumen } from './icons.js?v=651c8318';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // The boot script's record of what this browser can do, its quality tier and its errors. Absent in tests that load the modules alone.
@@ -81,7 +81,7 @@ export class TV {
       return this.backAtTop();
     };
     if (BOOT) BOOT.backs.push(this.onBack);
-    this.tierNow(); if (BOOT) BOOT.onTier = () => { if (this.stage.isConnected) { this.tierNow(); if (this.state) this.render(); } };
+    this.tierNow(); if (BOOT) BOOT.onTier = () => { if (this.stage.isConnected) { this.tierNow(); if (this.state) { this.render(); this.reportScreen(); } } };
     this.board = new Board(root.querySelector('.board'));
     this.$houses = root.querySelector('.purses'); this.$now = root.querySelector('.now'); this.$spot = root.querySelector('.spot'); this.$desk = root.querySelector('.desk');
     this.$lobby = root.querySelector('.lobby'); this.$ending = root.querySelector('.ending'); this.$cer = root.querySelector('.ceremony'); this.$float = root.querySelector('.floaters'); this.$opening = root.querySelector('.opening');
@@ -144,8 +144,8 @@ export class TV {
     if (b.dataset.tool === 'qr') return this.showQr();
     if (b.dataset.tool === 'last') return this.callLast();
     if (b.dataset.tool === 'rules') return this.showRules();
-    if (b.dataset.tool === 'text') { const on = this.stage.classList.toggle('bigtext'); b.classList.toggle('on', on); this.board.fitNames(); try { localStorage.setItem('gc-bigtext', on ? 'on' : 'off'); } catch (err) { /* no storage */ } return; }
-    if (b.dataset.tool === 'calm') return this.setCalm(!this.stage.classList.contains('calm'), true);
+    if (b.dataset.tool === 'text') { this.setBigText(!this.stage.classList.contains('bigtext')); this.reportScreen(); return; }
+    if (b.dataset.tool === 'calm') { this.setCalm(!this.stage.classList.contains('calm'), true); this.reportScreen(); return; }
     if (b.dataset.tool === 'quality') return this.nextQuality();
     if (b.dataset.tool === 'relink') { if (this.opts.relink) this.opts.relink(); return; }
     if (b.dataset.tool === 'golocal') { if (this.opts.goLocal) this.opts.goLocal(); return; }
@@ -153,7 +153,7 @@ export class TV {
     if (b.dataset.tool === 'jingles') return this.nextJingles();
     if (b.dataset.tool === 'rulestext') { const el = this.root.querySelector('.rulesheet'); el.classList.toggle('text'); b.textContent = el.classList.contains('text') ? 'Back to the pictures' : 'The full rules in words'; return; }
     if (b.dataset.tool === 'seat') { if (this.opts.seat) this.opts.seat(); return; }
-    if (b.dataset.tool === 'sound') { if (this.soundOff()) { this.muted = false; this.audio(); setTimeout(() => this.beep('turn'), 120); } else this.muted = true; this.soundIcon(); return; }
+    if (b.dataset.tool === 'sound') { if (this.soundOff()) { this.muted = false; this.audio(); setTimeout(() => this.beep('turn'), 120); } else this.muted = true; this.soundIcon(); this.reportScreen(); return; }
     const a = b.dataset.act; let it = null;
     if (a === 'length') it = { k: 'length', v: b.dataset.v };
     else if (a === 'pace') it = { k: 'pace', v: b.dataset.v };
@@ -257,10 +257,36 @@ export class TV {
   }
 
   // ---------- state in ----------
+  // What the host phone asked of this screen: larger text, Calm, sound, and showing the join code again. A setting left
+  // at null is the screen's own choice. Whatever the screen ends up showing is reported back (opts.screen), so the host
+  // phone's switches always say what is true, and the screen's own buttons and the phone's stay in step.
+  applyScreen(sc) {
+    if (!sc) return;
+    const key = JSON.stringify(sc), first = this.screenKey === undefined; if (key === this.screenKey) return; this.screenKey = key;
+    if (typeof sc.big === 'boolean' && sc.big !== this.stage.classList.contains('bigtext')) this.setBigText(sc.big);
+    if (typeof sc.calm === 'boolean' && sc.calm !== this.stage.classList.contains('calm')) { this.setCalm(sc.calm, false); try { localStorage.setItem('gc-calm', sc.calm ? 'on' : 'off'); } catch (e) { /* no storage */ } }
+    if (typeof sc.mute === 'boolean' && sc.mute !== !!this.muted) { this.muted = sc.mute; if (!sc.mute) this.audio(); this.soundIcon(); }
+    const el = this.root.querySelector('.qrsheet');
+    if (sc.qr && sc.qr !== this.qrAsked) { this.qrAsked = sc.qr; if (!first || Date.now() - sc.qr < 60000) this.showQr(); }
+    else if (!sc.qr && this.qrAsked) { this.qrAsked = 0; if (el) el.hidden = true; }
+  }
+  setBigText(on) {
+    this.stage.classList.toggle('bigtext', on); const b = this.root.querySelector('[data-tool="text"]'); if (b) b.classList.toggle('on', on);
+    if (this.board && this.board.fitNames) this.board.fitNames();
+    try { localStorage.setItem('gc-bigtext', on ? 'on' : 'off'); } catch (e) { /* no storage */ }
+  }
+  // Tell the table what this screen is showing, wherever it differs from what the table has on record.
+  reportScreen() {
+    const s = this.state, say = this.opts.screen; if (!s || !say) return;
+    const sc = s.screen || {}, now = { big: this.stage.classList.contains('bigtext'), calm: this.stage.classList.contains('calm'), mute: !!this.muted };
+    for (const k of ['big', 'calm', 'mute']) if (sc[k] !== now[k]) say(k, now[k]);
+  }
+
   setState(state) {
     // The host hands over the same state object each time, so remember what was last seen instead of comparing objects.
     if (state.phase !== 'ended' && this.recapKey) this.stopRecap();
     const wasPlaying = this.lastPhase === 'playing'; this.state = state;
+    this.applyScreen(state.screen); if (!this.reported) { this.reported = true; setTimeout(() => this.reportScreen(), 0); }
     if (wasPlaying && state.phase === 'ended') this.liveEnd = state.code + ':' + (state.endedAt || 0);
     if (this.lastV !== state.v) { this.lastV = state.v; this.changedAt = Date.now(); }
     this.lastPhase = state.phase;
@@ -705,7 +731,7 @@ export class TV {
     const seated = s.order === 'seated';
     // A house that has won tonight wears its count of wins beside its name, in the film's roster and in the full lobby alike.
     const won = (id) => { const r = s.night && s.night.rows[id]; return r && r.wins ? `<span class="won" title="${r.wins} ${r.wins === 1 ? 'win' : 'wins'} tonight">${icon('crown', 16)}${r.wins}</span>` : ''; };
-    const seats = s.players.map((p, i) => `<div class="seat" data-seat="${esc(p.id)}">${seated ? `<i class="nth">${i + 1}</i>` : ''}<span class="tok" style="--pc:${p.color}">${icon(p.sigil, 24)}</span><b>${esc(p.name)}</b>${won(p.id)}${p.bot ? `<small>rival</small><button class="x" data-act="removeRival" data-id="${esc(p.id)}" title="Remove">×</button>` : `${p.id === s.captain ? '<small>captain</small>' : ''}<span class="wdice" data-id="${esc(p.id)}"></span>`}</div>`).join('');
+    const seats = s.players.map((p, i) => `<div class="seat" data-seat="${esc(p.id)}">${seated ? `<i class="nth">${i + 1}</i>` : ''}<span class="tok" style="--pc:${p.color}">${icon(p.sigil, 24)}</span><b>${esc(p.name)}</b>${won(p.id)}${p.bot ? `<small>rival</small><button class="x" data-act="removeRival" data-id="${esc(p.id)}" title="Remove">×</button>` : `${p.id === s.captain ? '<small>host</small>' : ''}<span class="wdice" data-id="${esc(p.id)}"></span>`}</div>`).join('');
     const how = this.opts.local ? 'Add each house on the panel beside the board.'
       : url ? 'Scan with your phone camera to take a seat.'
       : 'Open this page on your phone, choose Join a table, and enter the code.';
@@ -737,7 +763,7 @@ export class TV {
       try {
         if (!this.film) { this.film = new LobbyFilm(this.stage, { tier: this.tier }); if (BOOT) BOOT.note('film', 'loading'); }
         this.film.root.hidden = false;
-        const count = s.players.length, missing = RULES.minPlayers - count;
+        const count = s.players.length, missing = RULES.minPlayers - count, hostP = this.opts.local ? null : s.players.find(p => p.id === s.captain && !p.bot), hostName = hostP ? (hostP.name.length > 16 ? hostP.name.slice(0, 15) + '…' : hostP.name) : '';
         const fix = `<div class="tour-fix"><button data-tool="relink">Try again</button><button data-tool="golocal">Play on one screen</button></div>`;
         const join = link === 'local' ? `<h3>One-screen table</h3><p>${esc(how)}</p>`
           : link === 'connecting' ? `<h3>Opening the table</h3><div class="tour-wait" role="progressbar" aria-label="Connecting"><i></i></div><p>Connecting the live link. The code to join appears here in a moment.</p>`
@@ -756,8 +782,8 @@ export class TV {
             <button data-tool="film">Settings</button>
             <button data-tool="gohome">Leave</button>
           </div>
-          <button class="tour-start" data-act="start" ${missing > 0 ? 'disabled' : ''}>Start game</button>
-          <p>${missing > 0 ? `Seat ${missing} more ${missing === 1 ? 'house' : 'houses'} to start` : esc(L[s.length].label) + ' · ' + (seated ? 'As seated' : 'Shuffled order')}</p>`)); this.greetSeats(filmRoot);
+          <button class="tour-start${hostName ? ' by-host' : ''}" data-act="start" ${missing > 0 ? 'disabled' : ''}>${hostName && missing <= 0 ? `<span>${esc(hostName)}</span> starts the game` : 'Start game'}</button>
+          <p>${missing > 0 ? `Seat ${missing} more ${missing === 1 ? 'house' : 'houses'} to start` : esc(L[s.length].label) + ' · ' + (seated ? 'As seated' : 'Shuffled order')}${this.opts.local ? '' : hostName ? ` · <b>${esc(hostName)}</b>’s phone is the host` : ' · the first phone to join is the host'}</p>`)); this.greetSeats(filmRoot);
         // It must really be on the screen. A browser that could not lay the film lobby out leaves it with no size at all.
         const measure = (el) => (el && typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null), box = measure(this.film.root), room = measure(this.stage);
         if (box && room && room.width > 200 && (box.width < 200 || box.height < 200)) throw new Error('the film lobby has no size on this screen');
@@ -784,7 +810,7 @@ export class TV {
           <div class="pace"><span>Turn order</span><button class="seg ${seated ? '' : 'on'}" data-act="order" data-v="shuffled">Shuffled</button><button class="seg ${seated ? 'on' : ''}" data-act="order" data-v="seated">As seated</button></div>
           <div class="pace jing"><span>Jingles</span>${Object.entries(RULES.jingles).map(([k, v]) => `<button class="seg ${(s.jingles || 'every') === k ? 'on' : ''}" data-act="jingles" data-v="${k}">${v.label}</button>`).join('')}</div>
           <button class="btn primary big" data-act="start" ${s.players.length < RULES.minPlayers ? 'disabled' : ''}>Start the game</button>
-          <small class="${s.players.length < RULES.minPlayers ? 'need' : ''}">${s.players.length < RULES.minPlayers ? `Seat at least three houses to begin: ${RULES.minPlayers - s.players.length} more to go. Rival houses count.` : this.opts.local ? '' : 'The first phone to join is table captain and can also start the game.'}</small>
+          <small class="${s.players.length < RULES.minPlayers ? 'need' : ''}">${s.players.length < RULES.minPlayers ? `Seat at least three houses to begin: ${RULES.minPlayers - s.players.length} more to go. Rival houses count.` : this.opts.local ? '' : 'The first phone to join is the host phone: it runs the table and starts the game.'}</small>
         </div>
       </div>
       ${night ? tonight() : `<div class="howrow"><h3>How to play <button class="btn ghost sm" data-tool="rules">Bigger, with the full rules</button></h3>${howStrip()}</div>`}`;
@@ -797,7 +823,7 @@ export class TV {
   }
 
   // The awards, read out one at a time before the result: the award and what it is for, then the house it goes
-  // to, with that house's jingle. Skip, on this screen or on the captain's phone, goes straight to the result.
+  // to, with that house's jingle. Skip, on this screen or on the host phone, goes straight to the result.
   ceremony() {
     const s = this.state, key = s.code + ':' + (s.endedAt || 0); this.lobbyHtml = '';
     if (this.cerKey === key) return; this.cerKey = key;
@@ -836,7 +862,7 @@ export class TV {
       if (m.n > seen) {
         void el.offsetWidth; el.classList.add('thrown'); this.beep('dice'); const p = getP(s, id), heard = jinglePlays(s.jingles, 'try'); if (heard) this.jingle(p && p.jingle, 0.35);
         // The try is also the sound check: if this screen is silent, say so once while there is still time to fix it.
-        if (this.soundOff() && !this.saidQuiet) { this.saidQuiet = true; this.toast(`This screen’s sound is off. Press the speaker button to hear the dice${heard ? ' and the jingles' : ''}.`); }
+        if (this.soundOff() && !this.saidQuiet) { this.saidQuiet = true; this.toast(`This screen’s sound is off. Its browser wants one press first: press OK on the remote, or the speaker button, to hear the dice${heard ? ' and the jingles' : ''}.`); }
       }
     }
     for (const [id, m] of Object.entries(warm)) this.warmSeen[id] = m.n;
@@ -865,7 +891,7 @@ export class TV {
     let calm = false;
     try { calm = localStorage.getItem('gc-calm') === 'on'; } catch (e) { /* storage unavailable */ }
     const reduced = this.quiet() && (this.still || this.tier === 'standard');
-    import('./citadels.js?v=358f04a3').then(({ mount }) => {
+    import('./citadels.js?v=651c8318').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
       this.recap = mount(this.$ending, s, this.liveEnd === match && !calm && !reduced, this.muted, this.tier !== 'standard');
     }).catch(() => { /* Keep the interactive round chart. */ });

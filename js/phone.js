@@ -1,18 +1,18 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=358f04a3';
-import * as E from './engine.js?v=358f04a3';
-import { fxTime } from './host.js?v=358f04a3';
-import { icon, money, esc, die, lumen } from './icons.js?v=358f04a3';
-import { stopArt } from './art.js?v=358f04a3';
-import { howStrip } from './howto.js?v=358f04a3';
-import { eventCard, cardHtml, tradeList } from './cards.js?v=358f04a3';
-import { storyHtml, wireStory } from './story.js?v=358f04a3';
-import { resultFile } from './share.js?v=358f04a3';
-import { Sound } from './sound.js?v=358f04a3';
-import { confetti } from './alive.js?v=358f04a3';
-import { goalBoard, goalsWhen } from './goals.js?v=358f04a3';
-import { goalShort } from './data.js?v=358f04a3';
+import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=651c8318';
+import * as E from './engine.js?v=651c8318';
+import { fxTime } from './host.js?v=651c8318';
+import { icon, money, esc, die, lumen } from './icons.js?v=651c8318';
+import { stopArt } from './art.js?v=651c8318';
+import { howStrip } from './howto.js?v=651c8318';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=651c8318';
+import { storyHtml, wireStory } from './story.js?v=651c8318';
+import { resultFile } from './share.js?v=651c8318';
+import { Sound } from './sound.js?v=651c8318';
+import { confetti } from './alive.js?v=651c8318';
+import { goalBoard, goalsWhen } from './goals.js?v=651c8318';
+import { goalShort } from './data.js?v=651c8318';
 
 const list = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '');
 // When a house's jingle plays, under each setting the table can choose.
@@ -84,6 +84,25 @@ export class Phone {
   sizeText() {
     const w = this.root.clientWidth || window.innerWidth || 390, z = this.bigText ? Math.max(1, Math.min(1.18, w / 318)) : 1;
     this.$pad.classList.toggle('large', z > 1.001); this.$pad.style.setProperty('--z', z.toFixed(3));
+  }
+  // The host phone's switches for the big screen, so nobody has to touch the screen itself.
+  screenCtl() {
+    if (!this.isCaptain() || this.io.local) return '';
+    const sc = (this.state && this.state.screen) || {}, on = (k, dflt) => (typeof sc[k] === 'boolean' ? sc[k] : dflt);
+    const two = (what, label, isOn, a, b) => `<div class="segs"><span>${label}</span><button class="seg ${isOn ? 'on' : ''}" data-act="screen" data-what="${what}" data-v="${a}">On</button><button class="seg ${isOn ? '' : 'on'}" data-act="screen" data-what="${what}" data-v="${b}">Off</button></div>`;
+    const armed = this.sureClose && Date.now() - this.sureClose < 8000;
+    return `<div class="screenctl"><h3>The big screen</h3><p class="hint">Your phone is the host: these change what the big screen shows, so nobody has to touch it.</p>
+      ${two('big', 'Larger text', on('big', true), '1', '0')}
+      ${two('calm', 'Calm (fewer effects)', on('calm', false), '1', '0')}
+      ${two('mute', 'Sound', !on('mute', false), '0', '1')}
+      <button class="btn ghost" data-act="screen" data-what="qr" data-v="1">Show the join code on the big screen</button>
+      <button class="btn ${armed ? 'danger' : 'link'}" data-act="closeTable">${armed ? 'Tap again: this table closes for everyone' : 'Close this table and open a new one'}</button></div>`;
+  }
+  // For everyone but the host: a way to take the table over if the host phone has gone.
+  hostTakeCtl() {
+    const s = this.state; if (!s || this.io.local || this.isCaptain() || !this.actor()) return '';
+    const armed = this.sureHost && Date.now() - this.sureHost < 8000, name = (E.getP(s, s.captain) || {}).name;
+    return `<button class="btn ${armed ? 'danger' : 'link'} hosttake" data-act="hostTake">${armed ? 'Tap again to make your phone the host' : name ? `${esc(name)}’s phone gone? Take over as host` : 'Make my phone the host'}</button>`;
   }
   textCtl() { return `<div class="textctl"><span>Text on this phone</span><button class="seg ${this.bigText ? '' : 'on'}" data-act="text" data-v="standard">Standard</button><button class="seg ${this.bigText ? 'on' : ''}" data-act="text" data-v="large">Large</button></div>`; }
 
@@ -433,6 +452,16 @@ export class Phone {
       }
       case 'length': return this.send({ k: 'length', v: d.v }, this.capId());
       case 'pace': return this.send({ k: 'pace', v: d.v }, this.capId());
+      // The host phone runs the big screen: larger text, Calm, sound, and showing the join code again.
+      case 'screen': return this.send({ k: 'screen', what: d.what, v: d.v === '1' }, this.capId());
+      case 'hostTake': {
+        if (!this.sureHost || Date.now() - this.sureHost > 8000) { this.sureHost = Date.now(); setTimeout(() => this.render(), 8100); this.screen = ''; return this.render(); }
+        this.sureHost = 0; return this.send({ k: 'hostTake' }, mine);
+      }
+      case 'closeTable': {
+        if (!this.sureClose || Date.now() - this.sureClose > 8000) { this.sureClose = Date.now(); setTimeout(() => this.render(), 8100); this.screen = ''; return this.render(); }
+        this.sureClose = 0; return this.send({ k: 'closeTable' }, this.capId());
+      }
       case 'order': return this.send({ k: 'order', v: d.v }, this.capId());
       case 'jingles': return this.send({ k: 'jingles', v: d.v }, this.capId());
       case 'jingle': { // step to the next or previous jingle that no other house has taken, and play it
@@ -519,6 +548,7 @@ export class Phone {
     this.root.dataset.phase = s.phase;
     this.root.querySelector('.pad').classList.toggle('night', !!me && s.phase === 'playing' && sideOf(me.pos) === 'below');
     if (s.phase !== 'playing' || !me) { this.$need.hidden = true; this.root.querySelector('.pad').classList.remove('has-need'); }
+    if (s.closed) { this.$tabs.hidden = true; this.$need.hidden = true; return this.once('closed', () => `<div class="brand"><small>Table ${esc(s.code)}</small><h1>${esc(GAME_NAME)}</h1></div><div class="card"><h2>This table is closed</h2><p>The host closed it. The big screen is showing a new code: scan it to join the next table.</p><button class="btn primary big" data-act="leave">Back to the start</button></div>`); }
     if (s.phase === 'lobby') {
       this.$tabs.hidden = true; this.coached.clear(); this.finalShown = false;
       const taken = s.players.map(p => p.sigil + p.color).join(',') + ':' + this.form.sigil + this.form.color;
@@ -614,7 +644,7 @@ export class Phone {
   seatList(removable) {
     const s = this.state;
     const nth = s.phase === 'lobby' && s.order === 'seated';
-    return `<ul class="seatlist">${s.players.map((p, i) => `<li>${nth ? `<i class="nth">${i + 1}</i>` : ''}<span class="tok" style="--pc:${p.color}">${icon(p.sigil, 20)}</span><b>${esc(p.name)}</b><small>${p.bot ? 'rival' : p.id === s.captain && !this.io.local ? 'captain' : ''}</small>${removable && p.bot ? `<button class="x" data-act="removeRival" data-id="${esc(p.id)}" aria-label="Remove">×</button>` : removable && this.io.local ? `<button class="x" data-act="leaveSeat" data-id="${esc(p.id)}" aria-label="Remove">×</button>` : ''}</li>`).join('') || '<li class="empty">No houses yet.</li>'}</ul>`;
+    return `<ul class="seatlist">${s.players.map((p, i) => `<li>${nth ? `<i class="nth">${i + 1}</i>` : ''}<span class="tok" style="--pc:${p.color}">${icon(p.sigil, 20)}</span><b>${esc(p.name)}</b><small>${p.bot ? 'rival' : p.id === s.captain && !this.io.local ? 'host' : ''}</small>${removable && p.bot ? `<button class="x" data-act="removeRival" data-id="${esc(p.id)}" aria-label="Remove">×</button>` : removable && this.io.local ? `<button class="x" data-act="leaveSeat" data-id="${esc(p.id)}" aria-label="Remove">×</button>` : ''}</li>`).join('') || '<li class="empty">No houses yet.</li>'}</ul>`;
   }
   viewLobby(me) {
     const s = this.state, cap = this.isCaptain(), L = RULES.lengths;
@@ -630,7 +660,7 @@ export class Phone {
       <h3>House jingles</h3><div class="segs">${this.jingleSegs()}</div><p class="hint">${esc(jingleNote(s.jingles))}</p>
       <h3>Turn order</h3><div class="segs"><button class="seg ${s.order === 'seated' ? '' : 'on'}" data-act="order" data-v="shuffled">Shuffled</button><button class="seg ${s.order === 'seated' ? 'on' : ''}" data-act="order" data-v="seated">As seated</button></div><p class="hint">${s.order === 'seated' ? 'Houses play in the order listed above, which is the order they sat down. Join in the order you sit round the room.' : 'The order is drawn at random when the game starts.'}</p>
       </details>`
-      : `<p class="hint">Waiting for ${esc((E.getP(s, s.captain) || {}).name || 'the captain')} to start the game.</p>`;
+      : `<p class="hint">${esc((E.getP(s, s.captain) || {}).name || 'The host')}’s phone is the host. Waiting for them to start the game.</p>${this.hostTakeCtl()}`;
     if (this.io.local) {
       return `<div class="brand"><small>One-screen table</small><h1>${esc(GAME_NAME)}</h1></div>
         <h3>Houses at the table</h3>${this.seatList(true)}
@@ -639,8 +669,9 @@ export class Phone {
     }
     return `<div class="brand"><small>Table ${esc(s.code)}</small><h1>${esc(GAME_NAME)}</h1></div>
       <div class="youare"><span class="tok lg" style="--pc:${me.color}">${icon(me.sigil, 34)}</span><div><small>You are seated as</small><b>${esc(me.name)}</b></div><button class="btn ghost sm" data-act="edit">Change</button></div>
-      ${launch}${controls}${practice}
+      ${cap ? '<p class="hostline">Your phone is the host: it runs the table and the big screen.</p>' : ''}${launch}${controls}${practice}
       ${this.seatList(cap)}
+      ${cap ? `<details class="fold" data-fold="screen"><summary>The big screen</summary>${this.screenCtl()}</details>` : ''}
       <details class="fold"><summary>Try the dice and preview tonight’s table</summary>${this.warmCard(me)}${this.nightList()}</details>
       <h3>How to play</h3><p class="tableline">${esc(tableLine(s))}</p>${howStrip('grid')}
       <button class="btn ghost big" data-act="rulesOpen">${icon('book', 20)} The full rules in words</button>
@@ -723,7 +754,7 @@ export class Phone {
       ${awards ? `<h3>Awards</h3><ul class="seatlist wide awardlist">${awards}</ul>` : ''}<h3>Standings</h3>
       <ol class="standings">${s.standings.map((r, i) => { const p = E.getP(s, r.id); return `<li class="${r.out ? 'out' : ''}"><i>${i + 1}</i><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 20)}</span><b>${esc(p.name)}</b><span>${r.out ? 'folded' : money(r.worth)}</span></li>`; }).join('')}</ol>
       <button class="btn ghost big share" data-act="share">${icon('share', 20)} Share the result</button>
-      ${this.isCaptain() ? '<button class="btn primary big" data-act="again">Set up a new game</button>' : '<p class="hint">The captain can set up a new game.</p>'}
+      ${this.isCaptain() ? '<button class="btn primary big" data-act="again">Set up a new game</button>' : `<p class="hint">${esc((E.getP(s, s.captain) || {}).name || 'The host')} can set up a new game from their phone.</p>`}
       <button class="btn link" data-act="leave">Leave the table</button>`;
   }
 
@@ -985,12 +1016,12 @@ export class Phone {
     const s = this.state;
     const top = E.richest(s); // the house worth most right now, as the big screen's crown shows
     const houses = s.players.map(p => `<li class="${p.out ? 'out' : ''}"><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 20)}</span><b>${esc(p.name)}</b><small>${p.out ? 'folded' : `${E.stopsOf(s, p.id).length} ${E.stopsOf(s, p.id).length === 1 ? 'stop' : 'stops'} · worth ${E.netWorth(s, p.id).toLocaleString('en-US')}`}${!p.out && top === p.id ? ' · richest' : ''}${p.bot && !p.out ? ' · rival' : ''}${!p.out && E.capOn(s, p.id) ? `<em class="passnote">Toll ceiling: no more than ${E.capOn(s, p.id)} until the end of round ${s.cap.until}, set when this house was richest</em>` : ''}${p.id !== me.id && !p.out && (E.passesOn(s, me.id, p.id) || E.passesOn(s, p.id, me.id)) ? `<em class="passnote">Free passage: you ${E.passesOn(s, me.id, p.id)} on theirs, they ${E.passesOn(s, p.id, me.id)} on yours</em>` : ''}</small><span>${p.out ? '' : money(p.cash)}</span>${this.isCaptain() && !p.out && !String(p.id).startsWith('bot-') && p.id !== me.id ? `<button class="btn sm ghost" data-act="auto" data-id="${esc(p.id)}" data-on="${p.bot ? '0' : '1'}">${p.bot ? 'Hand back' : 'Autopilot'}</button>` : ''}</li>`).join('');
-    const ctl = `<div class="tablectl">${this.isCaptain() ? `<div class="segs"><span>Speed</span>${this.speedSegs()}</div><div class="segs jing"><span>Jingles</span><div class="trio">${this.jingleSegs()}</div></div>` : `<p class="hint">Speed of the big screen: ${RULES.speeds[s.speed || 'slow'].label}. The captain can change it.</p>`}<button class="btn ${s.paused ? 'primary' : ''}" data-act="pause" data-on="${s.paused ? '0' : '1'}">${s.paused ? 'Resume the game' : 'Pause the game'}</button></div>`;
-    // The captain can make the round now being played the last one, and call that off again.
+    const ctl = `<div class="tablectl">${this.isCaptain() ? `<div class="segs"><span>Speed</span>${this.speedSegs()}</div><div class="segs jing"><span>Jingles</span><div class="trio">${this.jingleSegs()}</div></div>` : `<p class="hint">Speed of the big screen: ${RULES.speeds[s.speed || 'slow'].label}. The host phone can change it.</p>`}<button class="btn ${s.paused ? 'primary' : ''}" data-act="pause" data-on="${s.paused ? '0' : '1'}">${s.paused ? 'Resume the game' : 'Pause the game'}</button></div>`;
+    // The host phone can make the round now being played the last one, and call that off again.
     const final = !!s.maxRounds && s.round >= s.maxRounds, armed = this.sureLast && Date.now() - this.sureLast < 8000;
     const last = !this.isCaptain() || s.phase !== 'playing' ? '' : s.called ? `<div class="lastctl"><button class="btn" data-act="lastRound" data-on="0">Call off the last round</button><p class="hint">You called this round the last. Calling it off puts the game back to ${s.called.was ? 'round ' + s.called.was : 'no round limit'}.</p></div>`
       : final ? '' : `<div class="lastctl"><button class="btn ${armed ? 'danger' : 'ghost'}" data-act="lastRound" data-on="1">${armed ? 'Tap again: the game ends after this round' : 'Call the last round'}</button><p class="hint">Need to stop early? Every house finishes this round, then the richest house wins, with the usual chart and awards.</p></div>`;
-    return `${ctl}${last}<h3>Houses</h3><ul class="seatlist wide">${houses}</ul>${this.io.local ? '' : this.textCtl()}
+    return `${ctl}${last}<h3>Houses</h3><ul class="seatlist wide">${houses}</ul>${this.io.local ? '' : this.textCtl()}${this.screenCtl()}${this.hostTakeCtl()}
       <div class="row end"><button class="btn link" data-act="auto" data-id="${esc(me.id)}" data-on="${me.bot ? '0' : '1'}">${me.bot ? 'Take back control' : 'Let a rival AI play for me'}</button><button class="btn link" data-act="leave">Leave the table</button></div>`;
   }
 
