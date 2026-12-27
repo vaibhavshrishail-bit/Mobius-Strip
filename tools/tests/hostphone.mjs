@@ -70,12 +70,50 @@ try {
   ok('a big screen that reloads during a game comes back to that game', backIn && await T(() => window.GC.session.host.state.code) === code && await T(() => window.GC.session.host.state.round) >= round);
   await a.waitForFunction(() => !!document.querySelector('[data-act="closeTable"]'), null, { timeout: 15000 }).catch(() => {});
 
+  // a phone that is not in this game sees no way to close it while its people are here, and is refused if it tries
+  const guest = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  await guest.goto(`${SITE}#join-${code}`); await guest.waitForFunction(() => /Game under way/.test(document.body.innerText), null, { timeout: 15000 });
+  await guest.evaluate(async () => { try { await window.GC.session.phone.send({ k: 'closeTable' }); } catch (e) { /* refused */ } }); await sleep(1500);
+  ok('a phone that is not in a live game cannot close it', await guest.locator('[data-act="closeTable"]').count() === 0 && await T(() => { const s = window.GC.session.host.state; return s.phase === 'playing' && !s.closed && !s.lonely; }));
+  await guest.context().close();
+
   // the host phone closes the table: two taps, then a fresh table on the big screen
   await a.locator('[data-act="closeTable"]').first().click(); await sleep(400);
   const armed = /Tap again/.test(await a.locator('[data-act="closeTable"]').first().innerText()); await a.locator('[data-act="closeTable"]').first().click();
   const fresh = await tv.waitForFunction((old) => { const c = document.querySelector('.tour-code strong'); return c && c.textContent.trim() !== old && window.GC.session.host.state.players.length === 0; }, code, { timeout: 15000 }).then(() => true, () => false);
   ok('the host phone closes the table (it asks once more first) and the big screen opens a fresh one with a new code', armed && fresh, await T(() => (document.querySelector('.tour-code strong') || {}).textContent));
   ok('the phones are told the table is closed', await b.waitForFunction(() => /This table is closed/.test(document.body.innerText), null, { timeout: 10000 }).then(() => true, () => false));
+  ok('opening a fresh table clears the tables this screen saved before', await T(() => Object.keys(localStorage).filter((k) => /^gc-host-/.test(k)).length) === 1);
+
+  // a game comes back to a reloaded screen and none of its people are there
+  const code2 = (await tv.textContent('.tour-code strong')).trim(), c = await phone('Cy', code2);
+  await c.locator('[data-act="addRival"]').first().click(); await sleep(400); await c.locator('[data-act="addRival"]').first().click(); await sleep(400);
+  await c.locator('[data-act="start"]').first().click(); await tv.waitForFunction(() => window.GC.session.host.state.phase === 'playing', null, { timeout: 15000 });
+  await c.context().close(); await sleep(5000); await tv.reload();
+  await tv.waitForFunction(() => window.GC && window.GC.session && window.GC.session.host && window.GC.session.host.state.phase === 'playing', null, { timeout: 15000 });
+  const waits = await T((old) => { const s = window.GC.session.host.state; return s.code === old && !!s.lonely; }, code2);
+  const shown = await tv.waitForFunction(() => { const q = document.querySelector('.qrsheet'); return q && !q.hidden && !!q.querySelector('svg') && /Not your game/.test(q.innerText); }, null, { timeout: 12000 }).then(() => true, () => false);
+  ok('a game that comes back with none of its people there waits for them and shows its code by itself', waits && shown);
+  await sleep(4000);
+  ok('it is not set aside by a timer: the game is still there', await T((old) => { const s = window.GC.session.host.state; return s.code === old && s.phase === 'playing' && !s.closed; }, code2));
+  const d = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage(); d.on('pageerror', (e) => errors.push('newcomer: ' + String(e).slice(0, 160)));
+  await d.goto(`${SITE}#join-${code2}`); await d.waitForSelector('[data-act="closeTable"]', { timeout: 15000 });
+  await d.locator('[data-act="closeTable"]').first().click(); await sleep(400); const asked = /Tap again/.test(await d.locator('[data-act="closeTable"]').first().innerText()); await d.locator('[data-act="closeTable"]').first().click();
+  const cleared = await tv.waitForFunction((old) => { const el = document.querySelector('.tour-code strong'); return el && el.textContent.trim() !== old && window.GC.session.host.state.players.length === 0; }, code2, { timeout: 15000 }).then(() => true, () => false);
+  ok('a phone that is not in that game can clear it for a fresh table (it asks once more first)', asked && cleared);
+
+  // the same, but one of its people comes back: the game carries on and the way to clear it goes
+  const code3 = (await tv.textContent('.tour-code strong')).trim(), eCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const e = await eCtx.newPage(); await e.goto(`${SITE}#join-${code3}`); await e.waitForSelector('#house-name', { timeout: 15000 }); await e.fill('#house-name', 'Eve'); await e.locator('form button[type="submit"]').first().click();
+  await e.waitForFunction(() => /You are seated as/.test(document.body.innerText), null, { timeout: 15000 });
+  await e.locator('[data-act="addRival"]').first().click(); await sleep(400); await e.locator('[data-act="addRival"]').first().click(); await sleep(400);
+  await e.locator('[data-act="start"]').first().click(); await tv.waitForFunction(() => window.GC.session.host.state.phase === 'playing', null, { timeout: 15000 });
+  await e.close(); await sleep(5000); await tv.reload();
+  await tv.waitForFunction(() => window.GC && window.GC.session && window.GC.session.host && window.GC.session.host.state.lonely > 0, null, { timeout: 15000 });
+  const e2 = await eCtx.newPage(); await e2.goto(`${SITE}#join-${code3}`);
+  const back = await tv.waitForFunction(() => window.GC.session.host.state.lonely === 0, null, { timeout: 15000 }).then(() => true, () => false);
+  await sleep(7000);
+  ok('when one of its people comes back the game carries on, and the screen stops asking', back && await T((old) => { const s = window.GC.session.host.state, q = document.querySelector('.qrsheet'); return s.code === old && s.phase === 'playing' && !s.closed && (!q || q.hidden || !/Not your game/.test(q.innerText)); }, code3));
   ok('no script errors on the big screen or the phones', errors.length === 0, errors.join(' | '));
 } catch (e) { ok('the check ran to the end', false, String(e && e.message || e).slice(0, 300)); }
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASS');

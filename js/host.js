@@ -1,9 +1,9 @@
 // The host screen owns the game. It applies intents from phones, runs rival houses and
 // auction clocks, and sends the latest state back out.
-import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=651c8318';
-import { botIntent, stewardIntent } from './bot.js?v=651c8318';
-import { store, claudeDb } from './net.js?v=651c8318';
-import { moveMs, RULES, speedX } from './data.js?v=651c8318';
+import { createGame, applyIntent, tick, publicState, getP, waitingOn, canImprove, note } from './engine.js?v=f0cef75a';
+import { botIntent, stewardIntent } from './bot.js?v=f0cef75a';
+import { store, claudeDb } from './net.js?v=f0cef75a';
+import { moveMs, RULES, speedX } from './data.js?v=f0cef75a';
 
 // The pause between rounds, when the big screen shows how every house stands.
 export const ROUND_BEAT = 2800;
@@ -46,10 +46,11 @@ export const fxTime = (f, x = 1) => {
 };
 
 export class Host {
-  constructor({ code, link, state, onChange }) {
+  constructor({ code, link, state, onChange, lonely }) {
     this.code = code; this.link = link;
     this.state = state || createGame(code);
     this.state.alias = this.state.alias || {};
+    this.state.lonely = lonely ? Date.now() : 0;
     this.state.epoch = Math.random().toString(36).slice(2, 8);
     this.onChange = onChange || (() => {});
     this.busyUntil = 0; this.nextBot = 0; this.lastFx = this.state.seq;
@@ -57,22 +58,32 @@ export class Host {
     this.waitKey = null; this.late = false; this.away = {};
     link.onMessage((dir, msg) => { if (dir === 'up') this.hear(msg); });
     this.timers = [setInterval(() => this.clock(), 250), setInterval(() => this.beat(), 4000)];
-    this.openedAt = Date.now(); this.heard = 0; store.set('gc-last-host', { code, at: this.openedAt, seen: this.openedAt });
+    this.openedAt = Date.now(); this.heard = 0;
+    // While a game waits alone for its people, the time it was last alive is kept, so reloading the screen cannot keep it for ever.
+    const prev = store.get('gc-last-host'); this.lastSeen = this.state.lonely && prev && prev.code === code ? (prev.seen || prev.at || 0) : 0;
+    this.mark(this.openedAt);
     this.broadcast();
   }
 
   hear(m) {
     if (!m || typeof m !== 'object' || typeof m.c !== 'string') return;
     this.heard = Date.now(); // a phone is out there
+    const who = getP(this.state, this.state.alias[m.c] || m.c), seated = !!who && !who.bot;
+    // A game that came back on a reloaded screen is "lonely" until someone who is in it turns up.
+    if (seated && this.state.lonely) { this.state.lonely = 0; this.state.v++; this.changed(); }
     if (m.t === 'hello') return this.broadcast();
     if (m.t !== 'intent' || !Number.isFinite(m.n)) return;
     if (m.n <= (this.state.acks[m.c] || 0)) return this.broadcast();
     this.state.acks[m.c] = m.n;
     const it = m.i || {};
-    const res = it.k === 'claim' ? this.claim(m.c, it.id) : applyIntent(this.state, this.state.alias[m.c] || m.c, it, Date.now());
+    // While a game is lonely, a phone that is not in it may close it for a fresh table. Once anyone from the game is back, only the host phone can.
+    const res = it.k === 'claim' ? this.claim(m.c, it.id) : it.k === 'closeTable' && this.state.lonely && !seated ? this.setAside() : applyIntent(this.state, this.state.alias[m.c] || m.c, it, Date.now());
     if (!res.ok) this.link.send('down', { t: 'nack', c: m.c, n: m.n, err: res.err }); else delete this.away[this.state.alias[m.c] || m.c];
     this.changed();
   }
+
+  setAside() { this.state.closed = Date.now(); this.state.v++; return { ok: true }; }
+  mark(now) { if (!(this.state.lonely && this.lastSeen)) this.lastSeen = now; store.set('gc-last-host', { code: this.code, at: this.openedAt, seen: this.lastSeen }); }
 
   // A phone that lost its seat (new browser, cleared storage) can take it back by name.
   claim(c, id) {
@@ -80,7 +91,7 @@ export class Host {
     if (!p || String(id).startsWith('bot-')) return { ok: false, err: 'That seat cannot be claimed.' };
     for (const k of Object.keys(this.state.alias)) if (this.state.alias[k] === id || k === c) delete this.state.alias[k];
     if (c !== id) this.state.alias[c] = id;
-    p.bot = false; this.state.v++;
+    p.bot = false; this.state.lonely = 0; this.state.v++;
     return { ok: true };
   }
 
@@ -166,7 +177,7 @@ export class Host {
 
   persist(lazy) {
     const now = Date.now();
-    if (now - this.savedAt > (lazy ? 4000 : 800)) { this.savedAt = now; store.set('gc-host-' + this.code, this.state); store.set('gc-last-host', { code: this.code, at: this.openedAt, seen: now }); }
+    if (now - this.savedAt > (lazy ? 4000 : 800)) { this.savedAt = now; store.set('gc-host-' + this.code, this.state); this.mark(now); }
     if (now - this.dbAt > 15000 && !this.dbBusy && this.state.v !== this.dbV) {
       this.dbAt = now; this.dbBusy = true; const v = this.state.v;
       claudeDb().then(db => db && db.doc('tables/' + this.code).set({ v, round: this.state.round, phase: this.state.phase, at: now, state: JSON.stringify(this.state) }))

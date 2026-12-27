@@ -8,7 +8,7 @@ These run the game in real browsers, old and new, and on the published site. Git
 | `tv.mjs` | One browser engine, start to finish: the menu at seven screen sizes, a remote's arrows, OK and Back, the lobby, a played game, the result and rematch, the QR code read off the screen, link failure, the failure message, diagnostics |
 | `link.mjs` | An old engine hosting, with three phones in separate browsers over a real WebSocket relay (`relay.mjs`) |
 | `linkdown.mjs` | What the lobby says when the phone link cannot be opened |
-| `hostphone.mjs` | The big screen as a display only: the front page opens a table by itself and the host phone runs everything, including the screen's switches, a reload of the screen, and closing the table |
+| `hostphone.mjs` | The big screen as a display only: the front page opens a table by itself and the host phone runs everything, including the screen's switches, a reload of the screen, closing the table, and a game that comes back with none of its people there |
 | `screens.mjs` | The screens different televisions report, pointer remotes, and Back where Back means "leave this page" |
 | `spacing.mjs` | On a browser without `gap` in rows: is the space between items really there? |
 | `live.mjs` | The published site over the real phone link |

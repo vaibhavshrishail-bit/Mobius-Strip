@@ -1,18 +1,18 @@
-import { LobbyFilm } from './lobby-film.js?v=651c8318';
+import { LobbyFilm } from './lobby-film.js?v=f0cef75a';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { goalShort, STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=651c8318';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=651c8318';
-import { Board, W, H } from './board.js?v=651c8318';
-import { fxTime, ROUND_BEAT } from './host.js?v=651c8318';
-import { confetti, standingsBars, podium } from './alive.js?v=651c8318';
-import { eventCard, cardHtml } from './cards.js?v=651c8318';
-import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=651c8318';
-import { howStrip } from './howto.js?v=651c8318';
-import { Sound, stingOf } from './sound.js?v=651c8318';
-import { storyHtml, wireStory } from './story.js?v=651c8318';
-import { icon, money, esc, die, lumen } from './icons.js?v=651c8318';
+import { goalShort, STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=f0cef75a';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=f0cef75a';
+import { Board, W, H } from './board.js?v=f0cef75a';
+import { fxTime, ROUND_BEAT } from './host.js?v=f0cef75a';
+import { confetti, standingsBars, podium } from './alive.js?v=f0cef75a';
+import { eventCard, cardHtml } from './cards.js?v=f0cef75a';
+import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=f0cef75a';
+import { howStrip } from './howto.js?v=f0cef75a';
+import { Sound, stingOf } from './sound.js?v=f0cef75a';
+import { storyHtml, wireStory } from './story.js?v=f0cef75a';
+import { icon, money, esc, die, lumen } from './icons.js?v=f0cef75a';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // The boot script's record of what this browser can do, its quality tier and its errors. Absent in tests that load the modules alone.
@@ -231,10 +231,18 @@ export class TV {
     b.disabled = final && !s.called; b.classList.toggle('armed', !!armed && !s.called && !final);
   }
   // The code to scan, full size, for a phone that is joining late or getting back in.
-  showQr() {
+  showQr(lonely) {
     const s = this.state, url = s && !this.opts.local ? this.opts.joinUrl(s.code) : null, el = this.root.querySelector('.qrsheet'); if (!url) return;
-    el.innerHTML = `<div class="qrcard"><div class="qr">${qrSvg(url)}</div><div><small>Table code</small><b>${esc(s.code)}</b><p>Scan to join, or to get back in.</p><span>Tap anywhere to close</span></div></div>`;
+    el.innerHTML = `<div class="qrcard"><div class="qr">${qrSvg(url)}</div><div><small>Table code</small><b>${esc(s.code)}</b><p>${lonely ? 'This game was on this screen earlier. Scan to get back in. Not your game? Scan, then choose “Open a new table”.' : 'Scan to join, or to get back in.'}</p><span>Tap anywhere to close</span></div></div>`;
+    if (lonely) el.setAttribute('data-lonely', '1'); else el.removeAttribute('data-lonely');
     el.hidden = false;
+  }
+  // A game that came back to a reloaded screen with none of its people there yet says how to get back in, or how to clear it.
+  applyLonely(s) {
+    const on = !!(s && s.lonely && s.phase === 'playing' && !this.opts.local); if (on === !!this.lonelyOn) return; this.lonelyOn = on;
+    clearTimeout(this.lonelyT); const el = this.root.querySelector('.qrsheet');
+    if (on) this.lonelyT = setTimeout(() => { if (this.lonelyOn) this.showQr(true); }, 6000);
+    else if (el && el.getAttribute('data-lonely')) { el.hidden = true; el.removeAttribute('data-lonely'); }
   }
   soundIcon() { const b = this.root.querySelector('[data-tool="sound"]'); if (!b) return; const off = this.soundOff(); b.innerHTML = icon(off ? 'mute' : 'sound', 22); b.title = off ? 'Sound is off. Click to turn it on.' : 'Sound is on. Click to turn it off.'; b.setAttribute('aria-label', b.title); }
   beep(name, delay = 0) { const ac = this.ac; if (!ac || !this.sound || this.muted || ac.state !== 'running') return; try { this.sound.play(name, delay); } catch (e) { /* keep the show going */ } }
@@ -286,7 +294,7 @@ export class TV {
     // The host hands over the same state object each time, so remember what was last seen instead of comparing objects.
     if (state.phase !== 'ended' && this.recapKey) this.stopRecap();
     const wasPlaying = this.lastPhase === 'playing'; this.state = state;
-    this.applyScreen(state.screen); if (!this.reported) { this.reported = true; setTimeout(() => this.reportScreen(), 0); }
+    this.applyScreen(state.screen); this.applyLonely(state); if (!this.reported) { this.reported = true; setTimeout(() => this.reportScreen(), 0); }
     if (wasPlaying && state.phase === 'ended') this.liveEnd = state.code + ':' + (state.endedAt || 0);
     if (this.lastV !== state.v) { this.lastV = state.v; this.changedAt = Date.now(); }
     this.lastPhase = state.phase;
@@ -891,7 +899,7 @@ export class TV {
     let calm = false;
     try { calm = localStorage.getItem('gc-calm') === 'on'; } catch (e) { /* storage unavailable */ }
     const reduced = this.quiet() && (this.still || this.tier === 'standard');
-    import('./citadels.js?v=651c8318').then(({ mount }) => {
+    import('./citadels.js?v=f0cef75a').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
       this.recap = mount(this.$ending, s, this.liveEnd === match && !calm && !reduced, this.muted, this.tier !== 'standard');
     }).catch(() => { /* Keep the interactive round chart. */ });

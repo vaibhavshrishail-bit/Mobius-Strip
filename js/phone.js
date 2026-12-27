@@ -1,18 +1,18 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=651c8318';
-import * as E from './engine.js?v=651c8318';
-import { fxTime } from './host.js?v=651c8318';
-import { icon, money, esc, die, lumen } from './icons.js?v=651c8318';
-import { stopArt } from './art.js?v=651c8318';
-import { howStrip } from './howto.js?v=651c8318';
-import { eventCard, cardHtml, tradeList } from './cards.js?v=651c8318';
-import { storyHtml, wireStory } from './story.js?v=651c8318';
-import { resultFile } from './share.js?v=651c8318';
-import { Sound } from './sound.js?v=651c8318';
-import { confetti } from './alive.js?v=651c8318';
-import { goalBoard, goalsWhen } from './goals.js?v=651c8318';
-import { goalShort } from './data.js?v=651c8318';
+import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=f0cef75a';
+import * as E from './engine.js?v=f0cef75a';
+import { fxTime } from './host.js?v=f0cef75a';
+import { icon, money, esc, die, lumen } from './icons.js?v=f0cef75a';
+import { stopArt } from './art.js?v=f0cef75a';
+import { howStrip } from './howto.js?v=f0cef75a';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=f0cef75a';
+import { storyHtml, wireStory } from './story.js?v=f0cef75a';
+import { resultFile } from './share.js?v=f0cef75a';
+import { Sound } from './sound.js?v=f0cef75a';
+import { confetti } from './alive.js?v=f0cef75a';
+import { goalBoard, goalsWhen } from './goals.js?v=f0cef75a';
+import { goalShort } from './data.js?v=f0cef75a';
 
 const list = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '');
 // When a house's jingle plays, under each setting the table can choose.
@@ -548,7 +548,7 @@ export class Phone {
     this.root.dataset.phase = s.phase;
     this.root.querySelector('.pad').classList.toggle('night', !!me && s.phase === 'playing' && sideOf(me.pos) === 'below');
     if (s.phase !== 'playing' || !me) { this.$need.hidden = true; this.root.querySelector('.pad').classList.remove('has-need'); }
-    if (s.closed) { this.$tabs.hidden = true; this.$need.hidden = true; return this.once('closed', () => `<div class="brand"><small>Table ${esc(s.code)}</small><h1>${esc(GAME_NAME)}</h1></div><div class="card"><h2>This table is closed</h2><p>The host closed it. The big screen is showing a new code: scan it to join the next table.</p><button class="btn primary big" data-act="leave">Back to the start</button></div>`); }
+    if (s.closed) { this.$tabs.hidden = true; this.$need.hidden = true; return this.once('closed', () => `<div class="brand"><small>Table ${esc(s.code)}</small><h1>${esc(GAME_NAME)}</h1></div><div class="card"><h2>This table is closed</h2><p>The big screen is showing a new code: scan it to join the next table.</p><button class="btn primary big" data-act="leave">Back to the start</button></div>`); }
     if (s.phase === 'lobby') {
       this.$tabs.hidden = true; this.coached.clear(); this.finalShown = false;
       const taken = s.players.map(p => p.sigil + p.color).join(',') + ':' + this.form.sigil + this.form.color;
@@ -730,6 +730,7 @@ export class Phone {
     return `<div class="brand"><small>Table ${esc(s.code)}</small><h1>Game under way</h1></div>
       <p class="hint">If you were playing on another phone or browser, take your seat back here.</p>
       <ul class="seatlist">${seats.map(p => `<li><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 20)}</span><b>${esc(p.name)}</b><button class="btn ghost sm" data-act="claim" data-id="${esc(p.id)}">This is me</button></li>`).join('')}</ul>
+      ${s.lonely ? `<div class="card lonely"><p>Not your game? Nobody from it has come back to this screen yet.</p><button class="btn ${this.sureClose && Date.now() - this.sureClose < 8000 ? 'danger' : 'ghost'}" data-act="closeTable">${this.sureClose && Date.now() - this.sureClose < 8000 ? 'Tap again: this game closes and a new table opens' : 'Open a new table on the big screen'}</button></div>` : ''}
       <button class="btn link" data-act="leave">Back</button>`;
   }
   // True while the big screen is still reading the awards out. If that screen goes quiet (closed, asleep, off

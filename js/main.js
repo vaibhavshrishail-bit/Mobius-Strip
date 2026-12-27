@@ -1,12 +1,12 @@
 // Entry point: the start screen, and the three ways to sit at a table.
-import { Host, savedTable, savedAge } from './host.js?v=651c8318';
-import { TV } from './tv.js?v=651c8318';
-import { Phone, rulesHtml } from './phone.js?v=651c8318';
-import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=651c8318';
-import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=651c8318';
-import { waitingOn, getP } from './engine.js?v=651c8318';
-import { howStrip } from './howto.js?v=651c8318';
-import { icon, esc } from './icons.js?v=651c8318';
+import { Host, savedTable, savedAge } from './host.js?v=f0cef75a';
+import { TV } from './tv.js?v=f0cef75a';
+import { Phone, rulesHtml } from './phone.js?v=f0cef75a';
+import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=f0cef75a';
+import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=f0cef75a';
+import { waitingOn, getP } from './engine.js?v=f0cef75a';
+import { howStrip } from './howto.js?v=f0cef75a';
+import { icon, esc } from './icons.js?v=f0cef75a';
 
 const app = document.getElementById('app');
 // The boot script's record of this browser: what it can do, its quality tier, the step the page has reached and any
@@ -172,6 +172,10 @@ function shell(cls, html) { app.className = 'app ' + cls; app.innerHTML = html; 
 // the table itself. If any step fails the screen says what failed and offers to try again, to play on one screen, or
 // to go back to the menu. It never stops on a half-made board.
 let hostRun = 0;
+const LONELY_MS = 3 * 3600 * 1000;
+let lonelyFor = null;
+// Tables this screen saved earlier and can no longer come back to are cleared away when a fresh one opens.
+const tidyTables = (keep) => store.keys().forEach((k) => { const m = /^gc-(?:host|mode)-([A-Z]{4})$/.exec(k); if (m && m[1] !== keep) store.del(k); });
 async function startHost(resume) {
   endSession(); BOOT.clearFail();
   const run = ++hostRun, code = resume ? resume.code : makeCode();
@@ -208,7 +212,8 @@ async function startHostWith(link, code, resume, run) {
     relink: () => startHost(host ? host.state : resume), goLocal: () => startLocal(), goHome: () => home(), screen: (what, v) => { if (host) host.act('#host', { k: 'screen', what, v }); } });
   BOOT.at('host: table');
   let closing = false;
-  host = new Host({ code, link, state: resume || null, onChange: (s) => {
+  const lonely = !!resume && lonelyFor === code; lonelyFor = null; if (!resume) tidyTables(code);
+  host = new Host({ code, link, state: resume || null, lonely, onChange: (s) => {
     if (s.closed && !closing) { closing = true; setTimeout(() => { if (session && session.code === code) { store.set('gc-last-host', null); startHost(null); } }, 900); }
     tv.setState(s);
     if (!seatPad) return;
@@ -314,6 +319,7 @@ async function startPhone(code) {
     }),
   };
   const phone = new Phone(document.getElementById('pad'), io);
+  let answered = '';
   const hello = () => link && link.send('up', { t: 'hello', c: cid });
   link = await openLink(code);
   if (!alive) { link.close(); return; }
@@ -322,6 +328,8 @@ async function startPhone(code) {
     lastHeard = Date.now();
     if (m.t === 'state' && m.s && m.s.code === code) {
       if (!state || m.s.v >= state.v || m.s.epoch !== state.epoch) { state = m.s; phone.setState(state); }
+      // A big screen that has just come back to a game asks whether anyone from it is there. A phone with a seat answers once.
+      if (state.lonely && answered !== state.epoch + ':' + state.lonely && state.players.some(p => p.id === io.me() && !p.bot)) { answered = state.epoch + ':' + state.lonely; hello(); }
       const ack = (state.acks && state.acks[cid]) || 0;
       for (const [n, job] of pending) if (n <= ack) { clearTimeout(job.timer); pending.delete(n); job.resolve({ ok: true }); }
     } else if (m.t === 'beat') { if (!state || m.v !== state.v) hello(); }
@@ -364,14 +372,14 @@ function route(data) {
 const WANTS_MENU = (() => { try { return new URLSearchParams(location.search).get('menu') === '1'; } catch (e) { return false; } })();
 function openOnBigScreen() {
   const saved = savedTable(), mode = saved ? store.get('gc-mode-' + saved.code) : null, age = savedAge();
-  const keep = saved && !saved.closed && mode !== 'local' && (saved.phase === 'playing' ? age < 3 * 3600 * 1000 : age < 30 * 60 * 1000 && saved.players.some(p => !p.bot));
+  const keep = saved && !saved.closed && mode !== 'local' && (saved.phase === 'playing' ? age < LONELY_MS : age < 30 * 60 * 1000 && saved.players.some(p => !p.bot));
   if (!keep) return startHost(null);
-  const code = saved.code, people = saved.players.some(p => !p.bot && !String(p.id).startsWith('local-'));
+  // A game that comes back with people in it waits for one of them. Until then it shows its code, a phone that is not in it
+  // may close it, and after three hours alone it makes way for a fresh table. Nothing sets a game aside sooner than that.
+  const code = saved.code, people = saved.phase === 'playing' && saved.players.some(p => !p.bot && !String(p.id).startsWith('local-'));
+  lonelyFor = people ? code : null;
   startHost(saved);
-  if (saved.phase !== 'playing' || !people) return;
-  // A game came back with nobody at it yet. Show how to get back in, and if no phone turns up, set it aside for a fresh table.
-  setTimeout(() => { if (session && session.role === 'host' && session.code === code && !session.host.heard && session.tv.showQr) session.tv.showQr(); }, 6000);
-  setTimeout(() => { if (session && session.role === 'host' && session.code === code && !session.host.heard) { BOOT.note('table', 'set aside ' + code + ': no phone came back to it'); startHost(null); } }, 180000);
+  if (people) setTimeout(() => { if (session && session.role === 'host' && session.code === code && session.host.state.lonely) { BOOT.note('table', 'set aside ' + code + ': nobody came back to it'); startHost(null); } }, LONELY_MS);
 }
 window.addEventListener('hashchange', () => { const m = /^#join-([a-z]{4})$/i.exec(location.hash || ''); if (m && !(session && session.role === 'phone' && session.code === m[1].toUpperCase())) startPhone(m[1]); });
 window.addEventListener('pagehide', () => { if (session && session.role !== 'phone') try { session.stop(); } catch (e) { /* ignore */ } });
