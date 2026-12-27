@@ -55,9 +55,13 @@ try {
   await openFolds(a); await a.locator('[data-act="speed"][data-v="fast"]').first().click().catch(() => {});
   await a.locator('[data-act="start"]').first().click();
   ok('the host phone starts the game', await tv.waitForFunction(() => window.GC.session.host.state.phase === 'playing', null, { timeout: 15000 }).then(() => true, () => false));
-  await sleep(3000);
-  for (const p of [a, b]) { const d = p.locator('button').filter({ hasText: /^(OK|Got it)$/ }).first(); if (await d.isVisible().catch(() => false)) await d.click().catch(() => {}); }
-  await a.locator('nav button, .tabs button').filter({ hasText: 'Table' }).first().click(); await sleep(400);
+  // the card that opens the game on a phone sits over its tabs until OK is pressed, and can arrive a moment late
+  for (let i = 0, on = false; i < 30 && !on; i++) {
+    const d = a.locator('.notice button').filter({ hasText: /^(OK|Got it)$/ }).first();
+    if (await d.isVisible().catch(() => false)) { await d.click({ timeout: 2000 }).catch(() => {}); await sleep(300); continue; }
+    on = await a.locator('nav button, .tabs button').filter({ hasText: 'Table' }).first().click({ timeout: 1500 }).then(() => true, () => false); if (!on) await sleep(500);
+  }
+  await sleep(400);
   await a.locator('[data-act="screen"][data-what="qr"]').first().click();
   const qrUp = await tv.waitForFunction(() => { const q = document.querySelector('.qrsheet'); return q && !q.hidden && !!q.querySelector('svg') && /host phone can hide/.test(q.innerText); }, null, { timeout: 8000 }).then(() => true, () => false);
   await sleep(300); const hideLabel = /Hide the join code/.test(await a.locator('[data-act="screen"][data-what="qr"]').first().innerText()); await a.locator('[data-act="screen"][data-what="qr"]').first().click();

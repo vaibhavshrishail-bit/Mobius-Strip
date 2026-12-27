@@ -55,9 +55,14 @@ try {
   const turn = await tv.waitForFunction(() => { const s = window.GC.session.host.state, p = s.players.find((x) => x.id === s.turn.p); return s.phase === 'playing' && s.turn.stage === 'roll' && p && !p.bot ? p.name : false; }, null, { timeout: 90000 }).then((h) => h.jsonValue(), () => '');
   ok('the turn comes round to a phone', turn === 'Ada' || turn === 'Ben', turn);
   const phone = turn === 'Ben' ? b : a, before = await tv.evaluate((n) => window.GC.session.host.state.players.find((p) => p.name === n).pos, turn);
-  for (let i = 0; i < 6; i++) { const d = phone.locator('.sheet button, [role="alertdialog"] button, .tip button, .coach button').filter({ hasText: /^(OK|Got it)$/ }).first(); if (await d.isVisible().catch(() => false)) { await d.click().catch(() => {}); await sleep(400); } else break; }
-  const roll = phone.locator('button[data-act="roll"], button:has-text("Roll the dice")').first();
-  const canRoll = await roll.waitFor({ state: 'visible', timeout: 30000 }).then(() => true, () => false); if (canRoll) await roll.click();
+  // The card that opens the game on each phone ("You start with…") can arrive a moment after the turn does, and it sits over
+  // the dice until its OK is pressed. So: press OK on whatever is up, try the dice, and go round again until the roll is taken.
+  const roll = phone.locator('button[data-act="roll"], button:has-text("Roll the dice")').first(); let canRoll = false;
+  for (let i = 0; i < 30 && !canRoll; i++) {
+    const d = phone.locator('.notice button, .sheet button, [role="alertdialog"] button, .tip button, .coach button').filter({ hasText: /^(OK|Got it)$/ }).first();
+    if (await d.isVisible().catch(() => false)) { await d.click({ timeout: 2000 }).catch(() => {}); await sleep(300); continue; }
+    canRoll = await roll.click({ timeout: 1500 }).then(() => true, () => false); if (!canRoll) await sleep(500);
+  }
   const moved = await tv.waitForFunction(([n, was]) => { const s = window.GC.session.host.state, p = s.players.find((x) => x.name === n); return p.pos !== was || (s.turn.dice && s.turn.p === p.id && s.turn.rolls > 0); }, [turn, before], { timeout: 30000 }).then(() => true, () => false);
   ok(`${turn}'s phone rolls and the big screen moves its house`, canRoll && moved);
 
