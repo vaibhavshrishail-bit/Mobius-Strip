@@ -349,15 +349,15 @@ export const GOALS = {
   // Estate: the shape of what a house holds, not the size of it.
   seeds:    { group: 'estate', name: 'Light Touch',    short: (n) => `One stop each in ${n} realms`, prize: 1500,  of: (len, n) => (len === 'sprint' || n >= 7 ? 4 : 5), text: (n) => `Hold one stop in each of ${word(n)} realms, and never two in one realm.` },
   keystone: { group: 'estate', name: 'Keystone',       short: () => 'Block another house’s realm', prize: 1500,  of: 1, not: ['sprint'], text: () => 'Hold the third stop of a realm while another house holds the other two.' },
-  twins2:   { group: 'estate', name: 'Twin Keys',      short: (n) => (n === 1 ? 'Hold a pair of twins' : `Hold ${n} pairs of twins`), prize: 1500, of: (len) => (len === 'sprint' ? 1 : 2), text: (n) => (n === 1 ? 'Hold a stop and its twin, the stop straight above or beneath it.' : `Hold ${word(n)} pairs of twins: a stop and the stop straight above or beneath it.`) },
+  twins2:   { group: 'estate', name: 'Twin Keys',      short: (n) => (n === 1 ? 'Hold a pair of twins' : `Hold ${n} pairs of twins`), prize: 1500, of: (len) => (len === 'sprint' ? 1 : 2), text: (n) => (n === 1 ? 'Hold a stop and its twin: the stop directly above or below it.' : `Hold ${word(n)} pairs of twins: a stop and the stop directly above or below it.`) },
   ward:     { group: 'estate', name: 'Shield Wall',    short: () => 'Hold twins of 2 built stops', prize: 1500, of: 2, not: ['sprint'], text: () => 'Hold the twins of two stops other houses have built on.' },
   // Road: what a house lets go, and where it may pass.
-  walk:     { group: 'road', name: 'Walk On By',       short: (n) => `Let ${n} stops go to auction`, prize: 1500,  of: (len) => (len === 'sprint' ? 2 : 3), text: (n) => `Let ${word(n)} stops you could afford go to auction.` },
+  walk:     { group: 'road', name: 'Walk On By',       short: (n) => `Send ${n} stops to auction`, prize: 1500,  of: (len) => (len === 'sprint' ? 2 : 3), text: (n) => `Send ${word(n)} stops to auction that you had enough coins to buy.` },
   long:     { group: 'road', name: 'Long Way Round',   short: () => 'Auction a stop, win it for less', prize: 1500,  of: 1, text: () => 'Send a stop to auction, then win it there for less than its price.' },
   // Purse: bids and deals.
-  lean:     { group: 'purse', name: 'Underdog’s Bid',  short: (n) => (n === 1 ? 'Win an auction as a small house' : `Win ${n} auctions as a small house`), prize: 1500, of: (len) => (len === 'sprint' ? 1 : 2), text: (n) => `Win ${n === 1 ? 'an auction' : `${word(n)} auctions`} while yours is one of the smaller houses.` },
-  spoiler:  { group: 'purse', name: 'Spoiler',         short: () => 'Win a needed stop at auction', prize: 1500, of: 1, text: () => 'Win at auction the stop another house needed to complete a realm.' },
-  march:    { group: 'purse', name: 'Under Their Nose', short: () => 'Outbid the richest house', prize: 1500, of: 1, text: () => 'Win an auction that the richest house at that moment bid in.' },
+  lean:     { group: 'purse', name: 'Underdog’s Bid',  short: (n) => (n === 1 ? 'Win an auction while behind' : `Win ${n} auctions while behind`), prize: 1500, of: (len) => (len === 'sprint' ? 1 : 2), text: (n) => `Win ${n === 1 ? 'an auction' : `${word(n)} auctions`} while your house is in the bottom half by worth.` },
+  spoiler:  { group: 'purse', name: 'Spoiler',         short: () => 'Win a needed stop at auction', prize: 1500, of: 1, text: () => 'Win an auction for a stop that another house needed to complete a realm.' },
+  march:    { group: 'purse', name: 'Under Their Nose', short: () => 'Outbid the richest house', prize: 1500, of: 1, text: () => 'Win an auction in which the richest house also bid.' },
   flip:     { group: 'road', name: 'Quick Hands',      short: () => 'Trade away an auction win', prize: 1500, of: 1, not: ['sprint'], text: () => 'Trade away a stop you won at auction.' },
 };
 // Free passage, in words: "one free passage", "three free passages".
@@ -374,14 +374,14 @@ export const goalShort = (g) => (GOALS[g.id].short ? GOALS[g.id].short(g.of) : G
 // OMEN_WORD is what the table calls it; change it here and every screen follows.
 export const OMEN_WORD = 'omen';
 export const OMENS = {
-  twins:   { name: 'Twin Tide',     text: 'A house pays no toll on the twin of a stop it holds.' },
-  gates:   { name: 'Open Gates',    text: 'Land on any Waygate and you may step through to any other.' },
-  fee:     { name: 'Finder’s Fee',  share: 0.2, text: 'Let a stop go to auction and you take a fifth of what it sells for.' },
-  rich:    { name: 'Rich Pickings', share: 1.5, text: 'Every goal pays half as much again.' },
-  pot:     { name: 'The Tithe Pot', text: 'Tithes fill a pot. The next house to reach a goal takes it.' },
-  terms:   { name: 'Easy Terms',    text: 'A mortgaged stop still collects half its toll, and lifting the mortgage costs no interest.' },
+  twins:   { name: 'Twin Tide',     text: 'You pay no toll on the twin of a stop you hold.' },
+  gates:   { name: 'Open Gates',    text: 'Land on any Waygate and you can move to any other Waygate.' },
+  fee:     { name: 'Finder’s Fee',  share: 0.2, text: 'Send a stop to auction and you get 20% of the winning bid.' },
+  rich:    { name: 'Rich Pickings', share: 1.5, text: 'Every goal pays 50% more.' },
+  pot:     { name: 'The Tithe Pot', text: 'Tithes go into a pot. The next house to complete a goal wins it.' },
+  terms:   { name: 'Easy Terms',    text: 'A mortgaged stop still collects half its toll. Paying off a mortgage costs no interest.' },
   fog:     { name: 'Blind Fog',     text: 'A house lost in the Mist collects no tolls.' },
-  onebid:  { name: 'One Bid',       text: 'In every auction, each house may bid only once.' },
+  onebid:  { name: 'One Bid',       text: 'In every auction, each house can bid only once.' },
 };
 
 // Awards for the ending. Each goes to the house that clearly leads it, and the ones shown are chosen so that
@@ -401,7 +401,7 @@ export const AWARDS = {
   built:  { name: 'Master Builder', line: (n) => `raised ${n} ${n === 1 ? 'building' : 'buildings'}` },
   tolls:  { name: 'Toll Baron', line: (n) => `collected ${n.toLocaleString('en-US')} in tolls` },
   stops:  { name: 'The Landlord', line: (n) => `finished holding ${n} ${n === 1 ? 'stop' : 'stops'}` },
-  cash:   { name: 'Deep Pockets', line: (n) => `finished with ${n.toLocaleString('en-US')} coins in hand` },
+  cash:   { name: 'Deep Pockets', line: (n) => `finished with ${n.toLocaleString('en-US')} coins` },
 };
 
 // Whether a house's jingle plays. `when` is 'turn' (with the round that turn belongs to), 'try' for the practice
@@ -478,13 +478,13 @@ export const RULEBOOK = [
     `${STOPS.find(x => x.type === 'fogwall').name}: go to ${STOPS[MISTS_POS].name}, lost in the fog.`,
   ] },
   { title: 'Tolls and building', lines: [
-    'Hold every stop in a realm and its bare tolls double. Then you may build there.',
+    'Hold every stop in a realm and its basic tolls double. Then you can build there.',
     'Build evenly across the realm: up to four lodges on a stop, then a citadel. Every building raises the toll, and each stop lists its tolls.',
     `Waygates charge ${RULES.gateRent.join(', ')} for one, two, three or four held. Land on your own and you may step through to another you hold.`,
     `Works charge ${RULES.worksMult[0]} times the dice roll, or ${RULES.worksMult[1]} times if you hold both.`,
   ] },
   { title: 'Twins', lines: [
-    'Every stop has a twin on the other side of the strip, directly above or beneath it on the board.',
+    'Every stop has a twin on the other side of the strip, directly above or below it on the board.',
     'Hold a stop, unmortgaged, and you pay half toll on its twin.',
   ] },
   { title: 'Free passage and truces', lines: [
@@ -497,15 +497,15 @@ export const RULEBOOK = [
     'The highest bid when the clock runs out wins. If nobody bids, the stop stays free.',
   ] },
   { title: 'The richest house', lines: [
-    'The richest house is the one worth most: coins, plus stops at their price (half if mortgaged), plus buildings at cost, less debt. It wears the crown.',
+    'The richest house is the one worth most: coins, plus stops at their price (half if mortgaged), plus buildings at cost, minus debt. It wears the crown.',
     'Four Fate and Favor cards act on whoever is richest as the card is turned over: two give the drawer free passage on its stops, two hold its tolls to 300 for two rounds.',
-    'The card names that house and its worth, and its effect stays with that house even if another overtakes it. If two are level, it does nothing.',
+    'The card names that house and its worth, and its effect stays with that house even if another house overtakes it. If two houses are tied for richest, the card does nothing.',
   ] },
   { title: 'Money', lines: [
     `Every house starts with ${RULES.startCash.toLocaleString('en-US')} coins. That is enough for about six average stops; all ${STOPS.filter(x => x.price).length} together cost ${STOPS.reduce((a, x) => a + (x.price || 0), 0).toLocaleString('en-US')}.`,
     `Each time the Twist brings you back up to ${STOPS[0].name} you collect the Firstlight Stipend of ${RULES.stipend}.`,
-    `Smaller houses collect more: ${RULES.underdog.last} extra for the house worth least, ${RULES.underdog.low} extra for the rest of the bottom half.`,
-    `Mortgage a stop for half its price. It charges no toll until you redeem it for that amount plus ${pct(RULES.unmortgageFee)}%.`,
+    `Houses that are behind collect more: ${RULES.underdog.last} extra for the house worth the least, ${RULES.underdog.low} extra for the rest of the bottom half.`,
+    `Mortgage a stop for half its price. It charges no toll until you pay that amount back plus ${pct(RULES.unmortgageFee)}%.`,
   ] },
   { title: 'Debt and ruin', lines: [
     'If you cannot pay, sell buildings for half their cost and mortgage stops until you can.',
@@ -513,7 +513,7 @@ export const RULEBOOK = [
     `Nobody is knocked out. A ruined house starts again with a Second Wind of ${RULES.grant} and plays on. In a Saga, the first ruin ends the game.`,
   ] },
   { title: 'Pace', lines: [
-    'The big screen plays every move at Slow, Normal or Fast, and a new table starts at Slow. Any player can pause from the Table tab.',
+    'The big screen plays every move at Slow, Normal or Fast, and a new table starts at Normal. Any player can pause from the Table tab.',
     'With the turn timer on, a player who runs out of time has the move made for them: a roll, a claim or a pass, or the end of the turn. Never a trade or a building.',
   ] },
 ];

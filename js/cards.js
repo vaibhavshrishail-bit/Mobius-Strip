@@ -2,11 +2,11 @@
 // phones show the ones that concern their own house. Each card is the poster of the stop involved, a
 // label, a title and one or two plain lines. Everything a card says comes from the event itself, so a
 // card played back a few seconds late still tells the truth about that moment.
-import { STOPS, RULES, CARDS, SIDES, REALMS, REALM_STOPS, GOALS, OMENS, OMEN_WORD, goalText, goalShort, passWords, cardVoice, sideOf, twinOf, stopKind, bandStyle, MISTS_POS, diceFor } from './data.js?v=934d7a61';
-import { stopArt } from './art.js?v=934d7a61';
-import { howPic } from './howto.js?v=934d7a61';
-import { goalStrip } from './goals.js?v=934d7a61';
-import { icon, esc, lumen } from './icons.js?v=934d7a61';
+import { STOPS, RULES, CARDS, SIDES, REALMS, REALM_STOPS, GOALS, OMENS, OMEN_WORD, goalText, goalShort, passWords, cardVoice, sideOf, twinOf, stopKind, bandStyle, MISTS_POS, diceFor } from './data.js?v=b2f434d6';
+import { stopArt } from './art.js?v=b2f434d6';
+import { howPic } from './howto.js?v=b2f434d6';
+import { goalStrip } from './goals.js?v=b2f434d6';
+import { icon, esc, lumen } from './icons.js?v=b2f434d6';
 
 const DECK_STOP = { favor: { above: 3, below: 20 }, fate: { above: 13, below: 25 } };
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -66,7 +66,7 @@ export function eventCard(state, f, ctx = {}) {
       if (f.why === 'omen') {
         // Tonight's omen paying out: the card names the omen and says why this house collects.
         const o = OMENS[f.o] || { name: '' };
-        const line = f.o === 'fee' ? `${p.name} let ${f.stop !== undefined ? STOPS[f.stop].name : 'the stop'} go to auction, and takes a fifth of what it sold for.` : `${p.name} collects.`;
+        const line = f.o === 'fee' ? `${p.name} let ${f.stop !== undefined ? STOPS[f.stop].name : 'the stop'} go to auction, and gets 20% of the winning bid.` : `${p.name} collects.`;
         return { tone: 'good', label: `Tonight’s ${OMEN_WORD}`, title: o.name, line, stop: f.stop !== undefined ? f.stop : ctx.pos ? ctx.pos(f.p) : 0, who: p, amt: '+' + num(f.amt) };
       }
       if (f.why !== 'stipend') return null;

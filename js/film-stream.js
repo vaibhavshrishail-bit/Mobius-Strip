@@ -1,9 +1,28 @@
 // Static, silent H.264. Native HLS on Apple devices, otherwise append the same
 // fragments to a single MediaSource so the video element survives every join.
-export function streamFilm(video, light, failed) {
+//
+// There are three ways to show the film, and lobby-film.js moves on to the next one when a way shows no picture:
+//   mse   the fragments appended to one MediaSource
+//   file  one plain MP4 of the same film (the 30-frame stream, remuxed, not re-encoded)
+//   hls   the playlist itself, played by the browser
+// A television's browser can say it plays HLS and then show nothing, with no error. So the playlist goes first only on
+// Apple's own media stack (told by its AirPlay event, not by the browser's name) or where there is no MediaSource.
+export function filmWays(video) {
+  const can = (type) => { try { return !!video.canPlayType(type); } catch (e) { return false; } };
+  const mse = !!window.MediaSource, hls = can('application/vnd.apple.mpegurl');
+  if (hls && (!mse || 'WebKitPlaybackTargetAvailabilityEvent' in window)) return mse ? ['hls', 'mse', 'file'] : ['hls', 'file'];
+  return (mse ? ['mse'] : []).concat(['file'], hls ? ['hls'] : []);
+}
+
+export function streamFilm(video, light, failed, way) {
   const base = 'cinema/media/v3/' + (light ? '30/' : '60/');
-  if (video.canPlayType('application/vnd.apple.mpegurl')) {
+  way = way || filmWays(video)[0];
+  if (way === 'hls') {
     video.src = base + 'index.m3u8';
+    return () => {};
+  }
+  if (way === 'file') {
+    video.src = 'cinema/media/v3/film-30.mp4';
     return () => {};
   }
 

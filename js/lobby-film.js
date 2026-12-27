@@ -1,19 +1,22 @@
 // Only the host constructs a player. The QR and actions are kept outside the film.
-import { REALMS, REALM_STOPS, STOPS, GAME_NAME, TAGLINE } from './data.js?v=934d7a61';
-import { streamFilm } from './film-stream.js?v=934d7a61';
-import { esc } from './icons.js?v=934d7a61';
+import { REALMS, REALM_STOPS, STOPS, GAME_NAME, TAGLINE } from './data.js?v=b2f434d6';
+import { streamFilm, filmWays } from './film-stream.js?v=b2f434d6';
+import { esc } from './icons.js?v=b2f434d6';
 
 const chapters = Object.entries(REALM_STOPS).map(([key, ids]) => ({
   ...REALMS[key], stops: ids.map(id => STOPS[id].name).join('   ·   ')
 }));
 const media = 'cinema/media/';
+// What the film is doing goes on the ?debug=1 panel, so a photo of the screen says why a film is not playing.
+const note = (text) => { const B = window.GC_BOOT; if (B && B.note) B.note('film', text); };
+const kept = { get() { try { return localStorage.getItem('gc-film-way'); } catch (e) { return null; } }, set(v) { try { localStorage.setItem('gc-film-way', v); } catch (e) { /* not kept */ } } };
 
 export class LobbyFilm {
   constructor(stage, opts = {}) {
     const root = this.root = document.createElement('section');
     root.className = 'tour';
     root.innerHTML = `
-      <video muted loop playsinline preload="none" aria-hidden="true" poster="${media}still.jpg?v=tour3"></video>
+      <video muted autoplay loop playsinline preload="none" aria-hidden="true" poster="${media}still.jpg?v=tour3"></video>
       <div class="tour-brand"><h1>${esc(GAME_NAME)}</h1><p>${esc(TAGLINE)}</p></div>
       <div class="tour-caption">
         <div class="tour-route">${chapters.map(() => '<i></i>').join('')}<span></span></div>
@@ -23,14 +26,16 @@ export class LobbyFilm {
       <div class="tour-panel"><div class="tour-join"></div><div class="tour-roster"></div></div>`;
     stage.appendChild(root);
     const v = this.video = root.querySelector('video');
-    v.muted = true;
+    v.muted = true; v.defaultMuted = true; // a silent film may start by itself in every browser that plays one
+    // The ways this browser may show the film, starting with the one that played here last time. ?film=file (or mse, hls) forces one.
+    const forced = /[?&]film=(mse|file|hls)\b/.exec(typeof location === 'undefined' ? '' : location.search);
+    this.ways = forced ? [forced[1]] : filmWays(v); this.wayAt = Math.max(0, this.ways.indexOf(kept.get())); this.tried = 0;
     this.button = root.querySelector('.tour-toggle');
     this.button.onclick = () => {
-      if (!v.paused) v.pause();
-      else if (!this.stopStream || v.error) this.load(this.preferLight);
-      else this.play();
+      if (!v.paused) { this.userPaused = true; v.pause(); }
+      else { this.userPaused = false; if (!this.stopStream || v.error) { this.tried = 0; this.load(this.preferLight); } else this.play(); }
     };
-    v.onplaying = () => { this.button.textContent = 'Pause film'; this.sample = null; };
+    v.onplaying = () => { this.button.textContent = 'Pause film'; this.sample = null; this.unhold(); };
     v.onpause = () => { this.button.textContent = 'Play film'; };
     v.ontimeupdate = () => {
       if (v.readyState < 2) return;
@@ -44,21 +49,55 @@ export class LobbyFilm {
         this.sample = q;
       }
     };
-    this.failed = v.onerror = () => {
+    // An error left over from a source that has already been replaced is not a failure of the new one.
+    v.onerror = () => { if (v.error !== null) this.failed(); };
+    this.failed = () => {
       if (!this.light) this.load(true);
-      else {
+      else if (!this.nextWay('it could not be played')) {
+        clearInterval(this.dog);
         if (this.stopStream) this.stopStream();
         this.stopStream = null;
         this.button.textContent = 'Retry film';
         v.style.visibility = 'hidden';
         this.caption(0);
+        note('this browser could not play it (tried: ' + this.ways.join(', ') + '). The still picture is shown');
       }
     };
     this.caption(0);
     // Give less powerful screens the lighter stream first. Always leave manual playback available.
     this.preferLight = (opts.tier || 'standard') !== 'standard' || !!(navigator.connection && navigator.connection.saveData);
     if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) this.load(this.preferLight);
+    else note('not started: this screen asks for less motion');
   }
+
+  way() { return this.ways[this.wayAt % this.ways.length]; }
+  // Another way of showing the same film, until every way has had its turn.
+  nextWay(why) {
+    if (++this.tried >= this.ways.length) return false;
+    const from = this.way(); this.wayAt++; note(from + ': ' + why + '. Trying ' + this.way());
+    this.load(this.preferLight); return true;
+  }
+  // Nobody is at a display to press Play. So: ask again while the film sits paused (some browsers drop a play() made before
+  // the film has any data), and if a way shows no picture in 10 seconds, move on to the next way.
+  watch() {
+    clearInterval(this.dog); const v = this.video, t0 = Date.now(); let last = v.currentTime, moved = 0;
+    this.dog = setInterval(() => {
+      if (this.userPaused || document.hidden || !this.stopStream) return;
+      if (v.currentTime !== last) { last = v.currentTime; moved++; }
+      if (moved >= 3) { clearInterval(this.dog); kept.set(this.way()); note('playing (' + this.way() + (this.light && this.way() !== 'file' ? ', lighter stream' : '') + ')'); return; }
+      if (this.held) return; // only a press on the screen can start it now
+      if (v.paused) this.play();
+      if (!moved && Date.now() - t0 > 10000) { clearInterval(this.dog); if (!this.nextWay('no picture after 10 seconds')) note('no picture from ' + this.ways.join(', ') + '. The still picture is shown'); }
+    }, 1000);
+    if (this.dog && this.dog.unref) this.dog.unref();
+  }
+  // A browser that will not start any film without a press: the first press of anything on the screen starts it.
+  hold() {
+    if (this.held) return; this.held = () => { this.unhold(); if (!this.userPaused) this.play(); };
+    ['keydown', 'pointerdown', 'click'].forEach((k) => document.addEventListener(k, this.held, true));
+    this.button.textContent = 'Press OK to play film'; note('this browser holds films until a button is pressed');
+  }
+  unhold() { if (!this.held) return; ['keydown', 'pointerdown', 'click'].forEach((k) => document.removeEventListener(k, this.held, true)); this.held = null; }
 
   caption(t) {
     // Captions stay tied to the media clock through seeking, buffering and loopback.
@@ -88,20 +127,25 @@ export class LobbyFilm {
 
   load(light) {
     const v = this.video, at = v.currentTime;
-    this.light = light;
+    this.light = light || this.way() === 'file'; // the plain file is the lighter stream already
     this.sample = null;
     v.style.visibility = '';
     v.onloadedmetadata = () => { if (at > 0 && at < v.duration) v.currentTime = at; };
     if (this.stopStream) this.stopStream();
     // A browser that cannot stream the film at all must not take the lobby down with it.
-    try { this.stopStream = streamFilm(v, light, this.failed); }
+    try { this.stopStream = streamFilm(v, light, this.failed, this.way()); }
     catch (e) { this.stopStream = null; this.light = true; this.failed(); return; }
+    note('loading (' + this.way() + ')');
     if (v.src) this.play();
+    this.watch();
   }
 
   play() {
-    const p = this.video.play();
-    if (p) p.catch(() => { if (this.video.paused && !this.video.error) this.button.textContent = 'Play film'; });
+    let p; try { p = this.video.play(); } catch (e) { return; }
+    if (p && p.catch) p.catch((e) => {
+      if (e && e.name === 'NotAllowedError') this.hold();
+      if (this.video.paused && !this.video.error && !this.held) this.button.textContent = 'Play film';
+    });
   }
 
   update(join, roster) {
@@ -110,7 +154,7 @@ export class LobbyFilm {
   }
 
   destroy() {
-    const v = this.video;
+    const v = this.video; clearInterval(this.dog); this.unhold();
     v.onplaying = v.onpause = v.onloadedmetadata = v.ontimeupdate = v.onerror = null;
     if (this.stopStream) this.stopStream();
     v.pause(); v.removeAttribute('src'); v.load();

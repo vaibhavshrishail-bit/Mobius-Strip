@@ -78,6 +78,7 @@ v.getVideoPlaybackQuality=()=>({totalVideoFrames:frames,droppedVideoFrames:frame
 v.ontimeupdate(); frames=160; v.ontimeupdate();
 assert.match(v.src,/30\/index\.m3u8$/); v.onloadedmetadata(); assert.equal(v.currentTime,12);
 connected = false; tv.render(); assert.doesNotMatch(film.join,/viewBox/);
+v.onerror(); assert.match(v.src,/film-30\.mp4$/); assert.notEqual(v.style.visibility,'hidden');
 v.onerror(); assert.equal(v.style.visibility,'hidden');
 click({act:'start'}); assert.equal(tv.state.phase,'playing');
 for (const method of ['renderHouses','renderNow','renderSpot','renderDesk']) tv[method]=()=>{};

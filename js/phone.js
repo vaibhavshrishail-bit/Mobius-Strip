@@ -1,18 +1,18 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=934d7a61';
-import * as E from './engine.js?v=934d7a61';
-import { fxTime } from './host.js?v=934d7a61';
-import { icon, money, esc, die, lumen } from './icons.js?v=934d7a61';
-import { stopArt } from './art.js?v=934d7a61';
-import { howStrip } from './howto.js?v=934d7a61';
-import { eventCard, cardHtml, tradeList } from './cards.js?v=934d7a61';
-import { storyHtml, wireStory } from './story.js?v=934d7a61';
-import { resultFile } from './share.js?v=934d7a61';
-import { Sound } from './sound.js?v=934d7a61';
-import { confetti } from './alive.js?v=934d7a61';
-import { goalBoard, goalsWhen } from './goals.js?v=934d7a61';
-import { goalShort } from './data.js?v=934d7a61';
+import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=b2f434d6';
+import * as E from './engine.js?v=b2f434d6';
+import { fxTime } from './host.js?v=b2f434d6';
+import { icon, money, esc, die, lumen } from './icons.js?v=b2f434d6';
+import { stopArt } from './art.js?v=b2f434d6';
+import { howStrip } from './howto.js?v=b2f434d6';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=b2f434d6';
+import { storyHtml, wireStory } from './story.js?v=b2f434d6';
+import { resultFile } from './share.js?v=b2f434d6';
+import { Sound } from './sound.js?v=b2f434d6';
+import { confetti } from './alive.js?v=b2f434d6';
+import { goalBoard, goalsWhen } from './goals.js?v=b2f434d6';
+import { goalShort } from './data.js?v=b2f434d6';
 
 const list = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '');
 // When a house's jingle plays, under each setting the table can choose.
@@ -70,12 +70,32 @@ export class Phone {
 
   // ---------- sound on the phone: only ever a jingle a player asks to hear ----------
   playJingle(id) {
+    this.aloud();
     try {
       if (!this.ac) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; this.ac = new AC(); }
       if (!this.snd) this.snd = new Sound(this.ac);
       if (this.ac.state !== 'running' && this.ac.resume) this.ac.resume();
       this.snd.jingle(id);
     } catch (e) { /* this phone stays quiet */ }
+  }
+  // An iPhone with its ring switch on silent mutes every sound a web page makes itself, so a jingle picked there was never
+  // heard. While a jingle someone asked for plays, the phone is told this is playback: by the audio session where the
+  // browser has one, and otherwise by a silent sound file playing alongside. Both end with the jingle.
+  aloud() {
+    try {
+      const ses = navigator.audioSession; if (ses) ses.type = 'playback';
+      if (!this.hush) {
+        const n = 4000, b = new Uint8Array(44 + n), dv = new DataView(b.buffer), put = (at, text) => { for (let i = 0; i < text.length; i++) b[at + i] = text.charCodeAt(i); };
+        put(0, 'RIFF'); dv.setUint32(4, 36 + n, true); put(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+        dv.setUint32(24, 8000, true); dv.setUint32(28, 8000, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true); put(36, 'data'); dv.setUint32(40, n, true);
+        for (let i = 44; i < b.length; i++) b[i] = 128; // half a second of silence
+        let text = ''; for (let i = 0; i < b.length; i++) text += String.fromCharCode(b[i]);
+        this.hush = new Audio('data:audio/wav;base64,' + btoa(text)); this.hush.loop = true; this.hush.setAttribute('playsinline', '');
+      }
+      const p = this.hush.play(); if (p && p.catch) p.catch(() => { /* the jingle still plays where the switch allows */ });
+      clearTimeout(this.hushT);
+      this.hushT = setTimeout(() => { try { this.hush.pause(); if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch (e) { /* nothing to undo */ } }, 5000);
+    } catch (e) { /* the jingle still plays where the switch allows */ }
   }
 
   // ---------- text size ----------

@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, GOALS, OMENS, goalNeed, roundsFor, twinOf, sideOf, cardText, diceFor, speedX, passWords, goalBase } from './data.js?v=934d7a61';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, GOALS, OMENS, goalNeed, roundsFor, twinOf, sideOf, cardText, diceFor, speedX, passWords, goalBase } from './data.js?v=b2f434d6';
 export { roundsFor };
 
 let NOW = 0;
@@ -461,7 +461,7 @@ function advance(state, p, steps) {
     if (p.st) p.st.laps++;
     if (base > 0) {
       gain(state, p, base + extra, 'stipend', { extra, small: bonus === RULES.underdog.last, ...(p.st && p.st.laps > 1 ? { again: true } : {}) }); // again: not this house's first homecoming, so the screens need not explain it
-      say(state, `${p.name} takes the Twist back up to the Above and collects ${base}${extra ? `, plus ${extra} as ${bonus === RULES.underdog.last ? 'the smallest house' : 'one of the smaller houses'}` : ''}.`, 'good', p.id);
+      say(state, `${p.name} takes the Twist back up to the Above and collects ${base}${extra ? `, plus ${extra} as ${bonus === RULES.underdog.last ? 'the house worth the least' : 'a house in the bottom half'}` : ''}.`, 'good', p.id);
     } else say(state, `${p.name} takes the Twist back up to the Above. The Firstlight Stipend has run dry.`, 'info', p.id);
   }
 }
