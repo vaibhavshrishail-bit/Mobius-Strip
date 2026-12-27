@@ -1,18 +1,18 @@
-import { LobbyFilm } from './lobby-film.js?v=f0cef75a';
+import { LobbyFilm } from './lobby-film.js?v=934d7a61';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { goalShort, STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=f0cef75a';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=f0cef75a';
-import { Board, W, H } from './board.js?v=f0cef75a';
-import { fxTime, ROUND_BEAT } from './host.js?v=f0cef75a';
-import { confetti, standingsBars, podium } from './alive.js?v=f0cef75a';
-import { eventCard, cardHtml } from './cards.js?v=f0cef75a';
-import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=f0cef75a';
-import { howStrip } from './howto.js?v=f0cef75a';
-import { Sound, stingOf } from './sound.js?v=f0cef75a';
-import { storyHtml, wireStory } from './story.js?v=f0cef75a';
-import { icon, money, esc, die, lumen } from './icons.js?v=f0cef75a';
+import { goalShort, STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=934d7a61';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn } from './engine.js?v=934d7a61';
+import { Board, W, H } from './board.js?v=934d7a61';
+import { fxTime, ROUND_BEAT } from './host.js?v=934d7a61';
+import { confetti, standingsBars, podium } from './alive.js?v=934d7a61';
+import { eventCard, cardHtml } from './cards.js?v=934d7a61';
+import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=934d7a61';
+import { howStrip } from './howto.js?v=934d7a61';
+import { Sound, stingOf } from './sound.js?v=934d7a61';
+import { storyHtml, wireStory } from './story.js?v=934d7a61';
+import { icon, money, esc, die, lumen } from './icons.js?v=934d7a61';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // The boot script's record of what this browser can do, its quality tier and its errors. Absent in tests that load the modules alone.
@@ -231,9 +231,9 @@ export class TV {
     b.disabled = final && !s.called; b.classList.toggle('armed', !!armed && !s.called && !final);
   }
   // The code to scan, full size, for a phone that is joining late or getting back in.
-  showQr(lonely) {
+  showQr(lonely, byPhone) {
     const s = this.state, url = s && !this.opts.local ? this.opts.joinUrl(s.code) : null, el = this.root.querySelector('.qrsheet'); if (!url) return;
-    el.innerHTML = `<div class="qrcard"><div class="qr">${qrSvg(url)}</div><div><small>Table code</small><b>${esc(s.code)}</b><p>${lonely ? 'This game was on this screen earlier. Scan to get back in. Not your game? Scan, then choose “Open a new table”.' : 'Scan to join, or to get back in.'}</p><span>Tap anywhere to close</span></div></div>`;
+    el.innerHTML = `<div class="qrcard"><div class="qr">${qrSvg(url)}</div><div><small>Table code</small><b>${esc(s.code)}</b><p>${lonely ? 'This game was on this screen earlier. Scan to get back in. Not your game? Scan, then choose “Open a new table”.' : 'Scan to join, or to get back in.'}</p><span>${lonely ? 'This closes when someone from the game is back.' : byPhone ? 'The host phone can hide this.' : 'Tap anywhere to close'}</span></div></div>`;
     if (lonely) el.setAttribute('data-lonely', '1'); else el.removeAttribute('data-lonely');
     el.hidden = false;
   }
@@ -275,7 +275,7 @@ export class TV {
     if (typeof sc.calm === 'boolean' && sc.calm !== this.stage.classList.contains('calm')) { this.setCalm(sc.calm, false); try { localStorage.setItem('gc-calm', sc.calm ? 'on' : 'off'); } catch (e) { /* no storage */ } }
     if (typeof sc.mute === 'boolean' && sc.mute !== !!this.muted) { this.muted = sc.mute; if (!sc.mute) this.audio(); this.soundIcon(); }
     const el = this.root.querySelector('.qrsheet');
-    if (sc.qr && sc.qr !== this.qrAsked) { this.qrAsked = sc.qr; if (!first || Date.now() - sc.qr < 60000) this.showQr(); }
+    if (sc.qr && sc.qr !== this.qrAsked) { this.qrAsked = sc.qr; if (!first || Date.now() - sc.qr < 60000) this.showQr(false, true); }
     else if (!sc.qr && this.qrAsked) { this.qrAsked = 0; if (el) el.hidden = true; }
   }
   setBigText(on) {
@@ -899,7 +899,7 @@ export class TV {
     let calm = false;
     try { calm = localStorage.getItem('gc-calm') === 'on'; } catch (e) { /* storage unavailable */ }
     const reduced = this.quiet() && (this.still || this.tier === 'standard');
-    import('./citadels.js?v=f0cef75a').then(({ mount }) => {
+    import('./citadels.js?v=934d7a61').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
       this.recap = mount(this.$ending, s, this.liveEnd === match && !calm && !reduced, this.muted, this.tier !== 'standard');
     }).catch(() => { /* Keep the interactive round chart. */ });

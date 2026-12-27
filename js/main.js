@@ -1,12 +1,12 @@
 // Entry point: the start screen, and the three ways to sit at a table.
-import { Host, savedTable, savedAge } from './host.js?v=f0cef75a';
-import { TV } from './tv.js?v=f0cef75a';
-import { Phone, rulesHtml } from './phone.js?v=f0cef75a';
-import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=f0cef75a';
-import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=f0cef75a';
-import { waitingOn, getP } from './engine.js?v=f0cef75a';
-import { howStrip } from './howto.js?v=f0cef75a';
-import { icon, esc } from './icons.js?v=f0cef75a';
+import { Host, savedTable, savedAge } from './host.js?v=934d7a61';
+import { TV } from './tv.js?v=934d7a61';
+import { Phone, rulesHtml } from './phone.js?v=934d7a61';
+import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=934d7a61';
+import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=934d7a61';
+import { waitingOn, getP } from './engine.js?v=934d7a61';
+import { howStrip } from './howto.js?v=934d7a61';
+import { icon, esc } from './icons.js?v=934d7a61';
 
 const app = document.getElementById('app');
 // The boot script's record of this browser: what it can do, its quality tier, the step the page has reached and any
@@ -183,7 +183,10 @@ async function startHost(resume) {
     if (run !== hostRun) return;
     BOOT.err('host', (e && e.message) || why, e && e.stack ? String(e.stack).split('\n')[1] : '');
     endSession();
-    BOOT.fail(why, { what: 'open the table', retry: () => startHost(resume), local: () => startLocal(), home: () => home() });
+    const alone = bigScreen() && !WANTS_MENU;
+    BOOT.fail(why, { what: 'open the table', retry: () => startHost(resume), local: () => startLocal(), home: () => home(), more: alone ? 'Nothing was lost. This screen tries again by itself every 20 seconds.' : '' });
+    // A display has nobody at its buttons, so it keeps trying.
+    if (alone) setTimeout(() => { if (run === hostRun && BOOT.failed) startHost(resume); }, 20000);
   };
   BOOT.at('host: opening', 'table ' + code);
   shell('at-tv', `<div class="tv" id="tv"><div class="center-msg opening-table"><div class="spinner"></div><h2>Opening table ${esc(code)}</h2><p>Setting up the board and the link for phones.</p></div></div><aside class="hostpad" id="hostpad" hidden><button class="padclose" title="Hide">×</button><div class="padwrap" id="hostpadwrap"></div></aside>`);

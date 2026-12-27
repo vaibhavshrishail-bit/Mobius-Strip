@@ -59,7 +59,10 @@ try {
   for (const p of [a, b]) { const d = p.locator('button').filter({ hasText: /^(OK|Got it)$/ }).first(); if (await d.isVisible().catch(() => false)) await d.click().catch(() => {}); }
   await a.locator('nav button, .tabs button').filter({ hasText: 'Table' }).first().click(); await sleep(400);
   await a.locator('[data-act="screen"][data-what="qr"]').first().click();
-  ok('during the game the host phone puts the join code back on the big screen', await tv.waitForFunction(() => { const q = document.querySelector('.qrsheet'); return q && !q.hidden && !!q.querySelector('svg'); }, null, { timeout: 8000 }).then(() => true, () => false));
+  const qrUp = await tv.waitForFunction(() => { const q = document.querySelector('.qrsheet'); return q && !q.hidden && !!q.querySelector('svg') && /host phone can hide/.test(q.innerText); }, null, { timeout: 8000 }).then(() => true, () => false);
+  await sleep(300); const hideLabel = /Hide the join code/.test(await a.locator('[data-act="screen"][data-what="qr"]').first().innerText()); await a.locator('[data-act="screen"][data-what="qr"]').first().click();
+  const qrDown = await tv.waitForFunction(() => document.querySelector('.qrsheet').hidden, null, { timeout: 8000 }).then(() => true, () => false);
+  ok('during the game the host phone puts the join code on the big screen and takes it off again', qrUp && hideLabel && qrDown);
   await a.locator('[data-act="pause"]').first().click(); const paused = await tv.waitForFunction(() => window.GC.session.host.state.paused === true, null, { timeout: 8000 }).then(() => true, () => false);
   await a.locator('[data-act="pause"]').first().click(); await tv.waitForFunction(() => window.GC.session.host.state.paused === false, null, { timeout: 8000 }).catch(() => {});
   ok('the host phone pauses and resumes the game', paused && await T(() => window.GC.session.host.state.paused === false));
