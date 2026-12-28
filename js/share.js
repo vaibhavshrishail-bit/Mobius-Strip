@@ -1,8 +1,8 @@
 // The result of a finished game as one picture, for the family chat: who won, how the game went round by
 // round, and where every house finished. Drawn on a canvas in the game's own inks and typefaces.
 // Nothing from the board's stops or realms is in it, only the houses and their numbers.
-import { GAME_NAME, RULES, AWARDS } from './data.js?v=3141e7c0';
-import { icon } from './icons.js?v=3141e7c0';
+import { GAME_NAME, RULES, AWARDS } from './data.js?v=fe77e36f';
+import { icon } from './icons.js?v=fe77e36f';
 
 const W = 1080, H = 1350, INK = '#1d2038', DAY = '#bfe1e6', NIGHT = '#1c1f45', ROAD = '#e6d9a8', ROAD_N = '#3d4375', BONE = '#fbf6e9', GOLD = '#f2b632', MUTED = '#aab0d6';
 const num = (n) => Number(n).toLocaleString('en-US');

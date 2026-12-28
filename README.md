@@ -157,6 +157,17 @@ What makes that work:
   end, so it never seeks back. A film that was playing and stops by itself is started again; if it was the extended
   film that stopped, that screen goes back to the plain loop for good (`gc-film-endless`). A film also waits a moment
   after another one was closed, because a television has one video decoder.
+- **The ending on a display** shows the film and the round chart together (with no buttons there is no switching
+  between them): the chart is a strip under the film, the standings are larger, and a line says who sets up the next
+  game from their phone.
+- **Half-time.** When the goals open, the game stops between two turns for a few seconds and the screen shows the three
+  goals, what each pays, anyone already in line, and who is in the bottom half by worth.
+- **Trades in plain words.** Before an offer is sent, and on the offer the other player answers, the phone says what
+  would change: any realm that would end up whole in one pair of hands (tolls double, building opens), a realm that
+  would be broken up, and the coins either way (`Phone.tradeEffects`).
+- **Notes ring on.** A note used to fall straight to silence by the end of its length, which sounded clipped. Its fade
+  now holds more level through the middle and runs half as long again (`TAIL` and `RING` in `sound.js`).
+- **The bid bubble** at an auction sits on the bidder's own card, not above it where the realm labels are.
 - **The menu plays the film too.** On a big screen the menu shows the lobby's film behind its buttons, the film alone
   without the lobby's words over it (`mountMenuFilm` in `main.js`, the same player and the same fallbacks). The still
   picture is underneath until it starts, and stays if the screen cannot play a film.

@@ -161,10 +161,10 @@ button:disabled { cursor: not-allowed; }
 .ecard.tone-auction .ecard-amt b { display: inline-block; animation: sumin .26s cubic-bezier(.2, .9, .3, 1.3) both; }
 .purse.bidjump { animation: bidjump .5s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes bidjump { 0% { transform: translateY(0); } 35% { transform: translateY(-16px); } 100% { transform: translateY(0); } }
-.paddle { position: absolute; z-index: 52; pointer-events: none; transform: translate(-50%, -100%); display: grid; justify-items: center; animation: paddle 2s ease-out both; }
+.paddle { position: absolute; z-index: 52; pointer-events: none; transform: translate(-50%, 0); display: grid; justify-items: center; animation: paddle 2s ease-out both; }
 .paddle b { display: block; min-width: 96px; text-align: center; background: var(--pc, #f2b632); color: #1d2038; border: 3px solid #1d2038; border-radius: 12px; box-shadow: 0 4px 0 #1d2038; padding: 8px 14px 6px; font: 800 34px/1 var(--display); }
-.paddle::after { content: ''; width: 9px; height: 26px; background: #1d2038; border-radius: 0 0 4px 4px; }
-@keyframes paddle { 0% { transform: translate(-50%, -40%) scale(.6); opacity: 0; } 14% { transform: translate(-50%, -100%) scale(1.06); opacity: 1; } 22% { transform: translate(-50%, -100%) scale(1); } 80% { transform: translate(-50%, -100%) scale(1); opacity: 1; } 100% { transform: translate(-50%, -70%) scale(.9); opacity: 0; } }
+.paddle::after { content: ''; width: 9px; height: 14px; background: #1d2038; border-radius: 0 0 4px 4px; }
+@keyframes paddle { 0% { transform: translate(-50%, 30%) scale(.6); opacity: 0; } 14% { transform: translate(-50%, 0) scale(1.06); opacity: 1; } 22% { transform: translate(-50%, 0) scale(1); } 80% { transform: translate(-50%, 0) scale(1); opacity: 1; } 100% { transform: translate(-50%, 12%) scale(.9); opacity: 0; } }
 @keyframes deal { from { transform: translateY(-26px) rotate(-1.2deg); opacity: 0; } }
 .ecard.wide .clock { width: 100%; }
 .ecard.tall { grid-template-columns: minmax(0, 1fr) auto; box-shadow: 0 5px 0 var(--ink); }
@@ -1423,3 +1423,37 @@ html.is-full .tour-fs { display: none; }
 .menu-bg.filmed { animation: none !important; }
 /* The same on the plain lobby that stands in when the film lobby cannot be shown, and on the awards. */
 .stage.display .ceremony [data-act="reveal"], .stage.display .lobby header button, .stage.display .lobby [data-act="addRival"], .stage.display .lobby .seat .x, .stage.display .lobby .howrow button, .stage.display .lobby .panel.setup > *:not(small) { display: none; }
+/* Half-time: the goals, what each pays, and who is in the bottom half. */
+.open-card.half > small { align-self: flex-start; background: #1d2038; color: #ffda80; padding: 6px 14px; border-radius: 8px; font: 800 24px/1 var(--ui); letter-spacing: .04em; }
+.open-card.half .prize-table { margin: 14px 0 6px; }
+.open-card.half .half-low { max-width: none; color: #1d2038; font: 600 30px/1.3 var(--ui); }
+.open-card.half .half-low .tok { margin: 0 8px 0 18px; vertical-align: -3px; }
+/* A trade in plain words: what you get, what you give, and what it changes. */
+.deal { margin: 8px 0 0; } .deal > div { display: flex; padding: 8px 0; border-top: 1px solid rgba(29, 32, 56, .16); }
+.deal > div:first-child { border-top: none; }
+.deal dt { flex: none; width: 84px; font-weight: 800; } .deal dd { margin: 0; flex: 1; min-width: 0; }
+.tfx { list-style: none; margin: 8px 0 12px; padding: 0; }
+.tfx li { margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: rgba(29, 32, 56, .07); font-weight: 600; line-height: 1.25; }
+.tfx li.warn { background: #ffe3dc; color: #6b1d10; } .tfx li.good { background: #dff3e6; color: #12492c; }
+.deal-box { margin: 12px 0; padding: 10px 12px 2px; border: var(--edge); border-radius: 12px; background: var(--card); }
+.deal-box h4 { margin: 0; }
+/* The ending on a display. With no buttons there is no way to switch between the film and the round chart, so both are
+   shown: the film, and under it the chart as a strip that fills what was an empty band along the bottom. */
+.stage.display .ending { padding-bottom: 24px; }
+.stage.display .ending .crown { gap: 12px; }
+.stage.display .ending .crown > .last-orbit { order: 1; }
+.stage.display .ending .crown > .story { order: 2; }
+.stage.display .ending .crown > .story[hidden] { display: grid !important; grid-template-columns: 430px minmax(0, 1fr); grid-template-rows: auto auto 1fr; grid-column-gap: 22px; grid-row-gap: 6px; padding: 10px 16px; max-height: none; overflow: hidden; box-shadow: 0 5px 0 #1d2038; }
+.stage.display .ending .crown > .story[hidden] .story-plot { grid-column: 1; grid-row: 1 / span 3; align-self: center; }
+.stage.display .ending .crown > .story[hidden] header { grid-column: 2; grid-row: 1; }
+.stage.display .ending .crown > .story[hidden] header h3 { font-size: 24px; } .stage.display .ending .crown > .story[hidden] header p { display: none; }
+.stage.display .ending .crown > .story[hidden] .story-legend { grid-column: 2; grid-row: 2; font-size: 17px; }
+.stage.display .ending .crown > .story[hidden] .story-marks { grid-column: 2; grid-row: 3; grid-template-columns: minmax(0, 1fr); font-size: 17px; max-height: 88px; overflow: hidden; align-content: start; }
+.stage.display .ending .crown > .story[hidden] .story-table, .stage.display .ending .crown > .story[hidden] .story-tip { display: none; }
+.stage.display .ending .finish { align-self: stretch; }
+.stage.display .ending .standings { flex: 1; min-height: 0; display: grid; grid-gap: 8px; grid-auto-rows: minmax(64px, 108px); align-content: start; }
+.stage.display .ending .standings li { align-items: center; }
+.stage.display .ending .standings b { font-size: 31px; } .stage.display .ending .standings li > span:last-child { font-size: 31px; }
+.stage.display .ending .standings .aw { font-size: 21px; } .stage.display .ending .standings .tok { width: 50px; height: 50px; }
+.stage.display .ending .standings.n7 b, .stage.display .ending .standings.n8 b { font-size: 28px; } .stage.display .ending .standings.n7 .aw, .stage.display .ending .standings.n8 .aw { font-size: 19px; }
+.stage.display .ending .end-next { margin: 0; padding: 12px 16px; border-radius: 12px; background: rgba(29, 32, 56, .08); font: 600 24px/1.2 var(--ui); color: #1d2038; text-align: center; }

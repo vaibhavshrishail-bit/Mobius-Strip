@@ -1,18 +1,18 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=3141e7c0';
-import * as E from './engine.js?v=3141e7c0';
-import { fxTime } from './host.js?v=3141e7c0';
-import { icon, money, esc, die, lumen } from './icons.js?v=3141e7c0';
-import { stopArt } from './art.js?v=3141e7c0';
-import { howStrip } from './howto.js?v=3141e7c0';
-import { eventCard, cardHtml, tradeList } from './cards.js?v=3141e7c0';
-import { storyHtml, wireStory } from './story.js?v=3141e7c0';
-import { resultFile } from './share.js?v=3141e7c0';
-import { Sound } from './sound.js?v=3141e7c0';
-import { confetti } from './alive.js?v=3141e7c0';
-import { goalBoard, goalsWhen } from './goals.js?v=3141e7c0';
-import { goalShort, PLAIN } from './data.js?v=3141e7c0';
+import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=fe77e36f';
+import * as E from './engine.js?v=fe77e36f';
+import { fxTime } from './host.js?v=fe77e36f';
+import { icon, money, esc, die, lumen } from './icons.js?v=fe77e36f';
+import { stopArt } from './art.js?v=fe77e36f';
+import { howStrip } from './howto.js?v=fe77e36f';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=fe77e36f';
+import { storyHtml, wireStory } from './story.js?v=fe77e36f';
+import { resultFile } from './share.js?v=fe77e36f';
+import { Sound } from './sound.js?v=fe77e36f';
+import { confetti } from './alive.js?v=fe77e36f';
+import { goalBoard, goalsWhen } from './goals.js?v=fe77e36f';
+import { goalShort, PLAIN } from './data.js?v=fe77e36f';
 
 const list = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '');
 // When a house's jingle plays, under each setting the table can choose.
@@ -251,7 +251,7 @@ export class Phone {
     } else {
       const tr = s.trades.find(t => t.id === n.f.id);
       tone = 'offer'; label = 'Trade offer'; title = `${A.name} offers a trade`;
-      body = `<dl class="notice-list"><div><dt>You get</dt><dd>${esc(tradeList(tr.give))}</dd></div><div><dt>You give</dt><dd>${esc(tradeList(tr.want))}</dd></div></dl>`;
+      body = `<dl class="notice-list"><div><dt>You get</dt><dd>${esc(tradeList(tr.give))}</dd></div><div><dt>You give</dt><dd>${esc(tradeList(tr.want))}</dd></div></dl>${E.getP(s, n.me) ? this.tradeEffects(E.getP(s, n.me), A, tr.give, tr.want) : ''}`;
       actions = `<div class="row"><button class="btn primary" data-act="tAccept" data-id="${tr.id}" data-as="${esc(n.me)}">Accept</button><button class="btn ghost" data-act="tDecline" data-id="${tr.id}" data-as="${esc(n.me)}">Turn down</button></div><button class="btn link" data-act="noticeOk">Decide later</button>`;
     }
     el.innerHTML = `<div class="notice-back"></div><div class="notice-card tone-${tone}" role="alertdialog" aria-modal="true" aria-labelledby="notice-title"><span class="notice-label">${label}</span>${pair}${forWho}<h2 id="notice-title">${esc(title)}</h2>${body}<div class="notice-actions">${actions}</div></div>`;
@@ -878,12 +878,30 @@ export class Phone {
       ${this.plainLine(st)}${extra}${extra ? '<details class="fold"><summary>Tolls and property details</summary>' : ''}<p class="note">${esc(st.note || '')}</p>${owner ? `<p class="owner"><span class="tok sm" style="--pc:${owner.color}">${icon(owner.sigil, 14)}</span>Held by ${esc(owner.name)}${o.m ? ', mortgaged' : ''}</p>` : ''}${rows}${extra ? '</details>' : ''}</div>`;
   }
 
+  // What a trade would change, in plain words, for the person reading it: the coins either way, and any realm that
+  // would end up whole in one pair of hands (its tolls double and it can be built on), which is the part of a trade that
+  // is easy to miss. `get` is what comes to me, `give` what leaves me; `them` is the other player.
+  tradeEffects(me, them, get, give) {
+    const s = this.state, lines = [], net = (get.cash || 0) - (give.cash || 0);
+    const after = (id) => (get.stops.includes(id) ? me.id : give.stops.includes(id) ? them.id : (s.owned[id] || {}).o);
+    for (const [key, realm] of Object.entries(REALMS)) {
+      const ids = REALM_STOPS[key]; if (!ids.some(id => get.stops.includes(id) || give.stops.includes(id))) continue;
+      const mine = ids.every(id => after(id) === me.id), theirs = ids.every(id => after(id) === them.id);
+      if (mine && !E.ownsRealm(s, me.id, key)) lines.push({ good: true, text: `You would hold all of ${realm.name}: its tolls double, and you can build there.` });
+      else if (theirs && !E.ownsRealm(s, them.id, key)) lines.push({ warn: true, text: `${them.name} would hold all of ${realm.name}: its tolls double, and ${them.name} can build there.` });
+      else if (E.ownsRealm(s, me.id, key) && !mine) lines.push({ warn: true, text: `You would no longer hold all of ${realm.name}, so its tolls go back to normal.` });
+      else { const n = ids.filter(id => after(id) === me.id).length; lines.push({ text: n ? `You would hold ${n} of the ${ids.length} stops in ${realm.name}.` : `You would hold no stop in ${realm.name} any more.` }); }
+    }
+    if (net) lines.push({ text: `You end up ${Math.abs(net).toLocaleString('en-US')} coins ${net > 0 ? 'better off' : 'down'}, at ${(me.cash + net).toLocaleString('en-US')}.` });
+    return lines.length ? `<ul class="tfx">${lines.map(l => `<li class="${l.warn ? 'warn' : l.good ? 'good' : ''}">${esc(l.text)}</li>`).join('')}</ul>` : '';
+  }
+
   offerCard(tr, me) {
     const s = this.state, from = E.getP(s, tr.from), list = (x) => esc(tradeList(x));
     const both = tr.give.passes && tr.want.passes && !tr.give.cash && !tr.want.cash && !tr.give.stops.length && !tr.want.stops.length && !tr.give.lanterns && !tr.want.lanterns;
     if (both) return `<div class="card offer"><h3>${esc(from.name)} offers a truce</h3><p><b>You get:</b> ${list(tr.give)} on ${esc(from.name)}’s stops</p><p><b>You give:</b> ${list(tr.want)} on yours</p><p class="muted">A landing there costs nothing until they are used up.</p>
       <div class="row"><button class="btn primary" data-act="tAccept" data-id="${tr.id}" data-as="${esc(me.id)}" ${s.auction ? 'disabled' : ''}>Accept</button><button class="btn ghost" data-act="tDecline" data-id="${tr.id}" data-as="${esc(me.id)}">Decline</button></div></div>`;
-    return `<div class="card offer"><h3>${esc(from.name)} offers a trade</h3><p><b>You get:</b> ${list(tr.give)}</p><p><b>You give:</b> ${list(tr.want)}</p>
+    return `<div class="card offer"><h3>${esc(from.name)} offers a trade</h3><dl class="deal"><div><dt>You get</dt><dd>${list(tr.give)}</dd></div><div><dt>You give</dt><dd>${list(tr.want)}</dd></div></dl>${this.tradeEffects(me, from, tr.give, tr.want)}
       <div class="row"><button class="btn primary" data-act="tAccept" data-id="${tr.id}" data-as="${esc(me.id)}" ${s.auction ? 'disabled' : ''}>Accept</button><button class="btn ghost" data-act="tDecline" data-id="${tr.id}" data-as="${esc(me.id)}">Decline</button></div></div>`;
   }
 
@@ -1055,6 +1073,7 @@ export class Phone {
     const truce = `<div class="truce"><span>Truce</span>${RULES.passChoices.map(n => `<button class="btn sm ${d.give.passes === n && d.want.passes === n ? 'primary' : 'ghost'}" data-act="tTruce" data-n="${n}" ${Math.max(held('give'), held('want')) + n > RULES.passMax ? 'disabled' : ''}>${n} each</button>`).join('')}<small>Free passage both ways: land on each other’s stops that many times and pay nothing.</small></div>`;
     out.push(`<div class="card composer"><h3>Trade with ${esc(them.name)}<button class="x" data-act="tradeClear" aria-label="Cancel">×</button></h3>${more ? truce : ''}${side(me, 'give', 'You give')}${side(them, 'want', 'You get')}
       ${more ? '' : '<button class="btn ghost big tmore" data-act="tMore">Add a truce or free passage</button>'}
+      ${empty(d.give) && empty(d.want) ? '' : `<div class="deal-box"><h4>The offer, in short</h4><dl class="deal"><div><dt>You give</dt><dd>${esc(tradeList(d.give))}</dd></div><div><dt>You get</dt><dd>${esc(tradeList(d.want))}</dd></div></dl>${this.tradeEffects(me, them, d.want, d.give)}</div>`}
       <button class="btn primary big" data-act="tSend" ${(empty(d.give) && empty(d.want)) || s.auction ? 'disabled' : ''}>Send the offer</button>${s.auction ? '<p class="hint">Offers wait until the auction is over.</p>' : empty(d.give) && empty(d.want) ? '<p class="hint">Tap a stop or add coins on either side first.</p>' : ''}${them.bot ? '<p class="hint">Bots answer at once. They rarely give away the last stop of a realm cheaply.</p>' : ''}</div>`);
     return out.join('');
   }

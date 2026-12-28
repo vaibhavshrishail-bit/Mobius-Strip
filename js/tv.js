@@ -1,18 +1,18 @@
-import { LobbyFilm } from './lobby-film.js?v=3141e7c0';
+import { LobbyFilm } from './lobby-film.js?v=fe77e36f';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { goalShort, PLAIN, STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=3141e7c0';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn, goalsOpen } from './engine.js?v=3141e7c0';
-import { Board, W, H } from './board.js?v=3141e7c0';
-import { fxTime, ROUND_BEAT } from './host.js?v=3141e7c0';
-import { confetti, standingsBars, podium } from './alive.js?v=3141e7c0';
-import { eventCard, cardHtml } from './cards.js?v=3141e7c0';
-import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=3141e7c0';
-import { howStrip } from './howto.js?v=3141e7c0';
-import { Sound, Music, stingOf } from './sound.js?v=3141e7c0';
-import { storyHtml, wireStory } from './story.js?v=3141e7c0';
-import { icon, money, esc, die, lumen } from './icons.js?v=3141e7c0';
+import { goalShort, PLAIN, STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=fe77e36f';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn, goalsOpen, underdogBonus } from './engine.js?v=fe77e36f';
+import { Board, W, H } from './board.js?v=fe77e36f';
+import { fxTime, ROUND_BEAT } from './host.js?v=fe77e36f';
+import { confetti, standingsBars, podium } from './alive.js?v=fe77e36f';
+import { eventCard, cardHtml } from './cards.js?v=fe77e36f';
+import { goalBoard, goalOpening, goalStrip, goalTags, prizeTonight } from './goals.js?v=fe77e36f';
+import { howStrip } from './howto.js?v=fe77e36f';
+import { Sound, Music, stingOf } from './sound.js?v=fe77e36f';
+import { storyHtml, wireStory } from './story.js?v=fe77e36f';
+import { icon, money, esc, die, lumen } from './icons.js?v=fe77e36f';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // The boot script's record of what this browser can do, its quality tier and its errors. Absent in tests that load the modules alone.
@@ -435,17 +435,20 @@ export class TV {
       case 'cash': this.coins('bank', f.p, f.amt); this.float(f.p, f.amt); if (f.why === 'stipend') { this.coinRain(0); this.beep('home'); this.beep('rain', 0.25); } else if (f.why === 'omen') { this.beep('omen'); this.beep('coin', 0.5); } else if (f.why !== 'goal') this.beep('coin'); this.renderHouses(); return t ? wait(t) : undefined;
       case 'goal': this.renderHouses(); this.beep('goal'); return wait(t);
       case 'goalsopen': {
+        // Half-time. The game stops for a few seconds between two turns to say what the second half is for: the three
+        // goals and what each pays, anyone already in line, and who is in the bottom half by worth, which is who a
+        // comeback is there for.
         this.beep('omen');
-        if (!f.awards || !f.awards.length) return wait(t);
+        const awards = f.awards || [], low = s.players.filter(p => !p.out && underdogBonus(s, p.id) > 0);
         const cards = s.goals.map(g => {
-          const awards = f.awards.filter(a => a.g === g.id);
-          const rows = awards.map(a => {
+          const rows = awards.filter(a => a.g === g.id).map(a => {
             const p = getP(s, a.p);
             return `<li><span style="border-left:6px solid ${p.color}">${a.nth === 1 ? '★ ' : ''}${esc(p.name)}</span><b>+${a.amt}</b></li>`;
           }).join('');
-          return `<section><h2>${esc(goalShort(g))}</h2><ul>${rows || '<li>Still open for first place</li>'}</ul></section>`;
+          return `<section><h2>${esc(goalShort(g))}</h2><ul>${rows || `<li><span>Open to everyone</span><b>${money(prizeTonight(s, g.id))}</b></li>`}</ul></section>`;
         });
-        this.$opening.innerHTML = `<div class="open-card"><h1>The goals are open</h1><p>★ First to qualify takes the prize. Later players earn half.</p><div class="prize-table">${cards.join('')}</div></div>`;
+        const lowLine = low.length ? `<p class="half-low"><b>In the bottom half by worth:</b> ${low.map(p => `<span class="tok xs" style="--pc:${p.color}">${icon(p.sigil, 15)}</span>${esc(p.name)}`).join(' ')}</p>` : '';
+        this.$opening.innerHTML = `<div class="open-card half"><small>Half-time</small><h1>The goals are open</h1><p>★ The first player to reach a goal takes its prize. Later players take half.</p><div class="prize-table">${cards.join('')}</div>${lowLine}</div>`;
         this.$opening.classList.remove('with-goals');
         this.$opening.hidden = false;
         await this.hold(t);
@@ -563,7 +566,8 @@ export class TV {
     row.classList.remove('bidjump'); void row.offsetWidth; row.classList.add('bidjump');
     const r = row.getBoundingClientRect(), sr = this.stage.getBoundingClientRect();
     const el = h(`<span class="paddle" style="--pc:${p.color}"><b>${Number(amt).toLocaleString('en-US')}</b></span>`);
-    el.style.left = ((r.left + r.width / 2 - sr.left) / this.scale) + 'px'; el.style.top = ((r.top - sr.top) / this.scale) + 'px';
+    // On the card's own right-hand end, not above it: above is where the Below's realm labels are.
+    el.style.left = ((r.right - sr.left) / this.scale - 86) + 'px'; el.style.top = ((r.top - sr.top) / this.scale + 10) + 'px';
     this.$float.appendChild(el); setTimeout(() => el.remove(), 2100);
   }
 
@@ -714,7 +718,7 @@ export class TV {
   // first phone has joined as well as after. Only ?controls=1 (see CONTROLS) keeps the screen's own buttons until a
   // phone hosts. (A one-screen game, and a table
   // whose only people sit at the screen itself, keep the full desk.)
-  displayOnly() { const s = this.state, c = s && s.captain; const on = !this.opts.local && (!CONTROLS || (!!c && !/^(local-|#)/.test(String(c)))); const cl = this.stage.classList; if (cl.contains && cl.contains('display') !== on) cl.toggle('display', on); return on; }
+  displayOnly() { const s = this.state, c = s && s.captain; const on = !(this.opts || {}).local && (!CONTROLS || (!!c && !/^(local-|#)/.test(String(c)))); const cl = this.stage && this.stage.classList; if (cl && cl.contains && cl.contains('display') !== on) cl.toggle('display', on); return on; }
   // What is left of the desk on a display: the round, the time left, and the code for anyone who needs to get back in.
   tableLine() {
     const s = this.state, tl = s.maxRounds && s.round < s.maxRounds ? timeLeft(s) : null, mins = tl ? minutesLeft(tl.ms) : 0;
@@ -969,7 +973,7 @@ export class TV {
     const top = s.standings.filter(r => !r.out).slice(0, 3).map(r => getP(s, r.id));
     const html = `<div class="crown"><div class="champ"><span class="tok huge" style="--pc:${w.color}">${icon(w.sigil, 56)}</span><div><small>${why}</small><h1>${esc(w.name)}</h1></div>${top.length >= 3 ? podium(top) : ''}</div>${storyHtml(s)}</div>
       <div class="finish"><ol class="standings ${(s.awards || []).length ? 'with-awards' : ''} n${s.standings.length}">${s.standings.map((r, i) => { const p = getP(s, r.id); return `<li class="${r.out ? 'out' : ''}"><i>${i + 1}</i><span class="tok" style="--pc:${p.color}">${icon(p.sigil, 22)}</span><div class="nm"><b>${esc(p.name)}</b>${award(r.id)}</div><span>${r.out ? 'folded' : money(r.worth)}</span></li>`; }).join('')}</ol>
-      <button class="btn primary" data-act="again">Set up a new game</button></div>`;
+      <button class="btn primary" data-act="again">Set up a new game</button>${this.displayOnly() && getP(s, s.captain) ? `<p class="end-next"><b>${esc(getP(s, s.captain).name)}</b> sets up the next game from their phone.</p>` : ''}</div>`;
     const match = s.code + ':' + (s.endedAt || 0);
     if (this.endHtml === html && this.recapKey === match) return;
     this.stopRecap();
@@ -979,7 +983,7 @@ export class TV {
     let calm = false;
     try { calm = localStorage.getItem('gc-calm') === 'on'; } catch (e) { /* storage unavailable */ }
     const reduced = this.quiet() && (this.still || this.tier === 'standard');
-    import('./citadels.js?v=3141e7c0').then(({ mount }) => {
+    import('./citadels.js?v=fe77e36f').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
       this.recap = mount(this.$ending, s, this.liveEnd === match && !calm && !reduced, this.muted || this.noFx, this.tier !== 'standard');
     }).catch(() => { /* Keep the interactive round chart. */ });

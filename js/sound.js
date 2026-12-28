@@ -1,10 +1,12 @@
 // Every sound in the game is made here from oscillators and filtered noise: no audio files to load.
 // Each realm has a short sting of its own that plays when a token lands there, and the dice, cards,
 // coins and stamps have theirs. The same patches can be rendered offline, which is how they are tested.
-import { STOPS } from './data.js?v=3141e7c0';
+import { STOPS } from './data.js?v=fe77e36f';
 
 const NOTE = (n) => 440 * 2 ** ((n - 69) / 12); // MIDI note number to hertz
 
+// The shape of a note's fade, from 1 down to 0 over its (longer) length: quick at first, then a tail that rings on.
+const RING = 1.5, TAIL = (() => { const n = 32, c = []; for (let i = 0; i < n; i++) { const x = i / (n - 1); c.push(Math.exp(-3.2 * x) * (1 - x * x * x * x)); } c[n - 1] = 0; return c; })();
 export class Sound {
   constructor(ctx) {
     this.ctx = ctx;
@@ -24,8 +26,14 @@ export class Sound {
   tone(t, { f, f1, type = 'sine', a = 0.005, d = 0.3, g = 0.1, detune = 0 }) {
     const o = this.ctx.createOscillator(), v = this.ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(f, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + a + d); o.detune.value = detune;
-    v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(g, t + a); v.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
-    o.connect(v).connect(this.out); o.start(t); o.stop(t + a + d + 0.03);
+    v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(g, t + a);
+    // The fade. A note used to fall straight to silence (a straight line in decibels) by the end of its length, so most
+    // of it was too quiet to hear and every sound seemed cut short. Now it keeps more of its level through the middle
+    // and runs half as long again: where it was 30 dB down at the old half-way point, it is about 9.
+    let end = t + a + d * RING;
+    try { const c = new Float32Array(TAIL.length); for (let i = 0; i < c.length; i++) c[i] = g * TAIL[i]; v.gain.setValueCurveAtTime(c, t + a, d * RING); }
+    catch (e) { end = t + a + d; v.gain.exponentialRampToValueAtTime(0.0001, end); } // a browser without curves keeps the old fade
+    o.connect(v).connect(this.out); o.start(t); o.stop(end + 0.03);
   }
   // A burst of filtered noise. f1 sweeps the filter.
   noise(t, { f = 1000, f1, q = 1, type = 'bandpass', a = 0.005, d = 0.2, g = 0.1 }) {

@@ -92,6 +92,12 @@ try {
   ok('the dice are in one place on the big screen: the turn card does not repeat the spotlight’s dice', corner.dice === 0);
   await tv.mouse.move(500, 400); await tv.mouse.move(800, 600); await sleep(300); const during = await pressable();
   ok('during a game the big screen still shows nothing to press, even when the pointer moves', during.length === 0, during.join(' | '));
+  const fxWords = await b.evaluate(() => { const ph = window.GC.session.phone, st = ph.state, me = st.players.find((p) => p.name === 'Ben'), them = st.players.find((p) => p.name === 'Ada'); return ph.tradeEffects(me, them, { stops: [1, 2], cash: 0 }, { stops: [], cash: 100 }).replace(/<[^>]+>/g, ' '); });
+  ok('a trade says in plain words what it changes: a realm that would end up whole, and the coins either way', /You would hold all of .+: its tolls double/.test(fxWords) && /100 coins down/.test(fxWords), fxWords);
+  await T(() => { window.GC.session.tv.play({ k: 'goalsopen', awards: [], n: 1e9 }); }); await sleep(800);
+  const half = await T(() => { const c = document.querySelector('.opening:not([hidden]) .open-card.half'); return c ? { goals: c.querySelectorAll('.prize-table section').length, text: c.innerText.slice(0, 60) } : null; });
+  await T(() => { const t = window.GC.session.tv; if (t.skip) t.skip(); }); await sleep(400);
+  ok('half-time stops the game for a moment to show the three goals and what each pays', !!half && half.goals === 3 && /Half-time/.test(half.text), JSON.stringify(half));
   // a move of several stops is ONE animation of the token. One for each stop stood still at every join on a television.
   const upNow = await tv.waitForFunction(() => { const st = window.GC.session.host.state, p = st.players.find((x) => x.id === (st.turn || {}).p), o = document.querySelector('.opening'); return st.phase === 'playing' && p && (!o || o.hidden) && st.turn.stage === 'roll' ? (p.bot ? 'bot' : p.name) : false; }, null, { timeout: 40000, polling: 300 }).then((h) => h.jsonValue(), () => '');
   if (upNow === 'Ada' || upNow === 'Ben') { // a person is first: their phone rolls, once the card that opens the game is out of the way

@@ -1,13 +1,13 @@
 // Entry point: the start screen, and the three ways to sit at a table.
-import { Host, savedTable, savedAge } from './host.js?v=3141e7c0';
-import { TV } from './tv.js?v=3141e7c0';
-import { Phone, rulesHtml } from './phone.js?v=3141e7c0';
-import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=3141e7c0';
-import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=3141e7c0';
-import { waitingOn, getP } from './engine.js?v=3141e7c0';
-import { howStrip } from './howto.js?v=3141e7c0';
-import { icon, esc } from './icons.js?v=3141e7c0';
-import { LobbyFilm } from './lobby-film.js?v=3141e7c0';
+import { Host, savedTable, savedAge } from './host.js?v=fe77e36f';
+import { TV } from './tv.js?v=fe77e36f';
+import { Phone, rulesHtml } from './phone.js?v=fe77e36f';
+import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=fe77e36f';
+import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=fe77e36f';
+import { waitingOn, getP } from './engine.js?v=fe77e36f';
+import { howStrip } from './howto.js?v=fe77e36f';
+import { icon, esc } from './icons.js?v=fe77e36f';
+import { LobbyFilm } from './lobby-film.js?v=fe77e36f';
 
 const app = document.getElementById('app');
 // The boot script's record of this browser: what it can do, its quality tier, the step the page has reached and any
