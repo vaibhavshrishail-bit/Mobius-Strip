@@ -75,7 +75,7 @@ for (const k of KINDS) {
   const len0 = await p.evaluate(() => history.length);
   await p.waitForSelector('.tour-join .qr svg'); await p.waitForTimeout(400); // the table opened by itself
   await p.goBack({ waitUntil: 'commit' }).catch(() => {}); await p.waitForTimeout(600);
-  const empty = await p.evaluate(() => ({ same: window.__same === 1, menu: !!document.querySelector('.menu .menu-main'), tour: !!document.querySelector('.tour'), session: !!window.GC.session }));
+  const empty = await p.evaluate(() => ({ same: window.__same === 1, menu: !!document.querySelector('.menu .menu-main'), tour: [...document.querySelectorAll('.tour')].some((el) => !el.closest('.menu-bg')), session: !!window.GC.session })); // the menu has a film of its own now: only a lobby left behind counts
   ok('Back in a lobby with nobody seated returns to the menu, on the same page', empty.same && empty.menu && !empty.tour && !empty.session, JSON.stringify(empty));
   await p.waitForTimeout(400);
   const len1 = await p.evaluate(() => history.length);
