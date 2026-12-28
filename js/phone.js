@@ -1,18 +1,18 @@
 // The controller: every action a player takes happens here, so the big screen can stay a board.
 // In pass-and-play the same view sits beside the board and switches between the houses on this device.
-import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=4d9e7c9c';
-import * as E from './engine.js?v=4d9e7c9c';
-import { fxTime } from './host.js?v=4d9e7c9c';
-import { icon, money, esc, die, lumen } from './icons.js?v=4d9e7c9c';
-import { stopArt } from './art.js?v=4d9e7c9c';
-import { howStrip } from './howto.js?v=4d9e7c9c';
-import { eventCard, cardHtml, tradeList } from './cards.js?v=4d9e7c9c';
-import { storyHtml, wireStory } from './story.js?v=4d9e7c9c';
-import { resultFile } from './share.js?v=4d9e7c9c';
-import { Sound } from './sound.js?v=4d9e7c9c';
-import { confetti } from './alive.js?v=4d9e7c9c';
-import { goalBoard, goalsWhen } from './goals.js?v=4d9e7c9c';
-import { goalShort, PLAIN } from './data.js?v=4d9e7c9c';
+import { STOPS, RULES, REALMS, REALM_STOPS, JINGLES, SIGILS, SIGIL_NAMES, PLAYER_COLORS, COLOR_NAMES, GATES, GAME_NAME, HALF_N, SIDES, AWARDS, RULEBOOK, tableLine, sideOf, twinOf, stopKind, bandStyle, stopGlyph, LEVEL_NAMES, lengthBlurb, speedX, diceFor, COLOR_ORDER, jinglePlays, jingleNote, GOALS, OMENS, OMEN_WORD } from './data.js?v=ec1a66da';
+import * as E from './engine.js?v=ec1a66da';
+import { fxTime } from './host.js?v=ec1a66da';
+import { icon, money, esc, die, lumen } from './icons.js?v=ec1a66da';
+import { stopArt } from './art.js?v=ec1a66da';
+import { howStrip } from './howto.js?v=ec1a66da';
+import { eventCard, cardHtml, tradeList } from './cards.js?v=ec1a66da';
+import { storyHtml, wireStory } from './story.js?v=ec1a66da';
+import { resultFile } from './share.js?v=ec1a66da';
+import { Sound } from './sound.js?v=ec1a66da';
+import { confetti } from './alive.js?v=ec1a66da';
+import { goalBoard, goalsWhen } from './goals.js?v=ec1a66da';
+import { goalShort, PLAIN } from './data.js?v=ec1a66da';
 
 const list = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '');
 // When a house's jingle plays, under each setting the table can choose.

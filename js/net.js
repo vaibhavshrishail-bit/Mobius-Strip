@@ -157,7 +157,7 @@ function liveClient() {
   const cfg = (typeof window !== 'undefined' && window.GC_CONFIG) || {};
   if (!cfg.supabaseUrl || !cfg.supabaseKey || (window.claude && window.claude.use)) return Promise.resolve(null);
   if (!readsFullClient()) return Promise.resolve(null);
-  if (!livePromise) livePromise = loadScript('js/supabase.js?v=4d9e7c9c')
+  if (!livePromise) livePromise = loadScript('js/supabase.js?v=ec1a66da')
     .then(() => window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, realtime: { params: { eventsPerSecond: 20 } } }))
     .catch(() => null);
   return livePromise;

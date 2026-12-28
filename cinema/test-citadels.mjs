@@ -7,10 +7,10 @@ import { mount } from '../js/citadels.js';
 
 const state=play(136);
 const model=honours(state);
-assert.equal(model.winner.name,'Bot Orrin');
+assert.equal(model.winner.name,'Orrin Bot');
 assert.equal(model.honor,'The Architect');
 assert.deepEqual(model.champions.map(c=>[c.name,...c.titles]),[
-  ['Bot Thane','The Guardian'],['Bot Kessa','The Dealer'],['Bot Vesper','The Spoiler']
+  ['Thane Bot','The Guardian'],['Kessa Bot','The Dealer'],['Vesper Bot','The Spoiler']
 ]);
 const first=state.players[0].id, second=state.players[1].id;
 const sweep=honours({...state,goals:state.goals.map(g=>({...g,won:[first,second]}))});

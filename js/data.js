@@ -252,7 +252,7 @@ export const COLOR_ORDER = ['Scarlet', 'Coral', 'Raspberry', 'Blush', 'Dusty ros
 // and every value is in the table behind the chart. CHART_COLORS holds any exception to "its own colour".
 export const CHART_SURFACE = '#1c1f45';
 export const CHART_COLORS = { '#e8ecf1': '#aab0d6' };
-export const RIVAL_NAMES = ['Bot Vesper', 'Bot Orrin', 'Bot Kessa', 'Bot Thane', 'Bot Lioré', 'Bot Maddox', 'Bot Yun'];
+export const RIVAL_NAMES = ['Vesper Bot', 'Orrin Bot', 'Kessa Bot', 'Thane Bot', 'Lioré Bot', 'Maddox Bot', 'Yun Bot'];
 
 // Cards. Each has a plain sentence that says exactly what it does, and two voices for the line before it:
 // in the Above the cards speak like heralds, in the Below like weary clerks. Favor leans silly in both.

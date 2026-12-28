@@ -35,6 +35,16 @@ try {
   await sleep(2500); await tv.evaluate(() => { const h = window.GC.session.host; try { h.act(h.state.captain, { k: 'reveal' }); } catch (e) { /* already shown */ } });
   const film = await tv.waitForFunction(() => { const v = document.querySelector('.ending .citadels video'); return v && !v.paused && v.currentTime > 1; }, null, { timeout: 30000 }).then(() => true, () => false);
   ok('the ending plays its own film on that browser, not the older ending', ended && film && await tv.evaluate(() => /^blob:/.test(document.querySelector('.ending .citadels video').currentSrc)), await tv.evaluate(() => (document.querySelector('.ending') || {}).innerText.replace(/\s+/g, ' ').slice(0, 160)));
+  // the menu on a big screen plays the same film behind its buttons, and puts it away when the menu is left
+  const menu = await ctx.newPage(); menu.on('pageerror', (e) => errors.push('menu: ' + String(e).slice(0, 160)));
+  await menu.route('**/*.m3u8', (route) => (route.request().resourceType() === 'media' ? new Promise(() => {}) : route.continue()));
+  await menu.goto(SITE + '?menu=1'); await menu.waitForSelector('.menu-bg video', { timeout: 15000 });
+  const menuPlays = await menu.waitForFunction(() => { const v = document.querySelector('.menu-bg video'); return v && !v.paused && v.currentTime > 1; }, null, { timeout: 30000, polling: 250 }).then(() => true, () => false);
+  const bare = await menu.evaluate(() => [...document.querySelectorAll('.menu-bg .tour > *:not(video)')].every((el) => getComputedStyle(el).display === 'none') && !!document.querySelector('.menu-main [data-go="host"]'));
+  ok('the menu on a big screen plays the film behind its buttons, without the lobby’s words over it', menuPlays && bare, await menu.evaluate(() => (window.GC_BOOT.notes || {}).film || ''));
+  await menu.locator('.menu-main [data-go="host"]').click(); await menu.waitForSelector('.tour-code strong', { timeout: 15000 });
+  ok('leaving the menu puts its film away: one film on the page, the lobby’s', await menu.evaluate(() => document.querySelectorAll('video').length === 1 && !document.querySelector('.menu-bg')));
+  await menu.close();
   ok('no script errors', errors.length === 0, errors.join(' | '));
 } catch (e) { ok('the check ran to the end', false, String(e && e.message || e).slice(0, 300)); }
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASS');

@@ -1,6 +1,6 @@
 // Möbius Strip: rules engine. Pure logic, no DOM. The host screen owns one
 // state object and applies intents from players; everyone else renders copies.
-import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, GOALS, OMENS, goalNeed, roundsFor, twinOf, sideOf, cardText, diceFor, speedX, passWords, goalBase } from './data.js?v=4d9e7c9c';
+import { STOPS, N, HALF_N, RULES, REALMS, CARDS, MISTS_POS, OWNABLE, GATES, WORKS, REALM_STOPS, PLAYER_COLORS, SIGILS, RIVAL_NAMES, AWARDS, JINGLES, LEVEL_NAMES, GOALS, OMENS, goalNeed, roundsFor, twinOf, sideOf, cardText, diceFor, speedX, passWords, goalBase } from './data.js?v=ec1a66da';
 export { roundsFor };
 
 let NOW = 0;
@@ -1047,7 +1047,7 @@ function lobbyIntent(state, pid, it) {
     case 'addRival': {
       if (!isCap) return err('Only the host phone can add bots.');
       const taken = new Set(state.players.map(p => p.name));
-      const nm = RIVAL_NAMES.find(n => !taken.has(n)) || 'Bot Zed';
+      const nm = RIVAL_NAMES.find(n => !taken.has(n)) || 'Zed Bot';
       return seat(state, { id: 'bot-' + (++state.tradeSeq) + '-' + rint(state, 1e6).toString(36), name: nm, bot: true });
     }
     case 'removeRival': {

@@ -1401,3 +1401,9 @@ header.me .purse .cash.up .num { color: #1f8a57; } header.me .purse .cash.down .
 .soundctl .segs { margin-top: 8px; } .soundctl .segs > span { flex: 1; min-width: 0; font-weight: 700; }
 /* The short auction card (not bidding yet) is alone on the screen, so it shows what is for sale even on a small phone. */
 .pad .card.auction.slim .lotpic { display: flex; }
+/* The menu on a big screen plays the lobby's film behind its buttons: the film alone, without the lobby's words. The
+   still picture is the background underneath, and the slow drift of that still stops once a film is there. */
+.menu-bg .tour { z-index: 0; background: none; }
+.menu-bg .tour > *:not(video) { display: none !important; }
+.menu-bg .tour::after { display: none; }
+.menu-bg.filmed { animation: none !important; }

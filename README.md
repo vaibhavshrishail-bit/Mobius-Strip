@@ -144,7 +144,10 @@ What makes that work:
   without the other. The music leans back only a little under a jingle. A tone too low and quiet to hear keeps a
   soundbar or HDMI link from falling asleep between sounds and clipping the start of the next one.
 - **Words.** The people at the table are players and the computer seats are bots ("house" read as a building, and
-  "rival" was not understood). Code names such as `addRival` are unchanged.
+  "rival" was not understood). Bots are named Vesper Bot, Orrin Bot and so on. Code names such as `addRival` are unchanged.
+- **The menu plays the film too.** On a big screen the menu shows the lobby's film behind its buttons, the film alone
+  without the lobby's words over it (`mountMenuFilm` in `main.js`, the same player and the same fallbacks). The still
+  picture is underneath until it starts, and stays if the screen cannot play a film.
 - **A table on the big screen** hides the screen's own buttons and the pointer until someone moves the pointer or
   presses a key, in the lobby and at the ending as well as during play.
 - **The big screen during play.** When a host phone runs the table the screen keeps only what the room needs: the turn

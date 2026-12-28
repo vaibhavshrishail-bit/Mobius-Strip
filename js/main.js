@@ -1,12 +1,13 @@
 // Entry point: the start screen, and the three ways to sit at a table.
-import { Host, savedTable, savedAge } from './host.js?v=4d9e7c9c';
-import { TV } from './tv.js?v=4d9e7c9c';
-import { Phone, rulesHtml } from './phone.js?v=4d9e7c9c';
-import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=4d9e7c9c';
-import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=4d9e7c9c';
-import { waitingOn, getP } from './engine.js?v=4d9e7c9c';
-import { howStrip } from './howto.js?v=4d9e7c9c';
-import { icon, esc } from './icons.js?v=4d9e7c9c';
+import { Host, savedTable, savedAge } from './host.js?v=ec1a66da';
+import { TV } from './tv.js?v=ec1a66da';
+import { Phone, rulesHtml } from './phone.js?v=ec1a66da';
+import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=ec1a66da';
+import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=ec1a66da';
+import { waitingOn, getP } from './engine.js?v=ec1a66da';
+import { howStrip } from './howto.js?v=ec1a66da';
+import { icon, esc } from './icons.js?v=ec1a66da';
+import { LobbyFilm } from './lobby-film.js?v=ec1a66da';
 
 const app = document.getElementById('app');
 // The boot script's record of this browser: what it can do, its quality tier, the step the page has reached and any
@@ -68,6 +69,21 @@ window.addEventListener('popstate', (e) => {
   if (BOOT.back) BOOT.back();
 });
 
+// The menu on a big screen plays the same film as the lobby behind its buttons: the film alone, without the lobby's words
+// over it. The still picture underneath shows until the film starts, and stays if this screen cannot play one. The film
+// is put away as soon as the menu leaves the page, so nothing keeps feeding a film nobody can see.
+let menuFilm = null;
+function dropMenuFilm() { const m = menuFilm; menuFilm = null; if (!m) return; try { m.watch.disconnect(); } catch (e) { /* gone */ } try { m.film.destroy(); } catch (e) { /* gone */ } }
+function mountMenuFilm() {
+  dropMenuFilm();
+  const bg = app.querySelector('.menu-bg'); if (!bg || document.querySelector('.calm') || typeof MutationObserver === 'undefined') return;
+  try {
+    const film = new LobbyFilm(bg, { tier: BOOT.tier }); bg.classList.add('filmed');
+    const watch = new MutationObserver(() => { if (!document.documentElement.contains(bg)) dropMenuFilm(); });
+    watch.observe(app, { childList: true, subtree: true }); menuFilm = { film, watch };
+  } catch (e) { menuFilm = null; if (BOOT.note) BOOT.note('film', 'menu: ' + ((e && e.message) || e)); }
+}
+
 function home(note) {
   const hadTable = !!session && session.role !== 'phone'; endSession(); if (hadTable) unguardTable(); setHash(''); BOOT.clearFail(); BOOT.at('menu');
   const saved = savedTable(), mode = saved ? store.get('gc-mode-' + saved.code) : null, big = bigScreen();
@@ -96,7 +112,7 @@ function home(note) {
       </div>
       <claude-share></claude-share>
     </main>`;
-    fitMenu();
+    fitMenu(); mountMenuFilm();
   } else {
     app.innerHTML = `<main class="home small">
       <header class="hm-brand"><h1>${esc(GAME_NAME)}</h1><p>${esc(TAGLINE)}</p></header>
