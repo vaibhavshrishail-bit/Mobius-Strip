@@ -14,15 +14,15 @@ const menuFacts = `(function(){var q=function(s){return document.querySelector(s
 {
   const [b, p] = await open(); console.log(`== ${b.version}${noRO ? ' with ResizeObserver removed' : ''}`);
   for (const [w, h, label] of [[1920, 1080, '1080p'], [1280, 720, '720p'], [1366, 768, '1366 x 768'], [2560, 1440, '1440p'], [3840, 2160, '4K'], [1920, 940, '1080p with a browser toolbar showing'], [1280, 640, '720p with a toolbar']]) {
-    await p.size(w, h); await p.goto(LOCAL + '?menu=1', 1500); await p.wait('window.GC_STARTED && !!document.querySelector(".menu-main")', 6000);
+    await p.size(w, h); await p.goto(LOCAL + '?menu=1&controls=1', 1500); await p.wait('window.GC_STARTED && !!document.querySelector(".menu-main")', 6000);
     const m = await J(p, menuFacts), inside = (r) => r && r[0] >= 0 && r[1] >= 0 && r[2] <= w + 1 && r[3] <= h + 1;
     ok(`T1 ${label}: the menu fits the screen with nothing to scroll, and Host game, Play on one screen and the small buttons are all on it`, m.started && m.scrollH <= h && m.scrollW <= w && inside(m.host) && inside(m.local) && inside(m.more) && inside(m.foot), JSON.stringify(m));
     ok(`T1 ${label}: the name is large (${m.logo}px of ${h}), the picture fills the screen undistorted, and no manual is on the menu`, m.logo >= h * 0.16 && m.bg && m.bg[0] >= w && m.bg[1] >= h && !m.how && m.tiles === 0, JSON.stringify({ logo: m.logo, bg: m.bg, how: m.how }));
     if (w === 1920 && h === 1080) { await p.shot(`shots/tv-${ver}-menu.png`); ok('T1: no errors while starting', m.errs.length === 0 && p.errors.length === 0, JSON.stringify(m.errs.concat(p.errors))); }
   }
   // ---------- TEST 15: the whole hosting flow with a remote's arrows and OK, no pointer ----------
-  await p.size(1920, 1080); await p.goto(LOCAL + '?menu=1', 1500); await p.wait('window.GC_STARTED && !!document.querySelector(".menu-main")', 6000);
-  await p.eval(`localStorage.removeItem('gc-bigtext')`); await p.goto(LOCAL + '?menu=1&bigtext=default', 1500); await p.wait('window.GC_STARTED && !!document.querySelector(".menu-main")', 6000); // the board as a television really gets it: larger text on
+  await p.size(1920, 1080); await p.goto(LOCAL + '?menu=1&controls=1', 1500); await p.wait('window.GC_STARTED && !!document.querySelector(".menu-main")', 6000);
+  await p.eval(`localStorage.removeItem('gc-bigtext')`); await p.goto(LOCAL + '?menu=1&controls=1&bigtext=default', 1500); await p.wait('window.GC_STARTED && !!document.querySelector(".menu-main")', 6000); // the board as a television really gets it: larger text on
   const focused = () => p.eval(`(function(){var a=document.activeElement;return a?(a.getAttribute('data-go')||a.getAttribute('data-act')||a.getAttribute('data-tool')||a.className||a.tagName):''})()`);
   ok('T15: the menu opens with Host game already in focus', await focused() === 'host', await focused());
   await p.key('ArrowDown', 'ArrowDown', 40); const f1 = await focused(); await p.key('ArrowDown', 'ArrowDown', 40); const f2 = await focused(); await p.key('ArrowRight', 'ArrowRight', 39); const f3 = await focused();
@@ -102,7 +102,7 @@ const menuFacts = `(function(){var q=function(s){return document.querySelector(s
   ok('T12: while the link is connecting the lobby says so and shows no code', wait1 && !early.code && !early.qr && /Connecting/.test(early.text || ''), JSON.stringify(early));
   const down = await p.wait(`!!document.querySelector('.tour-fix')`, 14000);
   const late = await J(p, `({code:!!document.querySelector('.tour-code'),qr:!!document.querySelector('.tour-join .qr'),text:(document.querySelector('.tour-join')||{}).innerText,btns:[].map.call(document.querySelectorAll('.tour-fix button, .tour-actions [data-tool="gohome"]'),function(b){return b.textContent}),start:!!document.querySelector('.tour-start')})`);
-  ok('T12: when it cannot connect the lobby explains, shows no code, and offers Try again, Play on one screen and Leave', down && !late.code && !late.qr && /cannot join/i.test(late.text || '') && ['Try again', 'Play on one screen', 'Leave'].every(t => late.btns.includes(t)), JSON.stringify(late));
+  ok('T12: when it cannot connect the lobby explains, shows no code, and offers Try again and Play on one screen', down && !late.code && !late.qr && /cannot join/i.test(late.text || '') && ['Try again', 'Play on one screen'].every(t => late.btns.includes(t)), JSON.stringify(late));
   await p.shot(`shots/tv-${ver}-linkdown.png`);
   await p.click('.tour-fix [data-tool="golocal"]'); const local = await p.wait(`!!(GC.session && GC.session.role === 'local')`, 5000);
   ok('T12: “Play on one screen” goes straight to a one-screen table', !!local);
@@ -112,7 +112,7 @@ const menuFacts = `(function(){var q=function(s){return document.querySelector(s
 // ---------- the table cannot be set up at all: never a bare board ----------
 {
   const [b, p] = await open({ init: `window.__breakBoard = true; Object.defineProperty(window, 'ResizeObserver', { configurable: true, get: function () { if (window.__breakBoard && window.GC_STARTED) { return function () { throw new Error('test: this screen cannot measure itself'); }; } return undefined; }, set: function () {} });` });
-  await p.goto(LOCAL + '?menu=1', 1200); await p.wait('window.GC_STARTED', 6000); await p.click('[data-go="host"]');
+  await p.goto(LOCAL + '?menu=1&controls=1', 1200); await p.wait('window.GC_STARTED', 6000); await p.click('[data-go="host"]');
   const failed = await p.wait(`!!document.getElementById('gc-fail')`, 6000);
   const F = await J(p, `(function(){var f=document.getElementById('gc-fail');return {text:f?f.innerText:'',btns:f?[].map.call(f.querySelectorAll('button'),function(b){return b.textContent}):[],session:!!(window.GC&&GC.session),stage:GC_BOOT.stage,errs:GC_BOOT.errors.map(function(e){return e.text})}})()`);
   ok('if the table cannot be set up, the screen says so and offers Try again, Play on one screen, Back to the menu and diagnostics', failed && /could not open the table/i.test(F.text) && ['Try again', 'Play on one screen', 'Back to the menu', 'Show diagnostics'].every(t => F.btns.includes(t)) && !F.session, JSON.stringify(F));
@@ -124,7 +124,7 @@ const menuFacts = `(function(){var q=function(s){return document.querySelector(s
 
 // ---------- diagnostics ----------
 {
-  const [b, p] = await open(); await p.goto(LOCAL + '?debug=1', 1800); await p.wait('window.GC_STARTED', 6000); await p.wait(`!!document.querySelector('.tour-start')`, 9000); await sleep(1200);
+  const [b, p] = await open(); await p.goto(LOCAL + '?debug=1&controls=1', 1800); await p.wait('window.GC_STARTED', 6000); await p.wait(`!!document.querySelector('.tour-start')`, 9000); await sleep(1200);
   const Dg = await J(p, `(function(){var d=document.getElementById('gc-debug');return {text:d?d.innerText:'',font:d?parseFloat(getComputedStyle(d).fontSize):0,h:d?d.getBoundingClientRect().height:0}})()`);
   ok('?debug=1 draws the diagnostics on the screen: build, browser, screen size, the step reached, what the browser can do, the link, the lobby, the film, errors and failed files', ['Build', 'Browser', 'Screen', 'Stage', 'Steps', 'Can do', 'Link', 'Lobby', 'Film', 'Errors', 'Failed files'].every(t => Dg.text.includes(t)) && /host: (lobby|live)/.test(Dg.text), Dg.text.slice(0, 500));
   ok(`…in type large enough to photograph (${Dg.font}px at 1080p)`, Dg.font >= 22, String(Dg.font));

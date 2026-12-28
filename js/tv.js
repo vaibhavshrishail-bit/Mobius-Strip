@@ -1,18 +1,18 @@
-import { LobbyFilm } from './lobby-film.js?v=ec1a66da';
+import { LobbyFilm } from './lobby-film.js?v=3141e7c0';
 // The big screen. In the middle, the board: one strip, the Above on top of it and the Below beneath.
 // Along the top, whose turn it is, a spotlight that shows a card for whatever just happened, and the
 // table's controls. Along the bottom, every house's purse. Every decision is made on a phone.
-import { goalShort, PLAIN, STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=ec1a66da';
-import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn, goalsOpen } from './engine.js?v=ec1a66da';
-import { Board, W, H } from './board.js?v=ec1a66da';
-import { fxTime, ROUND_BEAT } from './host.js?v=ec1a66da';
-import { confetti, standingsBars, podium } from './alive.js?v=ec1a66da';
-import { eventCard, cardHtml } from './cards.js?v=ec1a66da';
-import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=ec1a66da';
-import { howStrip } from './howto.js?v=ec1a66da';
-import { Sound, Music, stingOf } from './sound.js?v=ec1a66da';
-import { storyHtml, wireStory } from './story.js?v=ec1a66da';
-import { icon, money, esc, die, lumen } from './icons.js?v=ec1a66da';
+import { goalShort, PLAIN, STOPS, N, HALF_N, RULES, REALM_STOPS, GAME_NAME, TAGLINE, AWARDS, RULEBOOK, tableLine, lengthBlurb, hopKind, hopMs, speedX, stopColor, diceFor, minutesLeft, jinglePlays } from './data.js?v=3141e7c0';
+import { getP, stopsOf, totalDebt, waitingOn, stipendNow, netWorth, upNext, awardRace, timeLeft, capOn, goalsOpen } from './engine.js?v=3141e7c0';
+import { Board, W, H } from './board.js?v=3141e7c0';
+import { fxTime, ROUND_BEAT } from './host.js?v=3141e7c0';
+import { confetti, standingsBars, podium } from './alive.js?v=3141e7c0';
+import { eventCard, cardHtml } from './cards.js?v=3141e7c0';
+import { goalBoard, goalOpening, goalStrip, goalTags } from './goals.js?v=3141e7c0';
+import { howStrip } from './howto.js?v=3141e7c0';
+import { Sound, Music, stingOf } from './sound.js?v=3141e7c0';
+import { storyHtml, wireStory } from './story.js?v=3141e7c0';
+import { icon, money, esc, die, lumen } from './icons.js?v=3141e7c0';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // The boot script's record of what this browser can do, its quality tier and its errors. Absent in tests that load the modules alone.
@@ -28,6 +28,10 @@ function keepFocus(root, draw) {
 }
 const TIER_NAMES = { auto: 'chosen for this screen', standard: 'Standard', compat: 'Compatibility', basic: 'Basic' };
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+
+// A big screen is a display: phones join it and the host phone runs it, so it shows nothing to press. ?controls=1 is the
+// one exception, for running a table from the screen itself with a remote or a mouse (and for the checks that do so).
+const CONTROLS = (() => { try { return /[?&]controls=1\b/.test(location.search); } catch (e) { return false; } })();
 
 export class TV {
   // opts: { act(intent) -> result, joinUrl(code) -> string|null, local: bool, linkKind: string }
@@ -66,6 +70,15 @@ export class TV {
     // On a display the Menu button stays out of sight until someone moves a pointer or presses a key.
     this.wake = () => { this.stage.classList.add('awake'); clearTimeout(this.wakeT); this.wakeT = setTimeout(() => this.stage.classList.remove('awake'), 6000); };
     if (document.addEventListener) ['mousemove', 'pointerdown', 'keydown'].forEach((k) => document.addEventListener(k, this.wake, true));
+    // A display has nothing on it to press, so OK on the remote (or a click anywhere on it) has one job: full screen. A
+    // browser only allows full screen from a press on that device, which is why the host phone cannot do it.
+    this.fullKey = (e) => {
+      if (!this.state || !this.displayOnly() || !BOOT || !BOOT.fs || !BOOT.fs.can || BOOT.fs.on()) return;
+      if (e.type === 'keydown' && e.key !== 'Enter' && e.keyCode !== 13) return;
+      const t = e.target; if (t && t.closest && t.closest('button, a, input, select, textarea')) return;
+      BOOT.fs.toggle();
+    };
+    if (document.addEventListener) ['keydown', 'click'].forEach((k) => document.addEventListener(k, this.fullKey));
     // The board is read from across a room, so it starts with its larger text. The Aa button turns that off, and the
     // choice is kept.
     let bigText = true; try { bigText = localStorage.getItem('gc-bigtext') !== 'off'; } catch (e) { /* no storage */ }
@@ -132,7 +145,7 @@ export class TV {
     BOOT.setTier(next); this.tierNow();
     this.toast(next === 'auto' ? `Quality is chosen for this screen again: ${TIER_NAMES[BOOT.tier]}.` : next === 'standard' ? 'Standard: the film and every effect.' : next === 'compat' ? 'Compatibility: the same game with fewer moving effects.' : 'Basic: still board, lighter films.');
   }
-  destroy() { this.stopRecap(); clearTimeout(this.wakeT); try { if (this.tune) this.tune.stop(); } catch (e) { /* gone either way */ } if (this.wake && document.removeEventListener) ['mousemove', 'pointerdown', 'keydown'].forEach((k) => document.removeEventListener(k, this.wake, true)); if (BOOT) { BOOT.onTier = null; const i = BOOT.backs.indexOf(this.onBack); if (i >= 0) BOOT.backs.splice(i, 1); } if (this.film) this.film.destroy(); cancelAnimationFrame(this.rafId); try { this.ro.disconnect(); } catch (e) { /* ignore */ } document.removeEventListener('keydown', this.onKey); document.removeEventListener('pointerdown', this.onTap, true); document.removeEventListener('keydown', this.onTap, true); if (this.ac) this.ac.onstatechange = null; }
+  destroy() { this.stopRecap(); clearTimeout(this.wakeT); try { if (this.tune) this.tune.stop(); } catch (e) { /* gone either way */ } if (this.wake && document.removeEventListener) ['mousemove', 'pointerdown', 'keydown'].forEach((k) => document.removeEventListener(k, this.wake, true)); if (this.fullKey && document.removeEventListener) ['keydown', 'click'].forEach((k) => document.removeEventListener(k, this.fullKey)); if (BOOT) { BOOT.onTier = null; const i = BOOT.backs.indexOf(this.onBack); if (i >= 0) BOOT.backs.splice(i, 1); } if (this.film) this.film.destroy(); cancelAnimationFrame(this.rafId); try { this.ro.disconnect(); } catch (e) { /* ignore */ } document.removeEventListener('keydown', this.onKey); document.removeEventListener('pointerdown', this.onTap, true); document.removeEventListener('keydown', this.onTap, true); if (this.ac) this.ac.onstatechange = null; }
 
   click(e) {
     if (e.target.closest('.opening')) { this.skip && this.skip(); return; }
@@ -697,9 +710,11 @@ export class TV {
     return `<div class="backin">${url && this.backQr.svg ? `<span class="bq">${this.backQr.svg}</span>` : ''}<div><small>Left the game? Scan to get back in</small><span class="codeline"><i>Code</i><b>${esc(s.code)}</b></span></div></div>`;
   }
 
-  // A table run from a host phone needs no controls on the big screen: it is a display. (A one-screen game, and a table
+  // A table that phones join needs no controls on the big screen: it is a display from its first second, before the
+  // first phone has joined as well as after. Only ?controls=1 (see CONTROLS) keeps the screen's own buttons until a
+  // phone hosts. (A one-screen game, and a table
   // whose only people sit at the screen itself, keep the full desk.)
-  displayOnly() { const s = this.state, c = s && s.captain; const on = !!c && !this.opts.local && !/^(local-|#)/.test(String(c)); const cl = this.stage.classList; if (cl.contains && cl.contains('display') !== on) cl.toggle('display', on); return on; }
+  displayOnly() { const s = this.state, c = s && s.captain; const on = !this.opts.local && (!CONTROLS || (!!c && !/^(local-|#)/.test(String(c)))); const cl = this.stage.classList; if (cl.contains && cl.contains('display') !== on) cl.toggle('display', on); return on; }
   // What is left of the desk on a display: the round, the time left, and the code for anyone who needs to get back in.
   tableLine() {
     const s = this.state, tl = s.maxRounds && s.round < s.maxRounds ? timeLeft(s) : null, mins = tl ? minutesLeft(tl.ms) : 0;
@@ -768,8 +783,14 @@ export class TV {
   backAtTop() {
     const s = this.state; if (!s) return false;
     if (s.phase === 'lobby') {
-      const b = [...this.root.querySelectorAll('[data-tool="gohome"]')].find(x => x.offsetParent !== null); if (!b) return false;
-      b.click(); try { if (b.isConnected) b.focus(); } catch (e) { /* no focus here */ } return true;
+      const b = [...this.root.querySelectorAll('[data-tool="gohome"]')].find(x => x.offsetParent !== null);
+      if (b) { b.click(); try { if (b.isConnected) b.focus(); } catch (e) { /* no focus here */ } return true; }
+      if (!this.displayOnly()) return false;
+      // A display has no Leave button. Back leaves an empty table at once, and asks once more before closing one with people at it.
+      if (!s.players.length || (this.backAsk && Date.now() - this.backAsk < 3000)) { this.backAsk = 0; clearTimeout(this.backT); if (this.opts.goHome) this.opts.goHome(); return true; }
+      this.backAsk = Date.now(); this.render(); clearTimeout(this.backT);
+      this.backT = setTimeout(() => { this.backAsk = 0; if (this.stage.isConnected && this.state && this.state.phase === 'lobby') this.render(); }, 3100);
+      return true;
     }
     if (s.phase === 'playing' && this.root.querySelector('.tv-tools')) { this.toolsOpen(true); return true; }
     return false;
@@ -797,7 +818,7 @@ export class TV {
     const seated = s.order === 'seated';
     // A house that has won tonight wears its count of wins beside its name, in the film's roster and in the full lobby alike.
     const won = (id) => { const r = s.night && s.night.rows[id]; return r && r.wins ? `<span class="won" title="${r.wins} ${r.wins === 1 ? 'win' : 'wins'} tonight">${icon('crown', 16)}${r.wins}</span>` : ''; };
-    const seats = s.players.map((p, i) => `<div class="seat" data-seat="${esc(p.id)}">${seated ? `<i class="nth">${i + 1}</i>` : ''}<span class="tok" style="--pc:${p.color}">${icon(p.sigil, 24)}</span><b>${esc(p.name)}</b>${won(p.id)}${p.bot ? `<small>bot</small><button class="x" data-act="removeRival" data-id="${esc(p.id)}" title="Remove">×</button>` : `${p.id === s.captain ? '<small>host</small>' : ''}<span class="wdice" data-id="${esc(p.id)}"></span>`}</div>`).join('');
+    const seats = s.players.map((p, i) => `<div class="seat" data-seat="${esc(p.id)}">${seated ? `<i class="nth">${i + 1}</i>` : ''}<span class="tok" style="--pc:${p.color}">${icon(p.sigil, 24)}</span><b>${esc(p.name)}</b>${won(p.id)}${p.bot ? `<small>bot</small>${this.displayOnly() ? '' : `<button class="x" data-act="removeRival" data-id="${esc(p.id)}" title="Remove">×</button>`}` : `${p.id === s.captain ? '<small>host</small>' : ''}<span class="wdice" data-id="${esc(p.id)}"></span>`}</div>`).join('');
     const how = this.opts.local ? 'Add each player on the panel beside the board.'
       : url ? 'Scan with your phone camera to take a seat.'
       : 'Open this page on your phone, choose Join a table, and enter the code.';
@@ -829,7 +850,7 @@ export class TV {
       try {
         if (!this.film) { this.film = new LobbyFilm(this.stage, { tier: this.tier }); }
         this.film.root.hidden = false;
-        const count = s.players.length, missing = RULES.minPlayers - count, hostP = this.opts.local ? null : s.players.find(p => p.id === s.captain && !p.bot), hostName = hostP ? (hostP.name.length > 16 ? hostP.name.slice(0, 15) + '…' : hostP.name) : '';
+        const display = this.displayOnly(), asking = !!this.backAsk && Date.now() - this.backAsk < 3000, count = s.players.length, missing = RULES.minPlayers - count, hostP = this.opts.local ? null : s.players.find(p => p.id === s.captain && !p.bot), hostName = hostP ? (hostP.name.length > 16 ? hostP.name.slice(0, 15) + '…' : hostP.name) : '';
         const fix = `<div class="tour-fix"><button data-tool="relink">Try again</button><button data-tool="golocal">Play on one screen</button></div>`;
         const join = link === 'local' ? `<h3>One-screen table</h3><p>${esc(how)}</p>`
           : link === 'connecting' ? `<h3>Opening the table</h3><div class="tour-wait" role="progressbar" aria-label="Connecting"><i></i></div><p>Connecting the live link. The code to join appears here in a moment.</p>`
@@ -842,14 +863,15 @@ export class TV {
         const filmRoot = this.film.root; keepFocus(filmRoot, () => this.film.update(join, `
           <h4>Players seated <span>${count} / ${RULES.maxPlayers}</span></h4>
           <div class="seatgrid">${seats || '<p>Waiting for the first player</p>'}</div>
-          <div class="tour-actions">
+          ${display ? `<p class="tour-status${missing <= 0 && hostName && !asking ? ' ready' : ''}">${asking ? 'Press Back again to close this table.' : !count ? 'The first phone to join is the host.' : !hostName ? 'Waiting for a phone to host the table.' : missing > 0 ? `<b>${esc(hostName)}</b> is the host. ${missing} more ${missing === 1 ? 'player' : 'players'} to start: join, or add bots from ${esc(hostName)}’s phone.` : `<b>${esc(hostName)}</b> starts the game from their phone.`}</p>
+          ${missing <= 0 ? `<p>${esc(L[s.length].label)} · ${seated ? 'As seated' : 'Shuffled order'}</p>` : ''}${BOOT && BOOT.fs && BOOT.fs.can ? '<p class="tour-fs">Press OK on the remote for full screen</p>' : ''}` : `          <div class="tour-actions">
             ${this.opts.seat ? '<button data-tool="seat">Take a seat</button>' : ''}
             <button data-act="addRival" ${count >= RULES.maxPlayers ? 'disabled' : ''}>Add a bot</button>
             <button data-tool="film">Settings</button>
             <button data-tool="gohome">Leave</button>
           </div>
           <button class="tour-start${hostName ? ' by-host' : ''}" data-act="start" ${missing > 0 ? 'disabled' : ''}>${hostName && missing <= 0 ? `<span>${esc(hostName)}</span> starts the game` : 'Start game'}</button>
-          <p>${missing > 0 ? `Seat ${missing} more ${missing === 1 ? 'player' : 'players'} to start` : esc(L[s.length].label) + ' · ' + (seated ? 'As seated' : 'Shuffled order')}${this.opts.local ? '' : hostName ? ` · <b>${esc(hostName)}</b>’s phone is the host` : ' · the first phone to join is the host'}</p>`)); this.greetSeats(filmRoot);
+          <p>${missing > 0 ? `Seat ${missing} more ${missing === 1 ? 'player' : 'players'} to start` : esc(L[s.length].label) + ' · ' + (seated ? 'As seated' : 'Shuffled order')}${this.opts.local ? '' : hostName ? ` · <b>${esc(hostName)}</b>’s phone is the host` : ' · the first phone to join is the host'}</p>`}`)); this.greetSeats(filmRoot);
         // It must really be on the screen. A browser that could not lay the film lobby out leaves it with no size at all.
         const measure = (el) => (el && typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null), box = measure(this.film.root), room = measure(this.stage);
         if (box && room && room.width > 200 && (box.width < 200 || box.height < 200)) throw new Error('the film lobby has no size on this screen');
@@ -957,7 +979,7 @@ export class TV {
     let calm = false;
     try { calm = localStorage.getItem('gc-calm') === 'on'; } catch (e) { /* storage unavailable */ }
     const reduced = this.quiet() && (this.still || this.tier === 'standard');
-    import('./citadels.js?v=ec1a66da').then(({ mount }) => {
+    import('./citadels.js?v=3141e7c0').then(({ mount }) => {
       if (this.recapKey !== match || this.state.phase !== 'ended') return;
       this.recap = mount(this.$ending, s, this.liveEnd === match && !calm && !reduced, this.muted || this.noFx, this.tier !== 'standard');
     }).catch(() => { /* Keep the interactive round chart. */ });

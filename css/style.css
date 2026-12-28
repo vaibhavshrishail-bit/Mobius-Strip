@@ -1369,6 +1369,20 @@ header.me .purse .cash.up .num { color: #1f8a57; } header.me .purse .cash.down .
 /* A table that phones join is a display from the moment it opens: in the lobby, in play and at the ending, this screen's
    own row of buttons and the pointer stay out of sight until someone moves the pointer or presses a key. */
 .stage.hosted:not(.awake) .tv-tools:not(.open) { visibility: hidden; opacity: 0; }
+/* A table that phones join is a display from its first second. Nothing on it is pressed: no tool row (Back on the remote
+   still opens it during a game), no Play film button, no buttons in the lobby or on the ending. The host phone has them. */
+.stage.display .tv-tools:not(.open) { display: none; }
+.stage.display .tour-toggle { display: none; }
+.stage.display .tour-toggle.held { display: block; pointer-events: none; }
+.stage.display .tour-panel { top: 40px; }
+.stage.display .tour-join .qr { width: 320px; height: 320px; }
+.stage.display .tour-roster .seat .x { display: none; }
+.stage.display .tour-roster > p.tour-status { margin: 4px 0 0; padding: 14px 16px; border-radius: 12px; background: rgba(255, 255, 255, .08); color: #fff7df; font: 600 24px/1.22 var(--ui); }
+.stage.display .tour-roster > p.tour-status.ready { background: #ffda80; color: #14192d; font-weight: 800; font-size: 26px; }
+.stage.display .tour-roster > p.tour-status.ready b { color: inherit; }
+.stage.display .tour-roster > p.tour-fs { margin-top: 10px; color: #aab0cf; font-size: 19px; }
+html.is-full .tour-fs { display: none; }
+.stage.display .ending [data-act="again"], .stage.display .ending .orbit-bar { display: none; }
 .stage.hosted:not(.awake), .stage.hosted:not(.awake) * { cursor: none !important; }
 
 /* ---------- Simpler at first sight ---------- */
@@ -1407,3 +1421,5 @@ header.me .purse .cash.up .num { color: #1f8a57; } header.me .purse .cash.down .
 .menu-bg .tour > *:not(video) { display: none !important; }
 .menu-bg .tour::after { display: none; }
 .menu-bg.filmed { animation: none !important; }
+/* The same on the plain lobby that stands in when the film lobby cannot be shown, and on the awards. */
+.stage.display .ceremony [data-act="reveal"], .stage.display .lobby header button, .stage.display .lobby [data-act="addRival"], .stage.display .lobby .seat .x, .stage.display .lobby .howrow button, .stage.display .lobby .panel.setup > *:not(small) { display: none; }

@@ -16,7 +16,8 @@ export function filmWays(video) {
 
 // opts.endless (MediaSource only): after the last piece comes the first again, on the same clock, so the picture never
 // seeks back to the start. A television freezes for about a second when a film loops by seeking; this way it does not
-// loop at all. Only a few seconds are kept buffered ahead and behind. opts.from is the film time to begin at, and the
+// loop at all. The film starts the plain way (all of it, then its end), and is extended from behind while it plays;
+// what has been watched is let go. opts.from is the film time to begin at, and the
 // function that is returned carries `offset`: add it to video.currentTime and take the remainder by FILM_SECONDS to get
 // the film time.
 export const FILM_SECONDS = 40;
@@ -75,28 +76,45 @@ export function streamFilm(video, light, failed, way, opts) {
       buffer.appendBuffer(data);
     });
     await append(init);
-    if (endless) {
-      const AHEAD = 12, BEHIND = 8, sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-      const edge = () => { try { const b = buffer.buffered; return b.length ? [b.start(0), b.end(b.length - 1)] : [0, 0]; } catch (e) { return [0, 0]; } };
-      for (let i = first; !signal.aborted; ) {
-        const [from, to] = edge();
-        if (to - video.currentTime >= AHEAD) { await sleep(500); continue; }
-        const data = await read(segments[i % segments.length]);
-        if (signal.aborted) return;
-        await append(data); i++;
-        // What has been watched is let go, so the strip can run all evening without filling the television's memory.
-        const cut = video.currentTime - BEHIND;
-        if (cut - from > 6) { const gone = new Promise(resolve => buffer.addEventListener('updateend', resolve, {once:true})); buffer.remove(from, cut); await gone; }
-      }
-      return;
-    }
-    for (const file of segments) {
+    // The film goes in whole and its end is declared, exactly as it always has been: that is the way seen to start on a
+    // television. (A version that fed only a few seconds and declared no end was the one change at the start before
+    // the film stopped starting on that set.)
+    let n = first;
+    for (; n < segments.length; n++) {
       if (signal.aborted) return;
-      const data = await read(file);
+      const data = await read(segments[n]);
       if (signal.aborted) return;
       await append(data);
     }
-    if (!signal.aborted && source.readyState === 'open') source.endOfStream();
+    if (signal.aborted) return;
+    if (source.readyState === 'open') source.endOfStream();
+    if (!endless) return;
+    // An endless strip is then kept going from behind: before the picture reaches the end, the next few pieces of the
+    // film are added after it (which opens the stream again for a moment) and the end is declared once more. What has
+    // been watched is let go. If the browser will not have it, the film is left as it stands and loops the plain way,
+    // by seeking back to its start; lobby-film.js notices a film that stops and starts it again without this.
+    const AHEAD = 14, BEHIND = 8, BATCH = 5, sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const edge = () => { try { const r = buffer.buffered; return r.length ? [r.start(0), r.end(r.length - 1)] : [0, 0]; } catch (e) { return [0, 0]; } };
+    try {
+      while (!signal.aborted) {
+        const to = edge()[1];
+        if (video.currentTime < 2 || to - video.currentTime >= AHEAD) { await sleep(500); continue; }
+        const batch = [];
+        for (let k = 0; k < BATCH; k++) batch.push(await read(segments[(n + k) % segments.length]));
+        if (signal.aborted) return;
+        for (const data of batch) await append(data);
+        n += BATCH;
+        const from = edge()[0], cut = video.currentTime - BEHIND;
+        if (cut - from > 6) { const gone = new Promise(resolve => buffer.addEventListener('updateend', resolve, {once:true})); buffer.remove(from, cut); await gone; }
+        if (signal.aborted) return;
+        if (source.readyState === 'open') source.endOfStream();
+        stop.laps = (stop.laps || 0) + 1;
+      }
+    } catch (e) {
+      if (signal.aborted) return;
+      stop.endless = false; stop.broke = String((e && e.message) || e);
+      try { if (source.readyState === 'open' && !buffer.updating) source.endOfStream(); } catch (e2) { /* it plays what it has */ }
+    }
   }
 
   const stop = () => {

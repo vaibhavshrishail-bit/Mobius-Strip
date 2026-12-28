@@ -145,6 +145,18 @@ What makes that work:
   soundbar or HDMI link from falling asleep between sounds and clipping the start of the next one.
 - **Words.** The people at the table are players and the computer seats are bots ("house" read as a building, and
   "rival" was not understood). Bots are named Vesper Bot, Orrin Bot and so on. Code names such as `addRival` are unchanged.
+- **A table on a big screen is a display from its first second.** Nothing on it is pressed: no tool row, no Take a
+  seat, Add a bot, Settings, Leave or Start in the lobby, no Play film button, no buttons on the ending. The lobby shows
+  the film, the code to scan, who is seated and who starts the game; the host phone has every control. Two things the
+  remote still does: OK goes to full screen (a browser only allows that from a press on the device itself, so the host
+  phone cannot do it), and Back leaves an empty table for the menu, or asks once more before closing one with people
+  at it. If the live link is down, the lobby offers Try again and Play on one screen. `?controls=1` keeps the screen's
+  own buttons, for running a table from the screen with a remote or a mouse; the remote-control checks use it.
+- **The film starts the plain way and is extended from behind.** The whole film is appended and its end declared, as it
+  always was (the way seen to start on a television), then the next pieces are added before the picture reaches the
+  end, so it never seeks back. A film that was playing and stops by itself is started again; if it was the extended
+  film that stopped, that screen goes back to the plain loop for good (`gc-film-endless`). A film also waits a moment
+  after another one was closed, because a television has one video decoder.
 - **The menu plays the film too.** On a big screen the menu shows the lobby's film behind its buttons, the film alone
   without the lobby's words over it (`mountMenuFilm` in `main.js`, the same player and the same fallbacks). The still
   picture is underneath until it starts, and stays if the screen cannot play a film.

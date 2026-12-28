@@ -1,7 +1,7 @@
 // Only the host constructs a player. The QR and actions are kept outside the film.
-import { REALMS, REALM_STOPS, STOPS, GAME_NAME, TAGLINE } from './data.js?v=ec1a66da';
-import { streamFilm, filmWays, FILM_SECONDS } from './film-stream.js?v=ec1a66da';
-import { esc } from './icons.js?v=ec1a66da';
+import { REALMS, REALM_STOPS, STOPS, GAME_NAME, TAGLINE } from './data.js?v=3141e7c0';
+import { streamFilm, filmWays, FILM_SECONDS } from './film-stream.js?v=3141e7c0';
+import { esc } from './icons.js?v=3141e7c0';
 
 const chapters = Object.entries(REALM_STOPS).map(([key, ids]) => ({
   ...REALMS[key], stops: ids.map(id => STOPS[id].name).join('   ·   ')
@@ -9,6 +9,11 @@ const chapters = Object.entries(REALM_STOPS).map(([key, ids]) => ({
 const media = 'cinema/media/';
 // What the film is doing goes on the ?debug=1 panel, so a photo of the screen says why a film is not playing.
 const note = (text) => { const B = window.GC_BOOT; if (B && B.note) B.note('film', text); };
+// Whether the endless strip may be used on this screen. A screen where it stalled once goes back to the plain loop for good.
+const endlessOk = { get() { try { return localStorage.getItem('gc-film-endless') !== 'no'; } catch (e) { return true; } }, no() { try { localStorage.setItem('gc-film-endless', 'no'); } catch (e) { /* not kept */ } } };
+// A television has one video decoder. A film that starts while another is still being put away gets no picture, so a new
+// film waits a moment after the last one was closed.
+let lastGone = 0;
 const kept = { get() { try { return localStorage.getItem('gc-film-way'); } catch (e) { return null; } }, set(v) { try { localStorage.setItem('gc-film-way', v); } catch (e) { /* not kept */ } } };
 
 export class LobbyFilm {
@@ -66,8 +71,29 @@ export class LobbyFilm {
     this.caption(0);
     // Give less powerful screens the lighter stream first. Always leave manual playback available.
     this.preferLight = (opts.tier || 'standard') !== 'standard' || !!(navigator.connection && navigator.connection.saveData);
-    if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) this.load(this.preferLight);
-    else note('not started: this screen asks for less motion');
+    if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const wait = Math.max(0, 700 - (Date.now() - lastGone));
+      if (wait) this.startT = setTimeout(() => { this.startT = null; this.load(this.preferLight); }, wait); else this.load(this.preferLight);
+      this.guard();
+    } else note('not started: this screen asks for less motion');
+  }
+
+  // A film that was playing and has stopped by itself is started again. Nobody is at a display to do it. If it was the
+  // endless strip that stopped, this screen goes back to the plain loop, now and on every later visit.
+  guard() {
+    clearInterval(this.pulse); let last = -1, since = Date.now(), again = 0;
+    this.pulse = setInterval(() => {
+      const v = this.video, now = Date.now();
+      if (this.userPaused || document.hidden || !this.stopStream || !this.started || this.held) { last = v.currentTime; since = now; return; }
+      if (v.currentTime !== last) { last = v.currentTime; since = now; return; }
+      if (v.paused) this.play();
+      if (now - since < 8000) return;
+      since = now; this.started = false;
+      if (this.stopStream.endless || this.stopStream.laps) { endlessOk.no(); note('the endless strip stopped on this screen: looping the plain way from now on'); this.load(this.light); }
+      else if (++again <= 3) { note('stopped: starting it again'); this.load(this.light); }
+      else if (!this.nextWay('it keeps stopping')) note('it keeps stopping. The still picture is shown');
+    }, 2000);
+    if (this.pulse && this.pulse.unref) this.pulse.unref();
   }
 
   way() { return this.ways[this.wayAt % this.ways.length]; }
@@ -84,7 +110,7 @@ export class LobbyFilm {
     this.dog = setInterval(() => {
       if (this.userPaused || document.hidden || !this.stopStream) return;
       if (v.currentTime !== last) { last = v.currentTime; moved++; }
-      if (moved >= 3) { clearInterval(this.dog); kept.set(this.way()); note('playing (' + this.way() + (this.light && this.way() !== 'file' ? ', lighter stream' : '') + ')'); return; }
+      if (moved >= 3) { clearInterval(this.dog); this.started = true; kept.set(this.way()); note('playing (' + this.way() + (this.light && this.way() !== 'file' ? ', lighter stream' : '') + ')'); return; }
       if (this.held) return; // only a press on the screen can start it now
       if (v.paused) this.play();
       if (!moved && Date.now() - t0 > 10000) { clearInterval(this.dog); if (!this.nextWay('no picture after 10 seconds')) note('no picture from ' + this.ways.join(', ') + '. The still picture is shown'); }
@@ -95,9 +121,9 @@ export class LobbyFilm {
   hold() {
     if (this.held) return; this.held = () => { this.unhold(); if (!this.userPaused) this.play(); };
     ['keydown', 'pointerdown', 'click'].forEach((k) => document.addEventListener(k, this.held, true));
-    this.button.textContent = 'Press OK to play film'; note('this browser holds films until a button is pressed');
+    this.button.textContent = 'Press OK to play film'; this.button.classList.toggle('held', true); note('this browser holds films until a button is pressed');
   }
-  unhold() { if (!this.held) return; ['keydown', 'pointerdown', 'click'].forEach((k) => document.removeEventListener(k, this.held, true)); this.held = null; }
+  unhold() { this.button.classList.toggle('held', false); if (!this.held) return; ['keydown', 'pointerdown', 'click'].forEach((k) => document.removeEventListener(k, this.held, true)); this.held = null; }
 
   caption(t) {
     // Captions stay tied to the media clock through seeking, buffering and loopback.
@@ -136,7 +162,7 @@ export class LobbyFilm {
     v.onloadedmetadata = () => { if (this.stopStream && this.stopStream.endless) return; if (at > 0 && at < v.duration) v.currentTime = at; }; // an endless strip already begins at the right piece
     if (this.stopStream) this.stopStream();
     // A browser that cannot stream the film at all must not take the lobby down with it.
-    try { this.stopStream = streamFilm(v, light, this.failed, this.way(), { endless: true, from: at }); }
+    try { this.stopStream = streamFilm(v, light, this.failed, this.way(), { endless: endlessOk.get(), from: at }); }
     catch (e) { this.stopStream = null; this.light = true; this.failed(); return; }
     note('loading (' + this.way() + ')');
     if (v.src) this.play();
@@ -157,7 +183,7 @@ export class LobbyFilm {
   }
 
   destroy() {
-    const v = this.video; clearInterval(this.dog); this.unhold();
+    const v = this.video; clearInterval(this.dog); clearInterval(this.pulse); clearTimeout(this.startT); this.unhold(); lastGone = Date.now();
     v.onplaying = v.onpause = v.onloadedmetadata = v.ontimeupdate = v.onerror = null;
     if (this.stopStream) this.stopStream();
     v.pause(); v.removeAttribute('src'); v.load();

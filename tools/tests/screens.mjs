@@ -48,9 +48,9 @@ for (const k of KINDS) {
     const L = await p.evaluate(() => {
       const inView = (s) => { const e = [...document.querySelectorAll(s)].find(x => x.offsetParent !== null); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 10 && r.top >= -1 && r.left >= -1 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1; };
       const code = document.querySelector('.tour-code strong'), cr = code && code.getBoundingClientRect();
-      return { qr: inView('.tour-join .qr'), code: inView('.tour-code strong'), start: inView('[data-act="start"]'), add: inView('[data-act="addRival"]'), leave: inView('[data-tool="gohome"]'), codeShare: cr ? +(cr.height / innerHeight).toFixed(3) : 0, scroll: document.documentElement.scrollHeight > innerHeight + 2 };
+      return { qr: inView('.tour-join .qr'), code: inView('.tour-code strong'), start: inView('[data-act="start"]'), add: inView('[data-act="addRival"]'), leave: inView('[data-tool="gohome"]'), status: inView('.tour-status'), buttons: [...document.querySelectorAll('.tour button, .tv-tools button')].filter(x => x.offsetParent !== null && getComputedStyle(x).visibility !== 'hidden').length, codeShare: cr ? +(cr.height / innerHeight).toFixed(3) : 0, scroll: document.documentElement.scrollHeight > innerHeight + 2 };
     });
-    ok(`${k.name}: a pointer press on Host game opens the lobby, with the code to scan, the code to type, Add a bot, Leave and Start all inside the screen`, up && L.qr && L.code && L.start && L.add && L.leave && !L.scroll && L.codeShare > 0.04, JSON.stringify(L));
+    ok(`${k.name}: a pointer press on Host game opens the lobby as a display: the code to scan, the code to type and who starts are inside the screen, and nothing on it is a button`, up && L.qr && L.code && L.status && !L.start && !L.add && !L.leave && L.buttons === 0 && !L.scroll && L.codeShare > 0.04, JSON.stringify(L));
   } else {
     ok(`${k.name}: the join-first page for phones, with the box for the table code in view`, !M.big && M.joinFirst, JSON.stringify(M));
   }
@@ -79,10 +79,10 @@ for (const k of KINDS) {
   ok('Back in a lobby with nobody seated returns to the menu, on the same page', empty.same && empty.menu && !empty.tour && !empty.session, JSON.stringify(empty));
   await p.waitForTimeout(400);
   const len1 = await p.evaluate(() => history.length);
-  await p.click('[data-go="host"]'); await p.waitForSelector('.tour-join .qr svg'); await p.click('[data-act="addRival"]'); await p.waitForTimeout(300);
+  await p.click('[data-go="host"]'); await p.waitForSelector('.tour-join .qr svg'); await p.evaluate(() => window.GC.session.host.act('#host', { k: 'addRival' })); await p.waitForTimeout(300);
   await p.goBack({ waitUntil: 'commit' }).catch(() => {}); await p.waitForTimeout(600);
-  const asked = await p.evaluate(() => ({ same: window.__same === 1, tour: !!document.querySelector('.tour'), leave: [...document.querySelectorAll('[data-tool="gohome"]')].map(b => b.textContent).join('|'), seated: window.GC.session && window.GC.session.host.state.players.length }));
-  ok('Back in a lobby with a player seated keeps the table and asks "Close this table?"', asked.same && asked.tour && /Close this table\?/.test(asked.leave) && asked.seated === 1, JSON.stringify(asked));
+  const asked = await p.evaluate(() => ({ same: window.__same === 1, tour: !!document.querySelector('.tour'), leave: (document.querySelector('.tour-status') || {}).textContent || '', seated: window.GC.session && window.GC.session.host.state.players.length }));
+  ok('Back in a lobby with a player seated keeps the table and asks for Back once more before closing it', asked.same && asked.tour && /Back again to close this table/.test(asked.leave) && asked.seated === 1, JSON.stringify(asked));
   await p.goBack({ waitUntil: 'commit' }).catch(() => {}); await p.waitForTimeout(600);
   const left = await p.evaluate(() => ({ same: window.__same === 1, menu: !!document.querySelector('.menu .menu-main'), session: !!window.GC.session }));
   ok('Back again while it asks closes the table and returns to the menu', left.same && left.menu && !left.session, JSON.stringify(left));

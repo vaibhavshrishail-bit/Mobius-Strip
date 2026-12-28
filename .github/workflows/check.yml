@@ -36,6 +36,8 @@ jobs:
         run: python3 tools/stamp.py --check
       - name: Nothing an old television browser would choke on
         run: node tools/check-compat.mjs
+      - name: Every script parses as a module
+        run: for f in js/*.js; do node --input-type=module --check < "$f" || exit 1; done
       - name: Lobby film
         run: node cinema/test.mjs
       - name: Closing film

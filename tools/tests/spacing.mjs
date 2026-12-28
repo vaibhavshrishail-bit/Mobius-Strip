@@ -32,7 +32,7 @@ const PROBE = `(function(){
 const seen = new Map(); let where = '';
 const look = async (label) => { where = label; let list = []; try { list = await J(PROBE); } catch (e) { console.log('probe failed at', label, String(e).slice(0, 120)); } for (const v of list) { const k = v.box + ' :: ' + v.between.replace(/"[^"]*"/g, '""'); if (!seen.has(k)) seen.set(k, { ...v, at: label }); } return list.length; };
 const click = (sel) => p.eval(`(function(){var e=[].filter.call(document.querySelectorAll(${JSON.stringify(sel)}),function(x){return x.offsetParent!==null})[0];if(e){e.click();return true}return false})()`);
-const START = LOCAL + (BIG ? '?menu=1&bigtext=default&tier=basic' : '?menu=1&tier=basic'); // nothing moving, so every box is measured where it comes to rest
+const START = LOCAL + (BIG ? '?menu=1&controls=1&bigtext=default&tier=basic' : '?menu=1&controls=1&tier=basic'); // nothing moving, so every box is measured where it comes to rest
 await p.size(1920, 1080); await p.goto(START, 1500); await p.wait('window.GC_STARTED && !!document.querySelector(".menu-main")', 8000);
 await sleep(700); await look('menu');
 for (const g of ['join', 'how', 'settings']) { await click(`[data-go="${g}"]`); await sleep(500); await look('menu: ' + g); await click('button[data-go="close"]'); await sleep(250); }

@@ -3,10 +3,10 @@
 // At the right-hand end the strip makes its half twist: a token riding the top goes off the edge and
 // comes back in on the left along the underside, and the other way round.
 // An SVG holds the two skies and the strip, so it stays sharp at any size. Tiles and tokens are DOM.
-import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=ec1a66da';
-import { tollNow, tollFree } from './engine.js?v=ec1a66da';
-import { icon, lumen, esc } from './icons.js?v=ec1a66da';
-import { stopArt } from './art.js?v=ec1a66da';
+import { STOPS, N, HALF_N, RULES, REALMS, REALM_STOPS, SIDES, sideOf, bandStyle, stopGlyph } from './data.js?v=3141e7c0';
+import { tollNow, tollFree } from './engine.js?v=3141e7c0';
+import { icon, lumen, esc } from './icons.js?v=3141e7c0';
+import { stopArt } from './art.js?v=3141e7c0';
 
 export const W = 1920, H = 1080;
 const X0 = 34, PITCH = 98, TILE_W = 92;       // eighteen columns, one per pair of twins

@@ -1,13 +1,13 @@
 // Entry point: the start screen, and the three ways to sit at a table.
-import { Host, savedTable, savedAge } from './host.js?v=ec1a66da';
-import { TV } from './tv.js?v=ec1a66da';
-import { Phone, rulesHtml } from './phone.js?v=ec1a66da';
-import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=ec1a66da';
-import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=ec1a66da';
-import { waitingOn, getP } from './engine.js?v=ec1a66da';
-import { howStrip } from './howto.js?v=ec1a66da';
-import { icon, esc } from './icons.js?v=ec1a66da';
-import { LobbyFilm } from './lobby-film.js?v=ec1a66da';
+import { Host, savedTable, savedAge } from './host.js?v=3141e7c0';
+import { TV } from './tv.js?v=3141e7c0';
+import { Phone, rulesHtml } from './phone.js?v=3141e7c0';
+import { openLink, LocalBus, makeCode, clientId, store, claudeRoom, stayAwake } from './net.js?v=3141e7c0';
+import { GAME_NAME, TAGLINE, TABLE_SIZE, RULES } from './data.js?v=3141e7c0';
+import { waitingOn, getP } from './engine.js?v=3141e7c0';
+import { howStrip } from './howto.js?v=3141e7c0';
+import { icon, esc } from './icons.js?v=3141e7c0';
+import { LobbyFilm } from './lobby-film.js?v=3141e7c0';
 
 const app = document.getElementById('app');
 // The boot script's record of this browser: what it can do, its quality tier, the step the page has reached and any
@@ -23,7 +23,9 @@ function joinUrl(code) {
   return base ? base + '#join-' + code.toLowerCase() : null;
 }
 function setHash(h) { try { history.replaceState(history.state, '', h ? '#' + h : location.pathname + location.search); } catch (e) { try { location.hash = h || ''; } catch (e2) { /* ignore */ } } }
-function endSession() { if (session) { try { session.stop(); } catch (e) { /* ignore */ } session = null; } }
+// The menu's film is put away here too, before anything else starts: a television has one video decoder, and a table's own
+// film gets no picture if the menu's is still open when it begins.
+function endSession() { dropMenuFilm(); if (session) { try { session.stop(); } catch (e) { /* ignore */ } session = null; } }
 
 // ---------- start screen ----------
 // A screen wide enough to be the board gets the game's menu: one screen, nothing to scroll, Host game first. A phone

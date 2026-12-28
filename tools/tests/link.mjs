@@ -39,7 +39,7 @@ ok('one phone came in by the scanned address and two by typing the code; two use
 await phones[2].reload(); await phones[2].waitForSelector('.youare');
 ok('a phone that reloads comes back to its own seat', await tv.eval(`GC.session.host.state.players.length`) === 3);
 await tv.eval(`(function(){var h=GC.session.host;h.act('#host',{k:'speed',v:'fast'});h.act('#host',{k:'pace',v:'off'});h.act('#host',{k:'order',v:'seated'});})()`);
-await tv.click('.tour-start'); await tv.wait(`GC.session.host.state.phase === 'playing'`, 5000); await sleep(600); await tv.eval(`(function(){var o=document.querySelector('.opening');if(o&&!o.hidden)o.click();})()`);
+await phones[0].locator('[data-act="start"]').first().click(); await tv.wait(`GC.session.host.state.phase === 'playing'`, 5000); await sleep(600); await tv.eval(`(function(){var o=document.querySelector('.opening');if(o&&!o.hidden)o.click();})()`);
 const A = phones[0]; for (const p of phones) await p.evaluate(() => { for (let i = 0; i < 3; i++) { const b = document.querySelector('.notice [data-act="noticeOk"]'); if (b) b.click(); } });
 await A.bringToFront(); await A.waitForSelector('.pad-body [data-act="roll"]', { timeout: 15000 }); await A.click('.pad-body [data-act="roll"]');
 const rolled = await tv.wait(`GC.session.host.state.turn.dice && GC.session.host.state.players[0].pos !== 0`, 8000);

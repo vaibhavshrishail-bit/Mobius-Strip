@@ -1,7 +1,7 @@
 // The last orbit. The host draws the same 25-second story on any replay.
 // No requests for a render, no player names sent off the host, no writes to game state.
-import { STOPS, HALF_N, REALM_STOPS, REALMS } from './data.js?v=ec1a66da';
-import { icon } from './icons.js?v=ec1a66da';
+import { STOPS, HALF_N, REALM_STOPS, REALMS } from './data.js?v=3141e7c0';
+import { icon } from './icons.js?v=3141e7c0';
 
 export const seconds = 25;
 const {PI, sin, cos, abs, min, max, floor} = Math, TAU = 2*PI;

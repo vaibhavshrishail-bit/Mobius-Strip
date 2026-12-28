@@ -19,8 +19,17 @@ try {
   await tv.goto(SITE); const up = await tv.waitForSelector('.tour-code strong', { timeout: 15000 }).then(() => true, () => false);
   const code = up ? (await tv.textContent('.tour-code strong')).trim() : '';
   ok('the front page opens a table by itself and says the first phone to join is the host', up && /first phone to join is the host/.test(await T(() => document.querySelector('.tour-panel').innerText)), code);
+  // a table on the big screen is a display from its first second: nothing on it is pressed, before a phone joins or after
+  const pressable = () => T(() => [...document.querySelectorAll('button, a[href], input, select')].filter((el) => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 2 && r.height > 2 && cs.visibility !== 'hidden' && +cs.opacity > 0.05; }).map((el) => (el.textContent || el.title || el.className || '').trim().slice(0, 24)));
+  await tv.mouse.move(400, 300); await tv.mouse.move(700, 500); await sleep(300);
+  const before = await pressable();
+  ok('with no phone in yet the big screen shows nothing to press: no tool row, no Take a seat, Add a bot, Settings, Leave, Start or Play film, even when the pointer moves', before.length === 0, before.join(' | '));
+  const fsAsked = await T(() => { const fs = window.GC_BOOT.fs; if (!fs || !fs.can) return 'cannot'; window.__fs = 0; const was = fs.toggle; fs.toggle = function () { window.__fs++; return was.apply(this, arguments); }; return /OK on the remote for full screen/.test(document.querySelector('.tour-panel').innerText) ? 'hint' : 'no hint'; });
+  await tv.keyboard.press('Enter'); await sleep(400);
+  ok('the one thing the remote does on a display is full screen: the lobby says so, and OK asks for it', fsAsked === 'cannot' || (fsAsked === 'hint' && await T(() => window.__fs >= 1)), fsAsked);
+  await T(() => { try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { /* not in full screen */ } });
   const a = await phone('Ada', code), b = await phone('Ben', code); await sleep(600);
-  ok('the first phone to sit is the host phone, and the big screen says whose it is', await T(() => { const s = window.GC.session.host.state; return s.players.find((p) => p.id === s.captain).name; }) === 'Ada' && /Ada’s phone is the host/.test(await T(() => document.querySelector('.tour-panel').innerText)));
+  ok('the first phone to sit is the host phone, and the big screen says whose it is', await T(() => { const s = window.GC.session.host.state; return s.players.find((p) => p.id === s.captain).name; }) === 'Ada' && /Ada is the host|Ada starts the game/.test(await T(() => document.querySelector('.tour-panel').innerText)));
   ok('the host phone says so, and offers the table and big-screen controls; the other phone waits for it', /Your phone is the host/.test(await a.innerText('#app')) && await a.locator('[data-act="start"]').count() > 0 && await a.locator('[data-act="screen"]').count() >= 5 && await b.locator('[data-act="start"], [data-act="screen"], [data-act="closeTable"]').count() === 0 && /Ada’s phone is the host/.test(await b.innerText('#app')));
   const refused = await b.evaluate(async () => { try { const r = await window.GC.session.phone.send({ k: 'screen', what: 'calm', v: true }); return r === false || (r && r.ok === false) ? 'refused' : 'sent'; } catch (e) { return 'refused'; } });
   await sleep(500);
@@ -81,6 +90,8 @@ try {
   const corner = await tv.waitForFunction(() => { const n = document.querySelector('.now .backin'); return n && n.querySelector('.bq svg') ? { code: n.querySelector('b').textContent, text: n.innerText, dice: document.querySelectorAll('.now .die').length } : false; }, null, { timeout: 30000, polling: 300 }).then((h) => h.jsonValue(), () => ({}));
   ok('the way back into a game is always on the big screen: a code to scan and the table code on the turn card', corner.code === code && /get back in/.test(corner.text || ''), JSON.stringify(corner));
   ok('the dice are in one place on the big screen: the turn card does not repeat the spotlight’s dice', corner.dice === 0);
+  await tv.mouse.move(500, 400); await tv.mouse.move(800, 600); await sleep(300); const during = await pressable();
+  ok('during a game the big screen still shows nothing to press, even when the pointer moves', during.length === 0, during.join(' | '));
   // a move of several stops is ONE animation of the token. One for each stop stood still at every join on a television.
   const upNow = await tv.waitForFunction(() => { const st = window.GC.session.host.state, p = st.players.find((x) => x.id === (st.turn || {}).p), o = document.querySelector('.opening'); return st.phase === 'playing' && p && (!o || o.hidden) && st.turn.stage === 'roll' ? (p.bot ? 'bot' : p.name) : false; }, null, { timeout: 40000, polling: 300 }).then((h) => h.jsonValue(), () => '');
   if (upNow === 'Ada' || upNow === 'Ben') { // a person is first: their phone rolls, once the card that opens the game is out of the way

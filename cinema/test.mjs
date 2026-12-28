@@ -41,7 +41,9 @@ const click = dataset => tv.click({target:{closest:sel=>sel.includes('[data-act]
 tv.render();
 const film=tv.film, v=film.video;
 assert.match(film.join,/viewBox/);
-assert.match(film.roster,/data-act="start" disabled/);
+// A table that phones join is a display: its lobby shows nothing to press, and says who starts the game.
+assert.doesNotMatch(film.roster,/<button/);
+assert.match(film.roster,/first phone to join is the host/);
 assert.match(v.src,/60\/index\.m3u8$/);
 for (const [idx,id] of Object.keys(REALM_STOPS).entries()) {
   v.currentTime = (idx<4 ? 5.5 : 23.5) + 3*(idx%4); v.ontimeupdate();
@@ -65,11 +67,12 @@ assert.ok(applyIntent(tv.state,'p1',{k:'join',name:'One'}).ok);
 for (let i=1;i<3;i++) click({act:'addRival'});
 tv.render();
 assert.equal(tv.state.players.length,3);
-assert.doesNotMatch(film.roster,/data-act="start" disabled/);
+assert.doesNotMatch(film.roster,/<button/);
+assert.match(film.roster,/<b>One<\/b> starts the game from their phone/);
 click({act:'addRival'}); tv.render();
 assert.equal(tv.state.players.length,4);
 assert.equal(film.roster.match(/class="seat"/g).length,4);
-assert.doesNotMatch(film.roster,/data-act="start" disabled/);
+assert.doesNotMatch(film.roster,/data-act="start"/);
 click({tool:'film'}); assert.equal(film.root.hidden,true); assert.match(tv.$lobby.innerHTML,/Back to film/);
 click({tool:'film'}); assert.equal(film.root.hidden,false);
 assert.equal(tv.film.video,v); assert.equal(v.currentTime,12);
